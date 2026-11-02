@@ -1,0 +1,19 @@
+import { packager } from '@electron/packager';
+import { readFile } from 'node:fs/promises';
+
+const { version } = JSON.parse(await readFile('node_modules/electron/package.json', 'utf8'));
+const paths = await packager({
+  dir: process.cwd(),
+  out: 'release',
+  name: 'Open Field Engineer',
+  executableName: 'open-field-engineer',
+  appBundleId: 'org.opensalesengineering.fieldengineer',
+  appCategoryType: 'public.app-category.productivity',
+  electronVersion: version,
+  asar: true,
+  overwrite: true,
+  prune: true,
+  ignore: (path) => path !== '' &&
+    !/^\/(?:dist(?:\/|$)|node_modules(?:\/|$)|package\.json$|LICENSE$)/.test(path),
+});
+console.log(`Packaged app: ${paths.join(', ')}`);

@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  pull_request:
+    types: [ready_for_review]
+  push:
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Desktop verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-fund
+      - name: Audit dependencies
+        run: npm audit --audit-level=low
+      - name: Lint, type check, test and build
+        run: npm run check
+      - name: Install desktop test libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libgtk-3-0 libnss3 libasound2t64 xvfb
+      - name: Verify isolated desktop workflows
+        run: xvfb-run -a npm run test:desktop
+      - name: Package the built application
+        run: npm run package:built
+      - name: Upload failure evidence
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: desktop-failure-evidence
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 5
