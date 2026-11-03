@@ -1,0 +1,129 @@
+# Privacy and limits
+
+The app has no analytics/tracking script or seeded customer/internal-project
+defaults. Events and analytics are user-recorded field work and derived business
+metrics, not telemetry. Providers and connectors are user-configured.
+
+## Server and client data
+
+Business records, credentials, jobs and schedules live on the configured server.
+PostgreSQL and Markdown files are not encrypted as a whole by this application.
+Use encrypted disks/volumes, protected backups, TLS and appropriate operator
+access. Logical deletion is not forensic erasure from journals or backups.
+
+Credential values use server AES-256-GCM with a separate master key and
+workspace/user/configuration/slot binding. Clients receive availability, not
+saved values. Ordinary users cannot select arbitrary server environment
+variables. The desktop has no business database or privileged business-data
+IPC, but its Chromium profile still holds normal login/browser state.
+
+Shared customer, call, manual demo, Vault, RFI, release and event records are visible to
+authorized workspace members. Career records, conversations, integration
+credentials, calendars, reminders, schedules, Zendesk ticket mappings/snapshots,
+CFP criteria/reports and memory are private to their owner.
+Workspace admins cannot read someone else's private Career records
+through the application. Trusted server/database operators remain a separate
+administrative trust boundary.
+
+Password sessions use HttpOnly cookies and expire; OIDC does not automatically
+link identities by matching email. A current workspace membership and active
+user are rechecked during server work.
+
+## Model and integration disclosure
+
+Running a workflow sends its selected evidence and prompt to that user's
+configured provider. Provider privacy, retention and billing policies apply.
+Local-compatible endpoints are backend-local/reachable, not automatically
+desktop-local. Offline processing requires a genuinely local provider and no
+external integrations.
+
+Workspace research may inspect authorized shared business data; selecting a
+customer restricts local customer reads. General research never reads private
+Career evidence. Career/RFI/transcript workflows have stricter source and
+tool-free generation boundaries. No output is a guarantee of factual accuracy.
+
+Selecting a connector permits connection/discovery; executing still requires
+approval of exact arguments. MCP annotations are not security guarantees.
+Arbitrary remote tools do not inherit a universal customer filter. Review the
+arguments, destination and vendor permissions before approval. Generic
+integrations and user-specified feeds/providers require trusted endpoints and
+operator-controlled server egress; application scoping is not a network sandbox.
+
+Approved external effects cannot be undone by cancellation. Interrupted running
+work is not replayed. Calendar writes have a separate confirmation/audit path
+and uncertain outcomes are explicit, with no automatic retry. Disconnecting
+deletes local tokens; external grants may need revocation at the provider.
+
+Native/custom API and MCP connections coexist with per-operation API-first
+pairings. Approval shows the actual API URL/method/body without authentication
+headers. API errors never trigger a duplicate MCP attempt. Generic operation
+definitions require trusted endpoints and operator-controlled egress, not an
+assumption of a network sandbox.
+
+Zendesk ticket fetching uses your explicitly approved API/MCP read, without a model.
+Returned organization IDs must match the saved customer mapping. Snapshots are
+bounded single-response caches, not a live or exhaustive inventory. They remain
+private and are excluded from general Chat, automatic memory and core exports.
+Clear the source to delete its local snapshot; customer/connection deletion also
+cascades it. Private task history retains metadata, not copied ticket bodies.
+
+## Memory and logs
+
+Automatic memory is limited to committed work/career facts, with separate
+purposes and customer scope. Pending proposals and unreviewed drafts are not
+facts. Retention deletes expired unpinned content through bounded maintenance
+and access-time cleanup. Pinning does not preserve a deleted source.
+Forgetting leaves source suppression metadata so ordinary recapture cannot
+undo the decision. Disabling capture/recall does not erase existing memories.
+
+Provider error bodies and unknown exception text are not returned or logged.
+Server logs use error codes/categories and safe SQLSTATE codes. Diagnostics
+exclude credentials, source text, customer records and integration endpoints.
+Request IDs help correlate API failures. Standard server/container log retention
+and backup policy belong to the operator.
+
+## Exports and recovery
+
+Core workspace JSON exports contain accounts, opportunities, calls/notes,
+next steps, shared drafts and the current user's conversations. They exclude
+credentials/configuration and dedicated workflow tables. Career, RFI, notes and
+analytics have their own explicit exports.
+
+Demo names, environment labels, reference links and notes are shared manual
+business records, not environment credentials or verified deployment status.
+No environment is contacted by creating/editing/deleting a demo. Missing
+customer/call drafts are internal records only, not calendar invitations or
+proof that a call occurred. Demo records require the full PostgreSQL backup;
+they are not included in the core JSON export.
+
+For a complete backup, preserve PostgreSQL, the server Note Vault and the master
+key using protected backup tooling. Store the key separately from the database.
+Restore into an isolated installation first and verify users, ownership,
+attachments, source bindings and credential decryption before serving traffic.
+Losing the master key makes saved integration credentials unreadable.
+
+Old desktop-only profiles are never opened, changed or automatically imported.
+This release does not provide an automated v0.1-profile importer or whole-server
+restore UI. Do not copy a SQLite profile over a PostgreSQL installation.
+
+## Current scope
+
+These are independent, functional workflow foundations, not a claim of
+one-to-one parity with any other app. In particular:
+
+- Registered-client OAuth and Streamable HTTP MCP are supported; DCR,
+  stdio/legacy SSE and task-only MCP execution are not.
+- Live integrations require operator/user credentials and provider app approval.
+  Synthetic fixtures cannot certify a particular tenant's permissions or policy.
+- CRM enrichment is reviewed account-field lookup, not continuous opportunity
+  sync or CRM account-team writes.
+- Transcript assignment and Vault synchronization are manual; automatic
+  call/mailbox discovery, reply scans and background filesystem watching are absent.
+- Calendar writes create self-only events, not invitations, RSVPs or email.
+- Scheduling is interval-based; interrupted running tasks fail safely rather
+  than resuming an arbitrary external-action checkpoint.
+- Model-token streaming, signed/notarized installers, automatic updates and
+  production high-availability deployment are not configured.
+
+Review technical claims, customer communications, attribution, commitments,
+source coverage and every external action before relying on them.

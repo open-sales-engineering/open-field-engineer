@@ -1,0 +1,1 @@
+DROP TABLE transcript_processing,customer_feedback,customer_followups,workspace_documents,call_transcripts;

@@ -1,0 +1,25 @@
+# Contributor guide
+
+This is an independently written, provider-neutral client/server app. Keep examples,
+prompts, defaults and integrations organization-neutral. Do not add proprietary
+source, internal project references, credentials or real customer data.
+
+See [architecture](docs/architecture.md) and [development](docs/development.md).
+
+- `apps/server` owns PostgreSQL, authentication, credentials, integrations and jobs.
+- `apps/web` is a React HTTP client. `apps/desktop` is a thin Electron shell.
+- `packages/contracts` defines validated API/domain contracts, not server access.
+- Every operation checks user identity, workspace membership and record ownership.
+- Career records and credentials remain private to their owner within a workspace.
+- Server sessions use HttpOnly cookies; OAuth state and PKCE stay server-owned.
+- Never allow ordinary users to read arbitrary server environment variables or run commands.
+- Core mutations are transactional and return a revisioned app snapshot; dedicated
+  workspaces use typed, versioned responses with optimistic conflict checks.
+- External tool execution requires approval for that exact job and call.
+- Prefer API for explicitly paired equivalent operations; preserve MCP-only capabilities.
+  Never retry an API failure through MCP. See [integration routing](docs/integrations.md).
+- Jobs survive client navigation/disconnection and remain cancellable by their owner.
+- Run `npm run check` and the relevant browser/desktop tests before submitting code.
+- Tests use isolated PostgreSQL databases, temporary folders and synthetic fixtures.
+- Keep setup and usage documentation in `docs/`.
+- Keep this repository private and PRs draft. Publishing commits use `[skip ci]`.

@@ -1,0 +1,157 @@
+# Development and packaging
+
+Read [AGENTS.md](../AGENTS.md) and [setup](setup.md). Use Node.js 26+, the
+committed npm lockfile and a dedicated local PostgreSQL installation.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm ci` | Restore locked workspaces and apply the tooling compatibility patch |
+| `npm run dev:config` | Generate/preserve private local database, encryption and bootstrap credentials |
+| `npm run dev:database` | Start the development PostgreSQL Compose service |
+| `npm run db:migrate` | Apply ordered/checksummed SQL migrations and runtime grants |
+| `npm run dev` | Run Vite and Express with shared-contract rebuild |
+| `npm run lint` | TypeScript/React/accessibility lint, zero warnings |
+| `npm run typecheck` | Strict app, test and shared-contract checks |
+| `npm test` | Unit and isolated PostgreSQL integration tests |
+| `npm run build` | Build contracts, web client, server/worker/migrator and thin desktop |
+| `npm run check` | Lint, types, tests and one production build |
+| `npm run test:browser` | Browser Playwright projects against isolated servers |
+| `npm run test:desktop` | Only the thin Electron client project |
+| `npm run test:clients` | Both Playwright client projects with two workers |
+| `npm start` | Run the built Express server |
+| `npm run desktop` | Open the built thin Electron client |
+| `npm run package` | Build and package the desktop client for the host OS |
+| `npm run package:built` | Package existing build outputs without rebuilding |
+
+The browser and desktop tests require a preceding production build. They create
+temporary profiles, files, real disposable PostgreSQL databases, and loopback
+HTTP model/MCP/identity fixtures. They never use real provider keys, customer
+records, existing desktop profiles or live customer systems. PostgreSQL fixture
+creation is refused off loopback. Temporary database names are generated and
+only those exact databases are removed.
+
+On Linux, use Xvfb for Electron. The isolated CI test launcher may use
+`--no-sandbox`; production never adds that flag. Browser testing does not need
+control of an existing desktop session.
+
+Isolated desktop tests set `OFE_CLIENT_AUTOMATION=1` together with their fresh
+`OFE_CLIENT_PROFILE_DIR`. Their native windows remain hidden/non-focusable and
+render without background throttling, so they cannot steal focus or receive
+physical keystrokes while the user works. The normal client stays visible;
+automation mode refuses to start without an explicit isolated profile.
+
+The combined command uses two workers and no automatic test retries. Development
+Electron tests use Playwright's default startup loader; an explicit executable
+path is reserved for packaged artifacts. After packaging, set
+`OFE_TEST_PACKAGED_CLIENT` to the artifact executable and run `test:desktop`
+against a disposable server/profile. Packaged smoke testing launches that
+executable with a loopback-only browser debugging endpoint and connects through
+Playwright's Chromium CDP interface. It does not depend on a racing main-process
+Node inspector handshake or add test hooks to production code. The readiness
+probe waits for the actual app frame URL and completed initial navigation before
+attaching, not a fixed sleep; Electron can advertise its target before its first
+frame URL is committed. The exact spawned process is closed after each run.
+
+## Functionality report and UI gallery
+
+The [coverage report](functionality-coverage.md) separates full, partial, missing
+and intentionally excluded reference capabilities. Its screenshots use only
+disposable synthetic fixtures and a production web build, not a real profile or
+live external tenant.
+
+After configuring the existing local PostgreSQL test setup, reproduce the
+evidence with:
+
+```sh
+npm run build
+OFE_CAPTURE_UI_GALLERY=1 npm run test:browser -- tests/browser/ui-gallery.spec.ts --workers=1
+node scripts/build-coverage-report.mjs
+```
+
+The capture rejects external network access, waits for rendered records and
+generates the PNG manifest under `docs/ui-evidence/`. Ordinary client tests skip
+this opt-in scenario. The builder derives the Markdown, offline HTML and CSV
+from `docs/ui-evidence/capability-inventory.json`, checks every evidence link,
+and produces a PDF and full-size screenshot ZIP in the ignored
+`artifacts/functionality-coverage/` folder. An optional first argument selects a
+different output folder. Update the inventory when behavior changes; do not
+hand-edit generated totals.
+
+## Database changes
+
+Create a new numbered up migration and a matching `.down.sql`; do not edit an
+applied checksum. Preserve RLS and record ownership in every new table.
+The migration owner is privileged; the HTTP server role must remain restricted.
+Use `npm run db:migrate -- --down` only against a disposable or properly backed-up
+installation. Rollback may delete that module's data.
+
+Tests exercise the complete migration chain and reversal. New source-backed
+records need tenant-safe foreign keys, including memory cleanup when their
+source is deleted. Do not disable RLS or weaken tests to make fixtures pass.
+
+## Provider/integration work
+
+Keep credentials server-owned and use existing adapters, approval coordination
+and error framing. Do not expose shell, arbitrary filesystem, environment or SQL
+operations as model tools. Revalidate source scope, cancellation and leases
+before committing generated results.
+
+Use synthetic transport fixtures to verify OAuth state, PKCE, refresh,
+permissions, malformed replies, paging, uncertainty and cleanup. Live tenant
+validation requires explicitly configured credentials; never imply fixture
+coverage proves an external tenant is ready.
+
+## Dependency patch
+
+The manifest overrides vulnerable older glob/matcher ranges with patched
+`glob` and `minimatch` releases. The accessibility plugin's three legacy callable
+imports are updated to the named matcher export by the versioned `patch-package`
+patch. It changes imports only and retains upstream licensing.
+
+`postinstall` fails if the patch is incompatible rather than silently removing
+accessibility checks. Focused tests execute the patched rule and pre-aborted
+glob traversal. Remove/regenerate the patch when upstream fixes compatibility;
+never force vulnerable downgrades or bypass installation errors.
+
+## CI and publication contract
+
+This repository is private. PR CI remains strict
+`pull_request.types: [ready_for_review]`; opening/pushing a draft does not run it.
+The current publishing request explicitly requires **no CI runs**: keep the
+existing PR draft, include `[skip ci]` in publishing commits, and never dispatch
+CI or toggle readiness as a test.
+
+The preserved workflow also supports protected-branch pushes, merge-group
+revisions and manual dispatch for an operator's later authorized validation.
+It provisions synthetic PostgreSQL, installs once, audits, runs checks/build
+once, verifies browser/desktop projects and packages the existing outputs.
+It does not use real service credentials.
+
+If that operator later enables validation, each new head needs a new readiness
+transition or an explicitly targeted manual run. Re-running an old run validates
+its old SHA, not a new head. No branch protection/ruleset changes are made by
+application code or these setup commands.
+
+## Desktop and server artifacts
+
+The canonical sunflower artwork is `apps/web/public/sunflower.svg`. Run
+`npm run icons` after editing it to regenerate the checked-in PNG, macOS ICNS
+and Windows ICO under `apps/desktop/assets`. Generation uses isolated headless
+Chromium; install the existing Playwright Chromium browser if it is missing.
+Normal builds use the checked-in native assets and do not need a browser for
+icon conversion.
+
+The desktop packager includes only the thin compiled client, package metadata,
+sunflower assets, production client dependencies and MIT license under `release/`. It excludes
+server source, tests, `.env`, profiles, database files and customer exports.
+Its server URL comes from `OFE_SERVER_URL`, not a bundled server key.
+
+Desktop artifacts are unsigned development builds. Signing/notarization,
+public installers and updates require a separate release process.
+
+For the server, build the Compose image with `--no-cache` before starting the
+migration/API services. The image prunes development dependencies; the runtime
+uses the non-root Node user. Keep PostgreSQL, files and the master key backed up
+separately. Do not give the HTTP process migration administrator credentials.

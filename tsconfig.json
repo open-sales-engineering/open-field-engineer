@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "useUnknownInCatchVariables": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "paths": {
+      "@ofe/contracts": ["./packages/contracts/src/index.ts"],
+      "@ofe/contracts/playbooks": ["./packages/contracts/src/playbooks.ts"],
+      "@ofe/contracts/runtime": ["./packages/contracts/src/runtime.ts"],
+      "@ofe/contracts/domain": ["./packages/contracts/src/domain.ts"]
+    },
+    "types": ["node", "vite/client"]
+  },
+  "include": ["apps", "packages", "tests", "*.ts"]
+}

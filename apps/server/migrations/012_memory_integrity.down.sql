@@ -1,0 +1,14 @@
+DROP FUNCTION ofe_expire_memory();
+DROP INDEX memory_expiration;
+ALTER TABLE memory_entries
+  DROP CONSTRAINT memory_source_purpose,
+  DROP CONSTRAINT memory_entry_source,
+  DROP CONSTRAINT memory_career_source,
+  DROP CONSTRAINT memory_rfi_source,
+  DROP CONSTRAINT memory_followup_source,
+  DROP CONSTRAINT memory_feedback_source,
+  DROP COLUMN entry_source_id,
+  DROP COLUMN career_source_id,
+  DROP COLUMN rfi_source_id,
+  DROP COLUMN followup_source_id,
+  DROP COLUMN feedback_source_id;

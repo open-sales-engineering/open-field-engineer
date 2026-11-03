@@ -1,0 +1,185 @@
+# Architecture
+
+Open Field Engineer is independently authored and provider-neutral. No vendor
+agent SDK, proprietary source or employer-specific repository is required.
+
+```text
+Browser React client             Thin sandboxed Electron client
+          \                         /
+           Same-origin HTTP / SSE
+                     |
+              Express API server
+          + authentication / workspace admission
+          + private credential encryption
+          + typed business workflow services
+          + durable jobs / approvals / schedules
+          + provider adapters / MCP clients
+                     |
+       PostgreSQL + authorized Markdown vault
+```
+
+## Monorepo ownership
+
+| Package | Owns |
+| --- | --- |
+| `apps/server` | Authentication, PostgreSQL, credentials, integrations, jobs and workflows |
+| `apps/web` | React presentation and authenticated HTTP/SSE client |
+| `apps/desktop` | Sandboxed browser shell and safe system-browser links |
+| `packages/contracts` | Zod-validated API/domain contracts and independent playbooks |
+| `tests` | Synthetic Node, PostgreSQL, browser and desktop fixtures |
+
+The web client never imports server services. The Electron process has no
+business-data preload or filesystem bridge. Its renderer has Node integration
+off, context isolation and sandboxing on, and no webviews/native permission
+grants. API responses use no-store caching, and the server applies a restrictive
+content-security policy. Markdown is rendered without executable HTML.
+
+Appearance is a non-sensitive, client-local preference. A small same-origin
+classic script applies the saved/system theme before React starts; runtime
+changes use the shared appearance store and semantic CSS tokens. No inline
+script or weaker content-security policy is required. Its binary control lives
+in Settings; a separate reset returns to following the system.
+
+## Identity and isolation
+
+Opaque session tokens are HttpOnly cookies; HTTPS uses a `__Host-` cookie.
+Only hashes are persisted. Sessions have seven-day absolute and twelve-hour
+idle expiry. Mutations check Origin, JSON content type and a session-bound
+HMAC CSRF token. OIDC has issuer/signature verification, state, nonce, PKCE,
+invitation admission and explicit linking to existing accounts.
+
+Every repository transaction binds the authenticated user/workspace, rechecks
+active membership and refreshes the current role. Business tables use forced
+PostgreSQL row-level security. Shared customer/call/Vault/RFI/release/event data
+is workspace-scoped; Career, conversations, credentials, jobs, CRM proposals,
+calendars, reminders, schedules, customization and memory are owner-scoped.
+Zendesk ticket mappings/snapshots are also owner-scoped and bound by composite
+foreign keys to the shared customer and that owner's MCP connection.
+Background workers reconstruct a principal and use the same boundaries.
+
+The manual Demo registry is shared workspace data. Composite foreign keys
+bind a demo to a real engagement and the same customer. Missing references are
+created atomically as name-only draft customers and undated draft calls;
+workspace serialization prevents duplicate auto-created references.
+Draft call plans are excluded from completed-activity capture. There are no
+environment adapters or automatic URL requests in this registry.
+
+The HTTP database role cannot be superuser or bypass RLS. A distinct trusted
+migration owner owns narrowly scoped security-definer functions for routing
+pending work and expiring private memory. No endpoint exposes raw SQL or those
+functions as model tools.
+
+## Persistence
+
+Numbered SQL migrations have checksums and matching rollback scripts. The
+migration service runs before the API starts. PostgreSQL foreign keys bind
+account/call/document/question relationships and cascade source deletion.
+Generated source keys also remove source-backed memory when its source is
+deleted, including pinned memories.
+
+Core workspace/configuration mutations increment a monotonic revision and
+return a coherent full core snapshot. The client refuses older revisions.
+Dedicated workspaces use typed, versioned domain responses; optimistic version
+checks reject stale edits and reviewed proposals. Customer reassignment is
+blocked where it would invalidate transcript or RFI source scope.
+
+Provider/MCP/calendar credentials use context-bound AES-256-GCM. The 32-byte
+server master key is not stored in PostgreSQL or sent to the client. AAD binds
+ciphertext to workspace, user, configuration and credential slot. Arbitrary
+environment-variable credential access is forbidden.
+
+## Jobs and external effects
+
+Jobs, progress events, lease ownership, cancellation and pending tool approvals
+live in PostgreSQL. At most three active tasks are admitted per user/workspace.
+Only one active task can write to a given conversation.
+They survive client navigation and disconnection; polling and private SSE allow
+reconnection. Assistant response/artifact and workflow outputs commit with
+successful task status, guarded by cancellation and live lease checks.
+
+The server checks queued/interrupted work every minute. Queued work can resume;
+expired running work is failed explicitly, not replayed after possible external
+effects. Persisted schedules claim a stable pending request/run ID before
+admission, so concurrent workers or a restart do not duplicate that admission.
+Missed intervals coalesce into one run rather than a catch-up storm.
+Direct MCP/CRM operations cannot be scheduled; generation may use tools only
+through the same fresh approval boundary.
+
+MCP tool names are discovered live and selected by the user. Models see either
+a bounded native tool list or a search/describe/execute catalog. Approval
+displays the real remote name and exact arguments. It is job/call-bound,
+single-use and expires after 60 seconds. Denial or cleanup failure is surfaced,
+not converted to successful empty evidence. Approved external effects are not
+rolled back by cancellation or a later model failure.
+
+Discovery is bound to the saved endpoint/authentication target. Selected tool
+schemas, descriptions and annotations must match the reviewed catalog when a
+run connects. Rediscovery that changes the catalog clears old grants and
+disables the connection until reviewed; endpoint changes cannot carry old grants.
+
+Native and explicitly authored JSON REST operations use the same private
+credential, catalog-review, task and approval boundaries. Explicit MCP/API
+pairings resolve per operation before approval, pin the API target/catalog
+and preserve every argument. API-compatible variants prefer API without
+connecting MCP; genuinely unsupported/unconfigured API variants resolve a
+live-checked MCP call. API failures never trigger a second transport.
+See [integration contracts and limits](integrations.md).
+
+Calendar creation has a separate persisted preview/confirmation/audit path:
+fresh conflicts across connected calendars, no attendees, single-use dispatch,
+provider idempotency IDs, overlapping-write reservations and an explicit
+uncertain state. Uncertain actions are never automatically repeated; users can
+record a provider-verified outcome in action history.
+
+Zendesk ticket reads reuse direct integration jobs without a model provider. A saved
+owner/customer/connection binding supplies arguments and observed field paths.
+Only explicitly permitted, declared-read-only tools can be selected; the live
+catalog is still checked and each execution needs exact approval. Returned
+organization IDs must match the binding. Source identity/version, customer
+state, membership, cancellation and lease checks guard atomic snapshot/job
+completion. Cached tickets are not injected into general Chat or memory.
+
+## Evidence and model controls
+
+The adapters normalize OpenAI/compatible Chat Completions, Anthropic Messages
+and Gemini Generate Content. They preserve native tool-use/reasoning content
+within a run, reject redirects, cap responses and distinguish quota,
+authentication, network, truncated-output and schema errors without logging
+provider response bodies.
+
+Account chat stays within the selected customer. Explicit workspace research
+can inspect shared business data, authorized knowledge and private work memory,
+but never private Career records. External MCP tools do not inherit an automatic
+customer filter; their exact arguments remain the approval boundary.
+
+Reflection/RFI proposals cannot overwrite newer answers or changed evidence.
+Transcript extraction requires exact source quotes. RFI generation retrieves
+bounded passages from explicitly selected sources and validates quoted
+citations against the originals. CRM proposals contain observed structured
+connector fields, not model-invented revenue. No generated draft is silently
+classified as a verified capability or committed career fact.
+
+CFP research is a separate purpose within the durable harness. Its model context
+contains explicit professional criteria, never customer/Career/memory context,
+and it requires a new private thread. Only declared read-only external tools
+are exposed, with exact call approvals. Reports validate event names, HTTPS
+CFP links, verbatim quotations and reported deadline text against completed
+source reads. CFP artifacts are stored with an owner, rather than as shared
+workspace drafts.
+
+Memory indexes committed facts by work/career purpose and customer scope.
+Pending proposals and unreviewed output are excluded. Suppressions prevent
+deliberate forgetting from being undone by recapture. Retention uses committed
+source timestamps; expired content is removed in bounded maintenance batches.
+Expired hashes prevent unchanged sources from immediately resurrecting.
+
+Custom instructions and model tiers are personal preferences, not permission
+changes. Research budgets are explicit and capped: 24 model steps, 48 tool
+calls, 30 minutes per run and five minutes per request at maximum. Initial
+context is bounded to 64 KB, accumulated evidence to 180 KB and tool excerpts
+to 16,384 bytes. Recent conversation context is limited to 20 messages.
+
+Document parsing happens in bounded worker threads with an empty inherited
+environment, a 256 MB V8 heap budget and a 30-second deadline. Files are limited
+to 8 MB, 200 PDF pages and 500 KB extracted text. This resource isolation is not
+a substitute for OS/container security or a guarantee against parser bugs.

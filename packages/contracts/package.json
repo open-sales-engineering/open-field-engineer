@@ -1,0 +1,16 @@
+{
+  "name": "@ofe/contracts",
+  "version": "0.2.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": { "types": "./src/index.ts", "default": "./dist/index.js" },
+    "./playbooks": { "types": "./src/playbooks.ts", "default": "./dist/playbooks.js" },
+    "./runtime": { "types": "./src/runtime.ts", "default": "./dist/runtime.js" },
+    "./domain": { "types": "./src/domain.ts", "default": "./dist/domain.js" }
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

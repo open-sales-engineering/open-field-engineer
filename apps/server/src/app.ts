@@ -1,0 +1,447 @@
+import express, { type Request, type Response } from 'express';
+import helmet from 'helmet';
+import { parseCookie } from 'cookie';
+import { randomUUID, createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { z } from 'zod';
+import {
+  connectorSaveSchema, idSchema, mutationSchema, providerSaveSchema, mcpPresets,
+  type Result,
+} from '@ofe/contracts';
+import type { ServerConfig } from './config.js';
+import { Database } from './database.js';
+import { SecretBox, tokenHash } from './cryptography.js';
+import { AuthService, type AuthenticatedSession } from './auth.js';
+import { OidcService } from './oidc.js';
+import { WorkspaceRepository } from './repository.js';
+import { CredentialResolver } from './credentials.js';
+import { appError, logFailure, OperationError } from './errors.js';
+import { discoverTools } from './connectors.js';
+import { listModels } from './providers.js';
+import { beginMcpAuthorization, finishMcpAuthorization } from './mcp-oauth.js';
+import { JobService } from './jobs.js';
+import { CareerService } from './career.js';
+import { CatalogService } from './catalog.js';
+import {IntegrationWorkflowService} from './integration-workflows.js';
+import {CallService} from './calls.js';
+import {VaultService} from './vault.js';
+import {ReleaseService} from './releases.js';
+import {CalendarService} from './calendars.js';
+import {ReminderService,ScheduleService,Scheduler} from './reminders.js';
+import {RfiService} from './rfi.js';
+import {MemoryService} from './memory.js';
+import {CustomizationService} from './customization.js';
+import {EventService} from './events.js';
+import {memoryPurposeSchema} from '@ofe/contracts/domain';
+import {TicketService} from './tickets.js';
+import {DemoService} from './demos.js';
+
+export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
+  await database.assertRuntimeRole();
+  const secrets = new SecretBox(config.OFE_MASTER_KEY);
+  const auth = new AuthService(database, secrets, config);
+  await auth.initialize();
+  const oidc = new OidcService(auth);
+  const jobs = new JobService();
+  const scheduler=new Scheduler(auth,jobs);
+  if(config.NODE_ENV!=='test')scheduler.start();
+  const app = express();
+  app.disable('x-powered-by');
+  if (config.OFE_TRUST_PROXY === '1') app.set('trust proxy', 1);
+  app.use(helmet({
+    contentSecurityPolicy: { directives: {
+      defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'"],
+      imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"], objectSrc: ["'none'"],
+      baseUri: ["'none'"], frameAncestors: ["'none'"], formAction: ["'self'"],
+      upgradeInsecureRequests: config.secureCookies ? [] : null,
+    } },
+    strictTransportSecurity: config.secureCookies ? undefined : false,
+  }));
+  app.use('/api', (_request, response, next) => {
+    response.setHeader('Cache-Control', 'no-store');
+    response.locals.requestId = randomUUID();
+    response.setHeader('X-Request-Id', response.locals.requestId);
+    next();
+  });
+  app.use('/api/v1/rfi/imports',express.json({limit:'12mb',strict:true}));
+  app.use(express.json({ limit: '1mb', strict: true }));
+  const sessionCookie = config.secureCookies ? '__Host-ofe_session' : 'ofe_session';
+  const oauthCookie = config.secureCookies ? '__Host-ofe_oauth' : 'ofe_oauth';
+  const oidcCookie = config.secureCookies ? '__Host-ofe_oidc' : 'ofe_oidc';
+  const cookieOptions = { httpOnly: true, secure: config.secureCookies, sameSite: 'lax' as const, path: '/' };
+  const cookies = (request: Request) => parseCookie(request.headers.cookie ?? '');
+  const authenticated = (request: Request) => auth.authenticate(cookies(request)[sessionCookie]);
+  function verifyOrigin(request: Request) {
+    const origin = request.get('origin');
+    const allowed = [config.publicOrigin, ...(config.NODE_ENV === 'development' ? ['http://127.0.0.1:5173'] : [])];
+    if (!origin || !allowed.includes(origin)) throw new OperationError('OFE_ORIGIN', 'This request did not originate from the configured app.', 403);
+    if (!request.is('application/json')) throw new OperationError('OFE_CONTENT_TYPE', 'Use an application/json request.', 415);
+  }
+  async function mutationSession(request: Request) {
+    verifyOrigin(request);
+    const session = await authenticated(request);
+    auth.validateCsrf(session, request.get('x-ofe-csrf'));
+    return session;
+  }
+  async function repository(request: Request, write = false) {
+    const session = write ? await mutationSession(request) : await authenticated(request);
+    const workspaceId = request.get('x-ofe-workspace') ?? request.query.workspace;
+    const principal = await auth.principal(session, idSchema.parse(workspaceId));
+    return new WorkspaceRepository(database, principal, secrets, config);
+  }
+  const state = async (repo: WorkspaceRepository) => ({ ...await repo.state(), jobs: await jobs.list(repo) });
+  function json<T>(response: Response, value: T, status = 200) { return response.status(status).json({ ok: true, value } satisfies Result<T>); }
+  function route(method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, handler: (request: Request, response: Response) => Promise<unknown>) {
+    app[method](path, (request, response, next) => { void handler(request, response).catch(next); });
+  }
+
+  route('get', '/api/v1/health', async (_request, response) => {
+    await database.pool.query('SELECT 1');
+    return json(response, { status: 'ready' });
+  });
+  route('get', '/api/v1/auth/options', async (_request, response) => json(response, { password: true, oidc: oidc.enabled }));
+  route('get', '/api/v1/auth/session', async (request, response) => json(response, await auth.sessionData(await authenticated(request))));
+  route('post', '/api/v1/auth/login', async (request, response) => {
+    verifyOrigin(request);
+    const result = await auth.login(request.body, request.ip ?? 'unknown');
+    response.cookie(sessionCookie, result.token, { ...cookieOptions, maxAge: 7 * 86400_000 });
+    return json(response, result.session);
+  });
+  route('post', '/api/v1/auth/logout', async (request, response) => {
+    const session = await mutationSession(request);
+    await auth.logout(session);
+    response.clearCookie(sessionCookie, cookieOptions);
+    return json(response, null);
+  });
+  route('post', '/api/v1/auth/invitations/accept', async (request, response) => {
+    verifyOrigin(request);
+    const result = await auth.acceptInvitation(request.body);
+    response.cookie(sessionCookie, result.token, { ...cookieOptions, maxAge: 7 * 86400_000 });
+    return json(response, result.session, 201);
+  });
+  route('post', '/api/v1/auth/invitations/join', async (request, response) => {
+    const session = await mutationSession(request);
+    return json(response, await auth.joinInvitation(session, z.object({ token: z.string().min(32).max(200) }).parse(request.body).token));
+  });
+  route('post', '/api/v1/invitations', async (request, response) => json(response, await auth.invite((await repository(request, true)).principal, request.body), 201));
+  route('post', '/api/v1/auth/oidc/authorizations', async (request, response) => {
+    verifyOrigin(request);
+    const input = z.object({ invitation: z.string().min(32).max(200).optional(), link: z.boolean().optional() }).strict().parse(request.body);
+    let session: AuthenticatedSession | undefined;
+    if (input.link) session = await mutationSession(request);
+    const result = await oidc.start(input.invitation, session);
+    response.cookie(oidcCookie, result.browserToken, { ...cookieOptions, maxAge: 600_000 });
+    return json(response, { url: result.url });
+  });
+  route('get', '/api/v1/auth/oidc/callback', async (request, response) => {
+    let session: AuthenticatedSession | undefined;
+    if (cookies(request)[sessionCookie]) session = await authenticated(request);
+    const result = await oidc.callback(new URL(request.originalUrl, config.publicOrigin), cookies(request)[oidcCookie], session);
+    response.clearCookie(oidcCookie, cookieOptions);
+    response.cookie(sessionCookie, result.token, { ...cookieOptions, maxAge: 7 * 86400_000 });
+    return response.redirect(303, `${config.publicOrigin}/`);
+  });
+
+  route('get', '/api/v1/state', async (request, response) => {
+    const repo = await repository(request);
+    await jobs.reconcile(repo);
+    return json(response, await state(repo));
+  });
+  route('get','/api/v1/operations',async(request,response)=>{
+    const repo=await repository(request);const ownJobs=await jobs.list(repo);
+    return json(response,{application:'Open Field Engineer',version:'0.2.0',architecture:'client/server',generatedAt:new Date().toISOString(),node:process.version,credentialStorage:'Server AES-256-GCM',database:'PostgreSQL / row-level workspace isolation',jobs:ownJobs.reduce<Record<string,number>>((counts,job)=>({...counts,[job.status]:(counts[job.status]??0)+1}),{}),coverage:'Counts cover this user’s most recent 100 tasks. No credentials, source text, customer records or endpoint configuration are included.'});
+  });
+  route('get','/api/v1/career',async(request,response)=>json(response,await new CareerService(await repository(request)).list()));
+  route('get','/api/v1/demos',async(request,response)=>json(response,await new DemoService(await repository(request)).list(request.query)));
+  route('post','/api/v1/demos',async(request,response)=>json(response,await new DemoService(await repository(request,true)).save(request.body,'create'),201));
+  route('put','/api/v1/demos/:id',async(request,response)=>{
+    const id=idSchema.parse(request.params.id);
+    if(z.object({id:idSchema}).parse(request.body).id!==id)throw new OperationError('OFE_ID','The URL and demo identifier must match.');
+    return json(response,await new DemoService(await repository(request,true)).save(request.body,'update'));
+  });
+  route('delete','/api/v1/demos/:id',async(request,response)=>{
+    const version=z.object({expectedVersion:z.number().int().positive()}).strict().parse(request.body).expectedVersion;
+    await new DemoService(await repository(request,true)).remove(idSchema.parse(request.params.id),version);return json(response,null);
+  });
+  route('get','/api/v1/connectors/:id/tools',async(request,response)=>{
+    const repo=await repository(request);const id=idSchema.parse(request.params.id);
+    const row=(await repo.configurations()).find(item=>item.id===id&&item.kind==='connector');
+    if(!row)throw new OperationError('OFE_NOT_FOUND','Connection not found.',404);
+    return json(response,row.discovered_tools);
+  });
+  route('get','/api/v1/connectors/:id/ticket-tools',async(request,response)=>json(response,await new TicketService(await repository(request)).tools(idSchema.parse(request.params.id))));
+  route('get','/api/v1/accounts/:id/tickets',async(request,response)=>json(response,await new TicketService(await repository(request)).get(idSchema.parse(request.params.id))));
+  route('put','/api/v1/accounts/:id/ticket-source',async(request,response)=>json(response,await new TicketService(await repository(request,true)).save(idSchema.parse(request.params.id),request.body)));
+  route('delete','/api/v1/accounts/:id/ticket-source',async(request,response)=>json(response,await new TicketService(await repository(request,true)).remove(idSchema.parse(request.params.id),request.body)));
+  route('get','/api/v1/customization',async(request,response)=>json(response,await new CustomizationService(await repository(request)).get()));
+  route('put','/api/v1/customization',async(request,response)=>json(response,await new CustomizationService(await repository(request,true)).save(request.body)));
+  route('get','/api/v1/memory',async(request,response)=>json(response,await new MemoryService(await repository(request)).list(memoryPurposeSchema.parse(request.query.purpose??'work'),z.string().max(500).parse(request.query.q??''),request.query.accountId?z.uuid().parse(request.query.accountId):undefined,request.query.all==='true')));
+  route('post','/api/v1/memory',async(request,response)=>json(response,await new MemoryService(await repository(request,true)).save(request.body),201));
+  route('patch','/api/v1/memory/:id',async(request,response)=>{
+    const data=z.object({expectedVersion:z.number().int().positive(),pinned:z.boolean()}).strict().parse(request.body);
+    await new MemoryService(await repository(request,true)).pin(idSchema.parse(request.params.id),data.expectedVersion,data.pinned);return json(response,null);
+  });
+  route('delete','/api/v1/memory/:id',async(request,response)=>{
+    const data=z.object({expectedVersion:z.number().int().positive()}).strict().parse(request.body);
+    await new MemoryService(await repository(request,true)).forget(idSchema.parse(request.params.id),data.expectedVersion);return json(response,null);
+  });
+  route('get','/api/v1/rfi',async(request,response)=>json(response,await new RfiService(await repository(request)).list()));
+  route('post','/api/v1/rfi/documents',async(request,response)=>json(response,await new RfiService(await repository(request,true)).saveDocument(request.body),201));
+  route('post','/api/v1/rfi/questions',async(request,response)=>json(response,await new RfiService(await repository(request,true)).saveQuestion(request.body),201));
+  route('post','/api/v1/rfi/sources',async(request,response)=>json(response,await new RfiService(await repository(request,true)).addSource(request.body),201));
+  route('post','/api/v1/rfi/imports',async(request,response)=>json(response,await new RfiService(await repository(request,true)).importFile(request.body),201));
+  route('post','/api/v1/rfi/proposals/:id/reviews',async(request,response)=>json(response,await new RfiService(await repository(request,true)).review(idSchema.parse(request.params.id),request.body)));
+  route('get','/api/v1/rfi/documents/:id/exports',async(request,response)=>json(response,await new RfiService(await repository(request)).export(idSchema.parse(request.params.id))));
+  route('delete','/api/v1/rfi/documents/:id',async(request,response)=>json(response,await new RfiService(await repository(request,true)).remove(idSchema.parse(request.params.id),z.object({expectedVersion:z.number().int().positive()}).parse(request.body).expectedVersion)));
+  route('get','/api/v1/field-events',async(request,response)=>json(response,await new EventService(await repository(request)).list()));
+  route('post','/api/v1/field-events',async(request,response)=>json(response,await new EventService(await repository(request,true)).save(request.body),201));
+  route('delete','/api/v1/field-events/:id',async(request,response)=>json(response,await new EventService(await repository(request,true)).remove(idSchema.parse(request.params.id),z.object({expectedVersion:z.number().int().positive()}).parse(request.body).expectedVersion)));
+  route('get','/api/v1/analytics',async(request,response)=>json(response,await new EventService(await repository(request)).analytics(request.query)));
+  route('get','/api/v1/reminders',async(request,response)=>json(response,await new ReminderService(await repository(request)).list(request.query.closed==='true')));
+  route('post','/api/v1/reminders',async(request,response)=>json(response,await new ReminderService(await repository(request,true)).save(request.body),201));
+  route('post','/api/v1/reminders/:id/moves',async(request,response)=>json(response,await new ReminderService(await repository(request,true)).move(idSchema.parse(request.params.id),z.object({direction:z.enum(['up','down'])}).parse(request.body).direction)));
+  route('delete','/api/v1/reminders/:id',async(request,response)=>json(response,await new ReminderService(await repository(request,true)).remove(idSchema.parse(request.params.id),z.object({expectedVersion:z.number().int().positive()}).parse(request.body).expectedVersion)));
+  route('get','/api/v1/schedules',async(request,response)=>json(response,await new ScheduleService(await repository(request),jobs).list()));
+  route('post','/api/v1/schedules',async(request,response)=>json(response,await new ScheduleService(await repository(request,true),jobs).save(request.body),201));
+  route('post','/api/v1/schedules/:id/runs',async(request,response)=>json(response,await new ScheduleService(await repository(request,true),jobs).run(idSchema.parse(request.params.id),true),202));
+  route('patch','/api/v1/schedules/:id',async(request,response)=>json(response,await new ScheduleService(await repository(request,true),jobs).enable(idSchema.parse(request.params.id),z.object({enabled:z.boolean()}).strict().parse(request.body).enabled)));
+  route('delete','/api/v1/schedules/:id',async(request,response)=>json(response,await new ScheduleService(await repository(request,true),jobs).remove(idSchema.parse(request.params.id))));
+  route('get','/api/v1/releases',async(request,response)=>json(response,await new ReleaseService(await repository(request)).list()));
+  route('post','/api/v1/releases/sources',async(request,response)=>json(response,await new ReleaseService(await repository(request,true)).saveSource(request.body),201));
+  route('post','/api/v1/releases/sources/:id/refreshes',async(request,response)=>json(response,await new ReleaseService(await repository(request,true)).refresh(idSchema.parse(request.params.id))));
+  route('patch','/api/v1/releases/:id',async(request,response)=>json(response,await new ReleaseService(await repository(request,true)).metadata(idSchema.parse(request.params.id),request.body)));
+  route('get','/api/v1/calendars/connections',async(request,response)=>json(response,await new CalendarService(await repository(request)).list()));
+  route('post','/api/v1/calendars/connections',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).create(request.body),201));
+  route('post','/api/v1/calendars/connections/:id/authorizations',async(request,response)=>{
+    const session=await mutationSession(request);const repo=await repository(request);
+    const result=await new CalendarService(repo).authorize(idSchema.parse(request.params.id),session.hash);
+    response.cookie(oauthCookie,result.browserToken,{...cookieOptions,maxAge:600_000});return json(response,{url:result.url});
+  });
+  route('get','/api/v1/calendars/oauth/callback',async(request,response)=>{
+    const session=await authenticated(request);
+    const input=z.object({state:z.string().min(32).max(200),code:z.string().min(1).max(4096)}).parse(request.query);
+    const browser=cookies(request)[oauthCookie];if(!browser)throw new OperationError('OFE_CALENDAR_STATE','The authorization browser state expired. Reconnect in Work Week.');
+    const rows=await database.pool.query("DELETE FROM oauth_states WHERE state_hash=$1 AND browser_hash=$2 AND purpose='calendar' AND user_id=$3 AND expires_at>now() RETURNING *",[tokenHash(input.state),tokenHash(browser),session.user.id]);
+    if(!rows.rowCount)throw new OperationError('OFE_CALENDAR_STATE','Calendar state expired or was already consumed.');
+    const saved=z.object({workspace_id:z.uuid(),owner_id:z.uuid(),encrypted_payload:z.string()}).parse(rows.rows[0]);
+    const principal=await auth.principal(session,saved.workspace_id);
+    await new CalendarService(new WorkspaceRepository(database,principal,secrets,config)).callback(saved.owner_id,input.state,saved.encrypted_payload,new URL(request.originalUrl,config.publicOrigin),session.hash);
+    response.clearCookie(oauthCookie,cookieOptions);return response.redirect(303,`${config.publicOrigin}/?view=week&calendar=connected`);
+  });
+  route('post','/api/v1/calendars/connections/:id/disconnections',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).disconnect(idSchema.parse(request.params.id))));
+  route('get','/api/v1/calendars/week',async(request,response)=>json(response,await new CalendarService(await repository(request)).week(request.query)));
+  route('post','/api/v1/calendars/syncs',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).week(request.body,true)));
+  route('post','/api/v1/calendars/actions',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).preview(request.body),201));
+  route('get','/api/v1/calendars/actions',async(request,response)=>json(response,await new CalendarService(await repository(request)).actions()));
+  route('post','/api/v1/calendars/actions/:id/reconciliations',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).reconcile(idSchema.parse(request.params.id),z.object({outcome:z.enum(['observed-completed','observed-absent'])}).strict().parse(request.body).outcome)));
+  route('post','/api/v1/calendars/actions/:id/confirmations',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).confirm(idSchema.parse(request.params.id))));
+  route('get','/api/v1/calls/:id/transcripts',async(request,response)=>json(response,await new CallService(await repository(request)).transcripts(idSchema.parse(request.params.id))));
+  route('post','/api/v1/calls/:id/transcripts',async(request,response)=>json(response,await new CallService(await repository(request,true)).addTranscript(idSchema.parse(request.params.id),request.body),201));
+  route('get','/api/v1/follow-ups',async(request,response)=>json(response,await new CallService(await repository(request)).followups()));
+  route('patch','/api/v1/follow-ups/:id',async(request,response)=>json(response,await new CallService(await repository(request,true)).saveFollowup(idSchema.parse(request.params.id),request.body)));
+  route('get','/api/v1/feedback',async(request,response)=>json(response,await new CallService(await repository(request)).feedback()));
+  route('patch','/api/v1/feedback/:id',async(request,response)=>json(response,await new CallService(await repository(request,true)).saveFeedback(idSchema.parse(request.params.id),request.body)));
+  route('get','/api/v1/documents',async(request,response)=>json(response,await new VaultService(await repository(request)).list()));
+  route('get','/api/v1/documents/:id',async(request,response)=>json(response,await new VaultService(await repository(request)).get(idSchema.parse(request.params.id))));
+  route('post','/api/v1/documents',async(request,response)=>json(response,await new VaultService(await repository(request,true)).save(request.body),201));
+  route('post','/api/v1/documents/:id/projections',async(request,response)=>{
+    const vault=new VaultService(await repository(request,true));await vault.project(idSchema.parse(request.params.id));return json(response,await vault.get(idSchema.parse(request.params.id)));
+  });
+  route('post','/api/v1/vault/syncs',async(request,response)=>json(response,await new VaultService(await repository(request,true)).sync()));
+  route('get','/api/v1/crm/proposals',async(request,response)=>json(response,await new IntegrationWorkflowService(await repository(request)).proposals(request.query.accountId?z.uuid().parse(request.query.accountId):undefined)));
+  route('post','/api/v1/crm/proposals/:id/reviews',async(request,response)=>{
+    const repo=await repository(request,true);await new IntegrationWorkflowService(repo).review(idSchema.parse(request.params.id),request.body);return json(response,await state(repo));
+  });
+  route('get','/api/v1/catalog',async(request,response)=>json(response,await new CatalogService(await repository(request)).list()));
+  route('post','/api/v1/catalog/records',async(request,response)=>{
+    const repo=await repository(request,true);await new CatalogService(repo).save(request.body);return json(response,await state(repo),201);
+  });
+  route('post','/api/v1/catalog/fiscal-years',async(request,response)=>{
+    const repo=await repository(request,true);await new CatalogService(repo).createYear(request.body);return json(response,await state(repo),201);
+  });
+  route('delete','/api/v1/catalog/records/:id',async(request,response)=>{
+    const repo=await repository(request,true);const input=z.object({expectedVersion:z.number().int().positive()}).strict().parse(request.body);
+    await new CatalogService(repo).remove(idSchema.parse(request.params.id),input.expectedVersion);return json(response,await state(repo));
+  });
+  route('post','/api/v1/career/records',async(request,response)=>json(response,await new CareerService(await repository(request,true)).save(request.body),201));
+  route('post','/api/v1/career/brag/captures',async(request,response)=>json(response,await new CareerService(await repository(request,true)).captureWork(),201));
+  route('delete','/api/v1/career/records/:id',async(request,response)=>{
+    const repo=await repository(request,true);
+    const input=z.object({expectedVersion:z.number().int().positive()}).strict().parse(request.body);
+    return json(response,await new CareerService(repo).remove(idSchema.parse(request.params.id),input.expectedVersion));
+  });
+  route('post','/api/v1/career/proposals/:id/reviews',async(request,response)=>json(response,await new CareerService(await repository(request,true)).review(idSchema.parse(request.params.id),request.body)));
+  route('post', '/api/v1/workspace/mutations', async (request, response) => {
+    const repo = await repository(request, true);
+    const mutation = mutationSchema.parse(request.body);
+    if (mutation.type === 'delete') jobs.invalidate(repo, 'record', mutation.id);
+    await repo.mutate(mutation);
+    return json(response, await state(repo));
+  });
+  route('put', '/api/v1/providers/:id', async (request, response) => {
+    const repo = await repository(request, true);
+    const input = providerSaveSchema.parse(request.body);
+    if (input.config.id !== idSchema.parse(request.params.id)) throw new OperationError('OFE_ID', 'The URL and provider identifier must match.');
+    jobs.invalidate(repo, 'provider', input.config.id);
+    await new CredentialResolver(repo).saveProvider(input);
+    return json(response, await state(repo));
+  });
+  route('delete', '/api/v1/providers/:id', async (request, response) => {
+    const repo = await repository(request, true);
+    const id = idSchema.parse(request.params.id);
+    if (!await repo.getProvider(id)) throw new OperationError('OFE_NOT_FOUND', 'Provider not found.', 404);
+    jobs.invalidate(repo, 'provider', id);
+    await repo.removeConfig(id);
+    return json(response, await state(repo));
+  });
+  route('get', '/api/v1/providers/:id/models', async (request, response) => {
+    const repo = await repository(request);
+    const provider = await repo.getProvider(idSchema.parse(request.params.id));
+    if (!provider) throw new OperationError('OFE_NOT_FOUND', 'Provider not found.', 404);
+    return json(response, await listModels(provider, await new CredentialResolver(repo).providerKey(provider), AbortSignal.timeout(30_000)));
+  });
+  route('get', '/api/v1/mcp/presets', async (request, response) => { await authenticated(request); return json(response, mcpPresets); });
+  route('put', '/api/v1/connectors/:id', async (request, response) => {
+    const repo = await repository(request, true);
+    const input = connectorSaveSchema.parse(request.body);
+    if (input.config.id !== idSchema.parse(request.params.id)) throw new OperationError('OFE_ID', 'The URL and connector identifier must match.');
+    const target = new URL(input.config.url);
+    if (config.NODE_ENV !== 'test' && !repo.principal.user.isPlatformAdmin && ['localhost','127.0.0.1','[::1]'].includes(target.hostname)) throw new OperationError('OFE_MCP_LOCAL', 'Only a platform administrator can configure server-local MCP endpoints.', 403);
+    const previous = await repo.getConnector(input.config.id);
+    if(['calendar-google','calendar-outlook'].includes(input.config.kind)||previous&&['calendar-google','calendar-outlook'].includes(previous.kind))throw new OperationError('OFE_CALENDAR_CONFIG','Manage calendar connections in Work Week, not generic MCP settings.');
+    jobs.invalidate(repo, 'connector', input.config.id);
+    await new CredentialResolver(repo).saveConnector(input);
+    return json(response, await state(repo));
+  });
+  route('delete', '/api/v1/connectors/:id', async (request, response) => {
+    const repo = await repository(request, true);
+    const id = idSchema.parse(request.params.id);
+    if (!await repo.getConnector(id)) throw new OperationError('OFE_NOT_FOUND', 'Connector not found.', 404);
+    jobs.invalidate(repo, 'connector', id);
+    await repo.removeConfig(id);
+    return json(response, await state(repo));
+  });
+  route('post', '/api/v1/connectors/:id/discoveries', async (request, response) => {
+    const repo = await repository(request, true);
+    const id = idSchema.parse(request.params.id);
+    const connector = await repo.getConnector(id);
+    if (!connector) throw new OperationError('OFE_NOT_FOUND', 'Connector not found.', 404);
+    const tools = await discoverTools(connector, new CredentialResolver(repo), AbortSignal.timeout(60_000));
+    const fingerprint = createHash('sha256').update(JSON.stringify(tools)).digest('hex');
+    await repo.saveDiscoveredTools(id, tools, fingerprint,connector);
+    return json(response, tools);
+  });
+  route('post', '/api/v1/connectors/:id/authorizations', async (request, response) => {
+    const session = await mutationSession(request);
+    const repo = await repository(request);
+    const connector = await repo.getConnector(idSchema.parse(request.params.id));
+    if (!connector) throw new OperationError('OFE_NOT_FOUND', 'Connector not found.', 404);
+    const result = await beginMcpAuthorization(repo, connector, session.hash);
+    response.cookie(oauthCookie, result.browserToken, { ...cookieOptions, maxAge: 600_000 });
+    return json(response, { url: result.url });
+  });
+  route('get', '/api/v1/mcp/oauth/callback', async (request, response) => {
+    const session = await authenticated(request);
+    const input = z.object({ state: z.string().min(32).max(200), code: z.string().min(1).max(4096) }).parse(request.query);
+    const browser = cookies(request)[oauthCookie];
+    if (!browser) throw new OperationError('OFE_OAUTH_STATE', 'The authorization browser state expired. Reconnect in Settings.');
+    const rows = await database.pool.query(`
+      DELETE FROM oauth_states WHERE state_hash=$1 AND browser_hash=$2 AND purpose='mcp' AND user_id=$3 AND expires_at>now() RETURNING *
+    `, [tokenHash(input.state), tokenHash(browser), session.user.id]);
+    if (!rows.rowCount) throw new OperationError('OFE_OAUTH_STATE', 'OAuth state expired or was already consumed. Reconnect in Settings.');
+    const saved = z.object({ workspace_id: z.uuid(), owner_id: z.uuid(), encrypted_payload: z.string() }).parse(rows.rows[0]);
+    const principal = await auth.principal(session, saved.workspace_id);
+    const repo = new WorkspaceRepository(database, principal, secrets, config);
+    const connector = await repo.getConnector(saved.owner_id);
+    if (!connector) throw new OperationError('OFE_NOT_FOUND', 'The connector was removed during authorization.', 404);
+    await finishMcpAuthorization(repo, connector, saved.encrypted_payload, input.state, input.code, session.hash);
+    response.clearCookie(oauthCookie, cookieOptions);
+    return response.redirect(303, `${config.publicOrigin}/?connection=complete`);
+  });
+  route('post', '/api/v1/connectors/:id/disconnections', async (request, response) => {
+    const repo = await repository(request, true);
+    const id = idSchema.parse(request.params.id);
+    if (!await repo.getConnector(id)) throw new OperationError('OFE_NOT_FOUND', 'Connector not found.', 404);
+    jobs.invalidate(repo, 'connector', id);
+    for (const slot of ['oauth-tokens','oauth-client','oauth-discovery']) await repo.saveSecret(id, slot, null);
+    return json(response, await state(repo));
+  });
+
+  route('post', '/api/v1/jobs', async (request, response) => json(response, await jobs.submit(await repository(request, true), request.body), 202));
+  route('get','/api/v1/jobs',async(request,response)=>json(response,await jobs.list(await repository(request))));
+  route('get', '/api/v1/jobs/:id', async (request, response) => json(response, await jobs.get(await repository(request), idSchema.parse(request.params.id))));
+  route('post', '/api/v1/jobs/:id/cancellations', async (request, response) => {
+    await jobs.cancel(await repository(request, true), idSchema.parse(request.params.id));
+    return json(response, null);
+  });
+  route('post', '/api/v1/jobs/:id/decisions', async (request, response) => {
+    const input = z.object({ callId: idSchema, approved: z.boolean() }).strict().parse(request.body);
+    await jobs.decide(await repository(request, true), idSchema.parse(request.params.id), input.callId, input.approved);
+    return json(response, null);
+  });
+  route('get', '/api/v1/events', async (request, response) => {
+    const repo = await repository(request);
+    let lastId = z.coerce.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).parse(request.get('last-event-id') ?? request.query.after ?? 0);
+    response.status(200).set({ 'Content-Type': 'text/event-stream', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    response.flushHeaders();
+    response.write(': connected\n\n');
+    let closed = false;
+    let polling = false;
+    const poll = async () => {
+      if (closed || polling) return;
+      polling = true;
+      try {
+        await authenticated(request);
+        const rows = await repo.transaction(async (client) => (await client.query('SELECT id::text,body FROM job_events WHERE workspace_id=$1 AND user_id=$2 AND id>$3 ORDER BY id LIMIT 100', [repo.principal.workspaceId, repo.principal.user.id, lastId])).rows);
+        for (const row of rows) {
+          lastId = z.coerce.number().int().max(Number.MAX_SAFE_INTEGER).parse(row.id);
+          if (!closed) response.write(`id: ${lastId}\ndata: ${JSON.stringify(row.body)}\n\n`);
+        }
+        if (!rows.length && !closed) response.write(': heartbeat\n\n');
+      } catch(error) {
+        logFailure('Task event stream',error);
+        if (!closed) { response.write('event: disconnected\ndata: {}\n\n'); response.end(); }
+      } finally { polling = false; }
+    };
+    const interval = setInterval(() => { void poll(); }, 1500);
+    interval.unref();
+    request.once('close', () => { closed = true; clearInterval(interval); });
+    await poll();
+  });
+  route('get', '/api/v1/workspace/export', async (request, response) => {
+    const repo = await repository(request);
+    return json(response, { format: 'open-field-engineer-workspace', schemaVersion: 1, exportedAt: new Date().toISOString(), workspace: await repo.snapshot() });
+  });
+  route('get', '/api/v1/artifacts/:id/export', async (request, response) => {
+    const repo = await repository(request);
+    const id = idSchema.parse(request.params.id);
+    const artifact = (await repo.snapshot()).artifacts.find((item) => item.id === id);
+    if (!artifact) throw new OperationError('OFE_NOT_FOUND', 'Draft not found.', 404);
+    return json(response, { title: artifact.title, content: artifact.content });
+  });
+
+  app.use('/api', (_request, _response, next) => next(new OperationError('OFE_NOT_FOUND', 'API endpoint not found.', 404)));
+  const webDirectory = new URL('../../web/dist/', import.meta.url);
+  if (existsSync(webDirectory)) {
+    app.use(express.static(webDirectory.pathname, { index: false, maxAge: 0 }));
+    app.get('/{*path}', (_request, response) => { response.sendFile(new URL('index.html', webDirectory).pathname); });
+  }
+  app.use((error: unknown, _request: Request, response: Response, next: express.NextFunction) => {
+    const parser=z.object({type:z.string()}).safeParse(error);
+    const failure=parser.success&&parser.data.type==='entity.parse.failed'
+      ?new OperationError('OFE_JSON','The request body must be valid JSON.',400)
+      :parser.success&&parser.data.type==='entity.too.large'
+        ?new OperationError('OFE_REQUEST_TOO_LARGE','The request exceeds the upload limit for this endpoint. Use a smaller document or narrower source.',413)
+        :error;
+    logFailure('HTTP request', failure);
+    if (response.headersSent) { next(new OperationError('OFE_STREAM_INTERRUPTED','The response stream was interrupted.',503)); return; }
+    const value = appError(failure);
+    const status = failure instanceof OperationError ? failure.status : failure instanceof z.ZodError ? 400 : 500;
+    if (status === 429) response.setHeader('Retry-After', '60');
+    response.status(status).json({ ok: false, error: { ...value, requestId: response.locals.requestId } });
+  });
+  return {
+    app, auth, oidc, jobs, scheduler, database, config,
+    close: async () => { await scheduler.stop();await jobs.shutdown(); await database.close(); },
+  };
+}

@@ -1,0 +1,18 @@
+{
+  "applicationVersion": "0.2.0",
+  "applicationCommit": "f72ce9700e3c9dfe896966aaca386f302663ae0d",
+  "referenceVersion": "0.0.12",
+  "generatedAt": "2026-11-03T18:34:51.784Z",
+  "referenceCapabilities": 198,
+  "full": 73,
+  "partial": 33,
+  "missing": 86,
+  "excluded": 6,
+  "inScope": 192,
+  "enhancements": 14,
+  "uiDestinations": 22,
+  "screenshots": 103,
+  "synthetic": true,
+  "liveExternalRequests": 0,
+  "uncaughtPageErrors": 0
+}
