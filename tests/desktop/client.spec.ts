@@ -1,22 +1,27 @@
-import {test,expect,_electron} from '@playwright/test';
+import {test,expect,_electron,type Page} from '@playwright/test';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {testServer} from '../support/server';
+import {launchPackagedClient} from '../support/packaged-client';
 
 test('thin Electron shell connects to the same authenticated server as the browser',async()=>{
   const backend=await testServer();
   const folder=await mkdtemp(join(tmpdir(),'ofe-thin-client-'));
   const packaged=process.env.OFE_TEST_PACKAGED_CLIENT;
   let app:Awaited<ReturnType<typeof _electron.launch>>|undefined;
+  let artifact:Awaited<ReturnType<typeof launchPackagedClient>>|undefined;
   try{
-    app=await _electron.launch({
-      // An explicit development path skips Playwright's startup loader and can race its inspector.
-      ...(packaged?{executablePath:packaged}:{}),
-      args:[...(process.platform==='linux'&&process.env.CI?['--no-sandbox']:[]),...(packaged?[]:[resolve('apps/desktop')])],
-      env:{PATH:process.env.PATH??'',HOME:process.env.HOME??'',DISPLAY:process.env.DISPLAY??'',OFE_SERVER_URL:backend.origin,OFE_CLIENT_PROFILE_DIR:folder},
-    });
-    const page=await app.firstWindow();
+    const args=process.platform==='linux'&&process.env.CI?['--no-sandbox']:[];
+    const env={PATH:process.env.PATH??'',HOME:process.env.HOME??'',DISPLAY:process.env.DISPLAY??'',OFE_SERVER_URL:backend.origin,OFE_CLIENT_PROFILE_DIR:folder};
+    let page:Page;
+    if(packaged){
+      artifact=await launchPackagedClient(packaged,args,env);
+      page=artifact.page;
+    }else{
+      app=await _electron.launch({args:[...args,resolve('apps/desktop')],env});
+      page=await app.firstWindow();
+    }
     await page.getByLabel('Email',{exact:true}).fill('owner@example.test');
     await page.getByLabel('Password',{exact:true}).fill(backend.ownerPassword);
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
@@ -25,5 +30,8 @@ test('thin Electron shell connects to the same authenticated server as the brows
     expect(await page.evaluate(()=>typeof window.require)).toBe('undefined');
     await page.getByRole('button',{name:'Career',exact:true}).click();
     await expect(page.getByText('Private career workspace',{exact:true})).toBeVisible();
-  }finally{await app?.close();await backend.close();await rm(folder,{recursive:true,force:true});}
+  }finally{
+    try{await app?.close();await artifact?.close();}
+    finally{await backend.close();await rm(folder,{recursive:true,force:true});}
+  }
 });

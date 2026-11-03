@@ -40,7 +40,13 @@ The combined command uses two workers and no automatic test retries. Development
 Electron tests use Playwright's default startup loader; an explicit executable
 path is reserved for packaged artifacts. After packaging, set
 `OFE_TEST_PACKAGED_CLIENT` to the artifact executable and run `test:desktop`
-against a disposable server/profile.
+against a disposable server/profile. Packaged smoke testing launches that
+executable with a loopback-only browser debugging endpoint and connects through
+Playwright's Chromium CDP interface. It does not depend on a racing main-process
+Node inspector handshake or add test hooks to production code. The readiness
+probe waits for the actual app frame URL and completed initial navigation before
+attaching, not a fixed sleep; Electron can advertise its target before its first
+frame URL is committed. The exact spawned process is closed after each run.
 
 ## Database changes
 
