@@ -53,6 +53,8 @@ active membership and refreshes the current role. Business tables use forced
 PostgreSQL row-level security. Shared customer/call/Vault/RFI/release/event data
 is workspace-scoped; Career, conversations, credentials, jobs, CRM proposals,
 calendars, reminders, schedules, customization and memory are owner-scoped.
+Zendesk ticket mappings/snapshots are also owner-scoped and bound by composite
+foreign keys to the shared customer and that owner's MCP connection.
 Background workers reconstruct a principal and use the same boundaries.
 
 The HTTP database role cannot be superuser or bypass RLS. A distinct trusted
@@ -113,6 +115,14 @@ fresh conflicts across connected calendars, no attendees, single-use dispatch,
 provider idempotency IDs, overlapping-write reservations and an explicit
 uncertain state. Uncertain actions are never automatically repeated; users can
 record a provider-verified outcome in action history.
+
+Zendesk ticket reads reuse direct MCP jobs without a model provider. A saved
+owner/customer/connection binding supplies arguments and observed field paths.
+Only explicitly permitted, declared-read-only tools can be selected; the live
+catalog is still checked and each execution needs exact approval. Returned
+organization IDs must match the binding. Source identity/version, customer
+state, membership, cancellation and lease checks guard atomic snapshot/job
+completion. Cached tickets are not injected into general Chat or memory.
 
 ## Evidence and model controls
 

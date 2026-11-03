@@ -27,6 +27,7 @@ const RfiWorkspace=lazy(()=>import('./components/RfiWorkspace'));
 const Memory=lazy(()=>import('./components/Memory'));
 const EventsAnalytics=lazy(()=>import('./components/EventsAnalytics'));
 const CfpSuggestions=lazy(()=>import('./components/CfpSuggestions'));
+const Tickets=lazy(()=>import('./components/Tickets'));
 type Confirmation =
   | { kind: 'record'; entity: Entity; id: string; label: string }
   | { kind: 'provider' | 'connector'; id: string; label: string };
@@ -301,6 +302,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
         {page === 'accounts' && <AccountsView accounts={workspace.accounts} catalog={state.catalog} selectedId={accountId} actions={actions} />}
         {page === 'pipeline' && <PipelineView opportunities={scope(workspace.opportunities)} accounts={workspace.accounts} actions={actions} />}
         {page === 'engagements' && <EngagementsView engagements={scope(workspace.engagements)} accounts={workspace.accounts} actions={actions} />}
+        {page==='tickets'&&<Suspense fallback={<p role="status">Loading customer tickets...</p>}><Tickets key={accountId??'none'} account={workspace.accounts.find(account=>account.id===accountId)} state={state} onSettings={()=>setPage('settings')} onOpenLink={actions.openLink}/></Suspense>}
         {page==='vault'&&<Suspense fallback={<p role="status">Loading workspace vault...</p>}><NoteVault state={state} onOpenLink={actions.openLink}/></Suspense>}
         {page==='followups'&&<Followups state={state} onOpenLink={actions.openLink}/>}
         {page==='feedback'&&<Feedback state={state} onOpenLink={actions.openLink}/>}
@@ -343,7 +345,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
     {enrichment&&<CrmEnrichment account={enrichment} state={state} onChange={applyState} onClose={()=>setEnrichment(undefined)}/>}
     {callWorkspace&&<CallWorkspace call={callWorkspace} state={state} onChange={applyState} onClose={()=>setCallWorkspace(undefined)}/>}
     {confirmation && <Modal title={`Delete ${confirmation.label}?`} onClose={() => setConfirmation(undefined)} busy={confirmBusy}>
-      <div className="form-stack"><p>{confirmation.kind === 'record' && confirmation.entity === 'account' ? 'This deletes the account and linked calls, transcripts, follow-ups, feedback, RFI workspaces, database notes, opportunities, tasks, drafts, conversations and source-backed memory. Vault files remain suppressed from re-import. This cannot be undone.' : confirmation.kind === 'record' ? 'This permanently deletes the selected server record. This cannot be undone.' : 'This deletes the configuration and its saved credential, and cancels any run using it. Environment variables are not changed.'}</p>
+      <div className="form-stack"><p>{confirmation.kind === 'record' && confirmation.entity === 'account' ? 'This deletes the account and linked calls, transcripts, follow-ups, feedback, ticket mappings/snapshots, RFI workspaces, database notes, opportunities, tasks, drafts, conversations and source-backed memory. Vault files remain suppressed from re-import. This cannot be undone.' : confirmation.kind === 'record' ? 'This permanently deletes the selected server record. This cannot be undone.' : 'This deletes the configuration, its saved credential and linked ticket mappings/snapshots, and cancels any run using it. Environment variables are not changed.'}</p>
         {confirmError && <p role="alert" className="form-error">{confirmError}</p>}
         <footer className="modal-footer"><button className="button secondary" type="button" disabled={confirmBusy} onClick={() => setConfirmation(undefined)}>Cancel</button><button className="button danger" type="button" disabled={confirmBusy} onClick={() => { void confirmDelete(); }}>{confirmBusy ? 'Deleting...' : 'Delete permanently'}</button></footer>
       </div>

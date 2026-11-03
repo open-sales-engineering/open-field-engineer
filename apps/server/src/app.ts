@@ -33,6 +33,7 @@ import {MemoryService} from './memory.js';
 import {CustomizationService} from './customization.js';
 import {EventService} from './events.js';
 import {memoryPurposeSchema} from '@ofe/contracts/domain';
+import {TicketService} from './tickets.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -150,6 +151,10 @@ export async function createApplication(config: ServerConfig, database = new Dat
     return json(response,{application:'Open Field Engineer',version:'0.2.0',architecture:'client/server',generatedAt:new Date().toISOString(),node:process.version,credentialStorage:'Server AES-256-GCM',database:'PostgreSQL / row-level workspace isolation',jobs:ownJobs.reduce<Record<string,number>>((counts,job)=>({...counts,[job.status]:(counts[job.status]??0)+1}),{}),coverage:'Counts cover this user’s most recent 100 tasks. No credentials, source text, customer records or endpoint configuration are included.'});
   });
   route('get','/api/v1/career',async(request,response)=>json(response,await new CareerService(await repository(request)).list()));
+  route('get','/api/v1/connectors/:id/ticket-tools',async(request,response)=>json(response,await new TicketService(await repository(request)).tools(idSchema.parse(request.params.id))));
+  route('get','/api/v1/accounts/:id/tickets',async(request,response)=>json(response,await new TicketService(await repository(request)).get(idSchema.parse(request.params.id))));
+  route('put','/api/v1/accounts/:id/ticket-source',async(request,response)=>json(response,await new TicketService(await repository(request,true)).save(idSchema.parse(request.params.id),request.body)));
+  route('delete','/api/v1/accounts/:id/ticket-source',async(request,response)=>json(response,await new TicketService(await repository(request,true)).remove(idSchema.parse(request.params.id),request.body)));
   route('get','/api/v1/customization',async(request,response)=>json(response,await new CustomizationService(await repository(request)).get()));
   route('put','/api/v1/customization',async(request,response)=>json(response,await new CustomizationService(await repository(request,true)).save(request.body)));
   route('get','/api/v1/memory',async(request,response)=>json(response,await new MemoryService(await repository(request)).list(memoryPurposeSchema.parse(request.query.purpose??'work'),z.string().max(500).parse(request.query.q??''),request.query.accountId?z.uuid().parse(request.query.accountId):undefined,request.query.all==='true')));

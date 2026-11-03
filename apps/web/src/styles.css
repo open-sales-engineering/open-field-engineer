@@ -274,6 +274,10 @@ input[type=checkbox] { width: 16px; height: 16px; flex: 0 0 16px; accent-color: 
 .data-table thead th { background: var(--canvas); color: var(--muted); font-size: 12px; }
 .data-table tbody th { font-weight: 600; }
 .data-table tbody tr:last-child > * { border-bottom: none; }
+.ticket-source > summary { padding: 18px 24px; cursor: pointer; font-size: 13px; overflow-wrap: anywhere; }
+.ticket-fields { border: none; padding: 0; min-width: 0; display: grid; gap: 18px; }
+.ticket-fields > details > .ticket-fields { padding-top: 16px; }
+.data-table .ticket-subject { white-space: normal; min-width: 240px; max-width: 440px; overflow-wrap: anywhere; }
 @media (max-width: 1000px) { .three-fields { grid-template-columns: 1fr; } }
 @media (max-width: 1200px) {
   .app-shell { grid-template-columns: 190px minmax(0, 1fr); }

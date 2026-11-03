@@ -67,18 +67,22 @@ export class JobService {
   }
   async validate(repository:WorkspaceRepository,input:unknown):Promise<RunRequest>{
     const request = runRequestSchema.parse(input);
+    const direct=request.workflow==='crm-enrich'||request.workflow==='mcp-tool'||request.workflow==='zendesk-tickets';
     if(request.playbookId==='cfp-suggestions'&&request.workflow!=='cfp-research')throw new OperationError('OFE_CFP_SCOPE','Start CFP research from the CFP suggestions workspace.',403);
     if(request.workflow==='cfp-research'){validateCfpRequest(request);request.playbookId='cfp-suggestions';}
-    if(!request.providerId&&request.workflow!=='crm-enrich'&&request.workflow!=='mcp-tool')request.providerId=(await new CustomizationService(repository).get()).settings.modelTiers[request.modelTier??'balanced'];
+    if(!request.providerId&&!direct)request.providerId=(await new CustomizationService(repository).get()).settings.modelTiers[request.modelTier??'balanced'];
     if(request.workflow==='career-draft')await new CareerService(repository).draftContext(request);
     else if(request.workflow==='weekly-impact')await new CareerService(repository).weeklyContext(request);
     else if(request.workflow==='rfi-answer'){requireWrite(repository.principal);await new RfiService(repository).context(request);}
-    else if(request.workflow==='crm-enrich'||request.workflow==='mcp-tool')await new IntegrationWorkflowService(repository).prepare(request);
+    else if(direct){
+      const context=await new IntegrationWorkflowService(repository).prepare(request);
+      if(request.workflow==='zendesk-tickets')request.connectorIds=[context.config.id];
+    }
     else if(request.workflow==='call-prep'||request.workflow==='followup-extract'||request.workflow==='feedback-extract'){
       requireWrite(repository.principal);await new CallService(repository).context(request);
     }
     else requireWrite(repository.principal);
-    if(request.workflow!=='crm-enrich'&&request.workflow!=='mcp-tool'&&(!request.providerId||!await repository.getProvider(request.providerId)))throw new OperationError('OFE_NOT_FOUND','Provider not found.',404);
+    if(!direct&&(!request.providerId||!await repository.getProvider(request.providerId)))throw new OperationError('OFE_NOT_FOUND','Provider not found.',404);
     if(!request.workflow||request.workflow==='chat'||request.workflow==='research'){
       const snapshot=await repository.snapshot();
       if(request.accountId&&!snapshot.accounts.some((row)=>row.id===request.accountId))throw new OperationError('OFE_NOT_FOUND','Account not found.',404);
@@ -87,6 +91,21 @@ export class JobService {
   }
   async submit(repository: WorkspaceRepository, input: unknown): Promise<JobSummary> {
     if (this.shuttingDown) throw new OperationError('OFE_SHUTTING_DOWN', 'The server is restarting. Try again shortly.', 503);
+    const retry=runRequestSchema.parse(input);
+    if(retry.workflow==='zendesk-tickets'){
+      const previous=await repository.transaction(async client=>{
+        requireWrite(repository.principal);
+        const rows=await client.query('SELECT * FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[repository.principal.workspaceId,repository.principal.user.id,retry.runId]);
+        return rows.rowCount?summary(rows.rows[0]):undefined;
+      });
+      if(previous){
+        const differentConnectors=retry.connectorIds.length>0&&!isDeepStrictEqual(retry.connectorIds,previous.request.connectorIds);
+        const canonical=JSON.parse(JSON.stringify({...retry,connectorIds:previous.request.connectorIds}));
+        if(differentConnectors||!isDeepStrictEqual(canonical,previous.request))throw new OperationError('OFE_JOB_CONFLICT','The task identifier is already in use.',409);
+        if(previous.status==='queued')this.launch(repository,previous.request);
+        return previous;
+      }
+    }
     const request=await this.validate(repository,input);
     await repository.transaction(async (client) => {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`${repository.principal.workspaceId}:${repository.principal.user.id}:jobs`]);
@@ -97,6 +116,10 @@ export class JobService {
       }
       const active = await client.query("SELECT count(*)::integer AS count FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND status IN ('queued','running','waiting_approval')", [repository.principal.workspaceId, repository.principal.user.id]);
       if (Number(active.rows[0]?.count) >= 3) throw new OperationError('OFE_JOB_LIMIT', 'At most three tasks can run at once for this workspace and user.', 429);
+      if(request.workflow==='zendesk-tickets'){
+        const fetching=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND kind='zendesk-tickets' AND request->>'accountId'=$3 AND status IN ('queued','running','waiting_approval') LIMIT 1",[repository.principal.workspaceId,repository.principal.user.id,request.accountId]);
+        if(fetching.rowCount)throw new OperationError('OFE_TICKET_BUSY','A ticket fetch is already running for this customer. Finish or cancel it first.',409);
+      }
       if(!request.workflow||request.workflow==='chat'||request.workflow==='research'||request.workflow==='cfp-research'){
         const conversation=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND request->>'threadId'=$3 AND kind IN ('assistant','chat','research','cfp-research') AND status IN ('queued','running','waiting_approval') LIMIT 1",[repository.principal.workspaceId,repository.principal.user.id,request.threadId]);
         if(conversation.rowCount)throw new OperationError('OFE_THREAD_BUSY','A task is already working in this conversation. Finish it or start a separate conversation.',409);
@@ -122,7 +145,7 @@ export class JobService {
     const approve=(tool:ExposedTool,args:Record<string,unknown>,signal:AbortSignal)=>this.approve(repository,request,tool,args,signal);
     switch(request.workflow){
       case 'career-draft':case 'weekly-impact':return new CareerRunner(new CareerService(repository),request,emit);
-      case 'crm-enrich':case 'mcp-tool':return new IntegrationRunner(new IntegrationWorkflowService(repository),request,emit,approve);
+      case 'crm-enrich':case 'mcp-tool':case 'zendesk-tickets':return new IntegrationRunner(new IntegrationWorkflowService(repository),request,emit,approve);
       case 'call-prep':case 'followup-extract':case 'feedback-extract':return new CallRunner(new CallService(repository),request,emit);
       case 'rfi-answer':return new RfiRunner(new RfiService(repository),request,emit);
       default:return new FieldHarness(repository,new CredentialResolver(repository),emit,{approve});

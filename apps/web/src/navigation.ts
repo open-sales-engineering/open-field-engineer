@@ -1,4 +1,4 @@
-import {ArrowRight,Building2,FileText,HardDrive,LayoutDashboard,ListChecks,MessageSquare,Settings2,TrendingUp} from 'lucide-react';
+import {ArrowRight,Building2,FileText,HardDrive,LayoutDashboard,ListChecks,MessageSquare,Settings2,Ticket,TrendingUp} from 'lucide-react';
 
 export const navigationGroups=[
   {id:'customers',label:'Customers'},
@@ -14,6 +14,7 @@ export const navigation=[
   {id:'accounts',label:'Accounts',icon:Building2,section:'customers',description:'Customer goals and technical working context.'},
   {id:'pipeline',label:'Pipeline',icon:TrendingUp,section:'customers',description:'Track opportunities from discovery to decision.'},
   {id:'engagements',label:'Engagements',icon:MessageSquare,section:'customers',description:'Recorded conversations become reusable evidence.'},
+  {id:'tickets',label:'Tickets',icon:Ticket,section:'customers',description:'Customer-scoped Zendesk support tickets from approved MCP reads.'},
   {id:'feedback',label:'Product feedback',icon:MessageSquare,section:'product',description:'Customer product feedback grounded in original transcript quotes.'},
   {id:'releases',label:'Release Radar',icon:TrendingUp,section:'product',description:'Configurable product feeds, release stages and favorites.'},
   {id:'reminders',label:'Reminders',icon:ListChecks,section:'my-work',description:'Private prioritized work, snoozes and server-owned workflow schedules.'},

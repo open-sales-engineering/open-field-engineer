@@ -19,8 +19,9 @@ IPC, but its Chromium profile still holds normal login/browser state.
 
 Shared customer, call, Vault, RFI, release and event records are visible to
 authorized workspace members. Career records, conversations, integration
-credentials, calendars, reminders, schedules, CFP criteria/reports and memory are private to their
-owner. Workspace admins cannot read someone else's private Career records
+credentials, calendars, reminders, schedules, Zendesk ticket mappings/snapshots,
+CFP criteria/reports and memory are private to their owner.
+Workspace admins cannot read someone else's private Career records
 through the application. Trusted server/database operators remain a separate
 administrative trust boundary.
 
@@ -52,6 +53,13 @@ Approved external effects cannot be undone by cancellation. Interrupted running
 work is not replayed. Calendar writes have a separate confirmation/audit path
 and uncertain outcomes are explicit, with no automatic retry. Disconnecting
 deletes local tokens; external grants may need revocation at the provider.
+
+Zendesk ticket fetching uses your explicitly approved MCP read, without a model.
+Returned organization IDs must match the saved customer mapping. Snapshots are
+bounded single-response caches, not a live or exhaustive inventory. They remain
+private and are excluded from general Chat, automatic memory and core exports.
+Clear the source to delete its local snapshot; customer/connection deletion also
+cascades it. Private task history retains metadata, not copied ticket bodies.
 
 ## Memory and logs
 

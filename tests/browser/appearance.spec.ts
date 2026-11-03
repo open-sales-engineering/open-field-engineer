@@ -81,7 +81,7 @@ test('groups every requested page, uses the sunflower and supports native keyboa
   await expect(nav.locator(':scope > :nth-child(1)')).toHaveText('Overview');
   await expect(nav.locator(':scope > :nth-child(2)')).toHaveText('Chat');
   for(const [section,names]of[
-    ['Customers',['Accounts','Pipeline','Engagements','Follow-ups','RFI / RFP','Next steps','Drafts']],
+    ['Customers',['Accounts','Pipeline','Engagements','Tickets','Follow-ups','RFI / RFP','Next steps','Drafts']],
     ['Product',['Product feedback','Release Radar']],
     ['My work',['Reminders','Work Week','Career','Note Vault']],
     ['Events',['Events & analytics','CFP suggestions']],

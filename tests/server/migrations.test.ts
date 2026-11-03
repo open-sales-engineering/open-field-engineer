@@ -13,7 +13,7 @@ describe('ordered reversible PostgreSQL migrations',()=>{
       await migrate(url.toString(),process.env.OFE_RUNTIME_DB_PASSWORD);
       const schema=new pg.Pool({connectionString:url.toString(),max:1});
       let count:number;
-      try{count=Number((await schema.query('SELECT count(*) FROM schema_migrations')).rows[0]?.count);expect(count).toBeGreaterThanOrEqual(12);}
+      try{count=Number((await schema.query('SELECT count(*) FROM schema_migrations')).rows[0]?.count);expect(count).toBeGreaterThanOrEqual(13);}
       finally{await schema.end();}
       for(let index=0;index<count;index++)await migrate(url.toString(),process.env.OFE_RUNTIME_DB_PASSWORD,true);
       const empty=new pg.Pool({connectionString:url.toString(),max:1});

@@ -23,9 +23,15 @@ test('thin Electron shell connects to the same authenticated server as the brows
       page=await app.firstWindow();
     }
     await page.getByLabel('Email',{exact:true}).fill('owner@example.test');
+    await expect(page.getByLabel('Email',{exact:true})).toHaveValue('owner@example.test');
     await page.getByLabel('Password',{exact:true}).fill(backend.ownerPassword);
+    await expect(page.getByLabel('Password',{exact:true})).toHaveValue(backend.ownerPassword);
+    const login=page.waitForRequest(request=>new URL(request.url()).pathname==='/api/v1/auth/login');
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
+    expect((await login).postDataJSON()).toEqual({email:'owner@example.test',password:backend.ownerPassword});
     await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Tickets',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Choose a customer for support tickets'})).toBeVisible();
     expect(await page.evaluate(()=>typeof Reflect.get(window,'fieldEngineer'))).toBe('undefined');
     expect(await page.evaluate(()=>typeof window.require)).toBe('undefined');
     await page.getByRole('button',{name:'Career',exact:true}).click();

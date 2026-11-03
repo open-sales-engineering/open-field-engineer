@@ -17,7 +17,7 @@ The sunflower identifies the app in its sidebar, startup/sign-in screens,
 browser favicon and native desktop icons.
 
 The sidebar has five keyboard-accessible collapsible sections. Customers
-contains Accounts, Pipeline, Engagements, Follow-ups, RFI/RFP, Next steps and
+contains Accounts, Pipeline, Engagements, Tickets, Follow-ups, RFI/RFP, Next steps and
 Drafts. Product contains Product feedback and Release Radar. My work contains
 Reminders, Work Week, Career and Note Vault. Events contains Events & analytics
 and CFP suggestions. Meta contains Memory and Settings.
@@ -108,6 +108,53 @@ account changes. Manual edits invalidate the verification timestamp.
 The Pipeline screen records opportunities and currency-specific amounts.
 Generic CRM enrichment currently reviews account-level fields; automated
 opportunity synchronization and CRM account-team writes are not built in.
+
+## Zendesk tickets
+
+Open **Customers > Tickets** and select a **Working account**. In Settings,
+add your existing trusted Zendesk **Streamable HTTP MCP** server, authenticate,
+discover its actual tools and explicitly allow a structured, declared read-only
+ticket lookup. The app does not guess a Zendesk MCP endpoint, tool name or
+authentication scheme, and does not use a native Zendesk API connection.
+
+Save that customer's source mapping: the MCP connection/tool, HTTPS Zendesk site
+origin, numeric Zendesk organization ID, actual lookup argument name and its
+number/text format. Search tools can instead receive a Zendesk query built
+from an explicitly supplied exact organization name; the numeric ID is still
+required to check every returned ticket. The site origin is used only to build
+agent ticket links, not as an API endpoint.
+
+Map the tool's real JSON ticket array and fields. Defaults match a `tickets`
+array with `id`, `organization_id`, `subject`, `status`, `priority`,
+`assignee_id` and `updated_at`; choose `results` or another array path when your
+server wraps results differently. Paths are dot-separated, relative to each
+ticket except the array path. Optional blank paths omit that field.
+Structured MCP content or text containing JSON is supported; model summaries,
+guessed values, duplicate IDs and tickets without the exact organization ID
+are rejected.
+
+**Fetch Zendesk tickets** starts a durable task without an AI model.
+Review and approve its exact remote tool and arguments. Only the saved lookup
+scope is used; additional JSON arguments cannot override its scope argument.
+Source mapping, customer or connection changes block stale work. Denial,
+failure or cancellation never replaces a good snapshot with an empty success.
+
+Each snapshot contains **one explicitly approved MCP response**, up to 500
+tickets and 500 KB. It is not an exhaustive inventory: there is no automatic
+pagination or archive discovery. Supply documented page/cursor/limit arguments
+under **Response mapping and page arguments**, save, then fetch that page.
+Saving a mapping clears its previous snapshot; a successful read replaces it
+atomically. Search/status filters apply only to fetched tickets, not Zendesk.
+Open a ticket ID to view it in the configured Zendesk site.
+
+Mappings and snapshots are private to the fetching user, even though customer
+records are shared. They survive navigation/reload and are not included in
+general Chat evidence, automatic memory or core workspace exports. Chat can
+link to this workspace. Clear a source to delete your local mapping/cache;
+deleting the customer or MCP connection cascades its cached sources.
+Historical private job/approval metadata remains in task history.
+No ticket, comment, assignment or outbound message is written to Zendesk.
+MCP annotations remain trust hints, not a guarantee against a dishonest server.
 
 ## Calls and Note Vault
 

@@ -66,7 +66,7 @@ export class ScheduleService{
   }
   async save(input:unknown){
     const data=z.object({id:z.uuid().optional(),name:z.string().trim().min(1).max(200),intervalMinutes:z.number().int().min(15).max(10080),enabled:z.boolean(),request:runRequestSchema}).strict().parse(input);
-    if(data.request.workflow==='mcp-tool'||data.request.workflow==='crm-enrich')throw new OperationError('OFE_SCHEDULE_INTERACTIVE','Direct external tool/CRM lookups require interactive approval and cannot be scheduled.');
+    if(data.request.workflow==='mcp-tool'||data.request.workflow==='crm-enrich'||data.request.workflow==='zendesk-tickets')throw new OperationError('OFE_SCHEDULE_INTERACTIVE','Direct external tool, CRM and ticket lookups require interactive approval and cannot be scheduled.');
     const request=await this.jobs.validate(this.repository,data.request);
     await this.repository.transaction((client)=>client.query(`
       INSERT INTO task_schedules(workspace_id,user_id,id,name,request,interval_minutes,is_enabled,next_run_at)

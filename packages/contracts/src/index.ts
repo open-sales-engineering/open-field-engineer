@@ -198,7 +198,7 @@ export const runRequestSchema = z.object({
   playbookId: z.string().max(100).optional(),
   prompt: z.string().trim().min(1).max(12_000),
   connectorIds: z.array(idSchema).max(20).refine((ids) => new Set(ids).size === ids.length, 'Choose each connector once.'),
-  workflow: z.enum(['chat','research','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','call-prep','followup-extract','feedback-extract','rfi-answer']).optional(),
+  workflow: z.enum(['chat','research','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','call-prep','followup-extract','feedback-extract','rfi-answer']).optional(),
   modelTier:z.enum(['fast','balanced','deep']).optional(),
   career: z.object({periodId:idSchema.optional(),questionId:idSchema.optional(),sourceIds:z.array(idSchema).max(30),weekOf:z.iso.date().optional()}).optional(),
   integration:z.object({
@@ -214,6 +214,7 @@ export const runRequestSchema = z.object({
   call:z.object({callId:idSchema,transcriptId:idSchema.optional()}).optional(),
   rfi:z.object({documentId:idSchema,questionId:idSchema,sourceIds:z.array(idSchema).min(1).max(30)}).optional(),
   cfp:z.object({topics:z.string().trim().min(1).max(2000),background:z.string().max(4000),region:z.string().max(500),formats:z.string().max(500)}).strict().optional(),
+  ticketSource:z.object({sourceId:idSchema,expectedVersion:z.number().int().positive()}).strict().optional(),
 });
 export type RunRequest = z.infer<typeof runRequestSchema>;
 

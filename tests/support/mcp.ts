@@ -8,6 +8,7 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
   let readDescription='Read synthetic evidence.';
   let toolReply='Synthetic MCP source evidence.';
   const modelRequests: unknown[] = [];
+  const toolRequests: unknown[] = [];
   const server = createServer((request, response) => {
     void (async () => {
       if (request.url === '/v1/models') {
@@ -46,6 +47,7 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
         ]};
         else if (rpc.method==='tools/call') {
           executions++;
+          toolRequests.push(rpc.params);
           result=rpc.params?.name==='fixture_crm'?{
             content:[{type:'text',text:'Observed synthetic CRM result.'}],
             structuredContent:{records:[{id:'crm-fixture-1',name:'Synthetic CRM account',annualRevenue:4242,currency:'EUR',website:'https://example.test',url:'https://crm.example.test/accounts/crm-fixture-1'}]},
@@ -64,6 +66,7 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
     url:`http://127.0.0.1:${address.port}`,
     get executions(){return executions;},
     modelRequests,
+    toolRequests,
     setDelay(value:number){delay=value;},
     setModelReply(value:string|undefined){modelReply=value;},
     setReadDescription(value:string){readDescription=value;},

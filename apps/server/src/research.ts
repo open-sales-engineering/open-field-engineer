@@ -9,6 +9,7 @@ import {CalendarService} from './calendars.js';
 const featureDescriptions=[
   {id:'career',label:'Private reflections, evidence, Brag entries and promotion goals'},
   {id:'accounts',label:'Customer records, CRM identity, risks and account assignments'},
+  {id:'tickets',label:'Customer Zendesk support tickets, organization mappings and approved MCP fetches'},
   {id:'engagements',label:'Recorded customer calls, transcripts and call preparation'},
   {id:'followups',label:'Transcript-extracted customer follow-ups and checklists'},
   {id:'feedback',label:'Source-quoted customer product feedback'},

@@ -59,6 +59,42 @@ export const crmProposalSchema=z.object({
   id:z.uuid(),accountId:z.uuid(),connectorId:z.uuid(),status:z.enum(['pending','applied','discarded']),
   candidates:z.array(crmCandidateSchema).max(30),createdAt:z.string(),
 });
+const ticketFieldPath=z.string().max(500).refine(value=>!value||value.split('.').length<=20&&value.split('.').every(key=>/^(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+)$/.test(key)&&!['__proto__','prototype','constructor'].includes(key)),'Use dot-separated field names without prototype keys.');
+const zendeskId=z.string().regex(/^[1-9][0-9]{0,19}$/,'Use a positive Zendesk ID.');
+export const ticketSourceProfileSchema=z.object({
+  connectorId:id,toolName:title,organizationId:zendeskId,
+  organizationName:z.string().trim().max(200).optional(),
+  zendeskUrl:z.url().refine(value=>{
+    const url=URL.parse(value);return url!==null&&url.protocol==='https:'&&!url.username&&!url.password&&url.pathname==='/'&&!url.search&&!url.hash;
+  },'Use your credential-free HTTPS Zendesk site origin.'),
+  lookupParameter:z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,100}$/).refine(value=>!['__proto__','prototype','constructor'].includes(value)),
+  lookupMode:z.enum(['number','text','search']),
+  extraArguments:z.record(z.string(),z.unknown()),
+  mapping:z.object({
+    recordsPath:ticketFieldPath,idPath:ticketFieldPath.min(1),organizationIdPath:ticketFieldPath.min(1),
+    subjectPath:ticketFieldPath.min(1),statusPath:ticketFieldPath.min(1),
+    priorityPath:ticketFieldPath.optional(),assigneePath:ticketFieldPath.optional(),updatedAtPath:ticketFieldPath.optional(),
+  }).strict(),
+}).strict().superRefine((value,context)=>{
+  if(value.lookupMode==='search'&&(!value.organizationName||/["\\\r\n]/.test(value.organizationName)))context.addIssue({code:'custom',path:['organizationName'],message:'Search needs the exact Zendesk organization name, without quotes, backslashes or line breaks.'});
+});
+export type TicketSourceProfile=z.infer<typeof ticketSourceProfileSchema>;
+export const zendeskTicketSchema=z.object({
+  id:zendeskId,organizationId:zendeskId,subject:z.string().trim().min(1).max(2000),status:z.string().trim().min(1).max(100),
+  priority:z.enum(['low','normal','high','urgent']).nullable(),assignee:z.string().max(500).nullable(),
+  updatedAt:z.iso.datetime().nullable(),url:z.url(),
+});
+export const ticketSnapshotSchema=z.object({
+  runId:id,fetchedAt:z.iso.datetime(),tickets:z.array(zendeskTicketSchema).max(500),coverage:z.string().max(1000),
+});
+export const ticketSourceSchema=z.object({
+  id,accountId:id,version:z.number().int().positive(),profile:ticketSourceProfileSchema,snapshot:ticketSnapshotSchema.nullable(),
+});
+export type TicketSource=z.infer<typeof ticketSourceSchema>;
+export const ticketWorkspaceSchema=z.object({source:ticketSourceSchema.nullable()});
+export const ticketSourceSaveSchema=z.object({
+  sourceId:id.optional(),expectedVersion:z.number().int().nonnegative(),profile:ticketSourceProfileSchema,
+}).strict().refine(value=>(value.expectedVersion===0)===!value.sourceId,'Provide the current source identity and version when updating an existing mapping.');
 export const transcriptInputSchema=z.object({
   content:z.string().min(1).max(250_000),
   sourceType:z.enum(['manual','upload','mcp']),

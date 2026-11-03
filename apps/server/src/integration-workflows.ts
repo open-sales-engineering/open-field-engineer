@@ -8,22 +8,14 @@ import {boundedText,type ExposedTool} from './context.js';
 import {OperationError} from './errors.js';
 import {requireWrite} from './database.js';
 import {crmCandidateSchema as candidateSchema,crmProposalSchema as integrationProposalSchema} from '@ofe/contracts/domain';
+import {sourceField as atPath} from './source-fields.js';
+import {TicketService} from './tickets.js';
 
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
-function atPath(value:unknown,path:string):unknown{
-  if(!path)return value;
-  const keys=path.split('.');
-  if(keys.length>20||keys.some((key)=>!/^([A-Za-z_][A-Za-z0-9_]*|[0-9]+)$/.test(key)||['__proto__','prototype','constructor'].includes(key)))throw new OperationError('OFE_CRM_MAPPING','Use dot-separated field names or array indexes, without prototype keys.');
-  let result=value;
-  for(const key of keys){
-    if(result===null||typeof result!=='object'||!Object.hasOwn(result,key))return undefined;
-    result=Reflect.get(result,key);
-  }
-  return result;
-}
 export class IntegrationWorkflowService{
   constructor(readonly repository:WorkspaceRepository){}
   async prepare(request:RunRequest){
+    if(request.workflow==='zendesk-tickets')return new TicketService(this.repository).prepare(request);
     requireWrite(this.repository.principal);
     if(!request.integration)throw new OperationError('OFE_INTEGRATION','Choose an MCP server and tool.');
     const config=await this.repository.getConnector(request.integration.connectorId);
@@ -76,6 +68,9 @@ export class IntegrationWorkflowService{
     },true);
   }
   async saveResult(request:RunRequest,context:Awaited<ReturnType<IntegrationWorkflowService['prepare']>>,output:string){
+    if('ticketSource'in context){
+      await new TicketService(this.repository).complete(request,context,output);return;
+    }
     let proposalId:string|undefined;
     await this.repository.transaction(async(client)=>{
       const job=await client.query("SELECT id FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND status='running' AND cancellation_requested=false AND lease_expires_at>now() FOR UPDATE",[this.repository.principal.workspaceId,this.repository.principal.user.id,request.runId]);
@@ -114,21 +109,27 @@ export class IntegrationRunner{
   cancelAll(){this.controller.abort();}
   invalidateRecord(id:string){if(id===this.request.accountId)this.cancelAll();}
   invalidateProvider(){}
-  invalidateConnector(id:string){if(id===this.request.integration?.connectorId)this.cancelAll();}
+  invalidateConnector(id:string){if(id===this.request.integration?.connectorId||this.request.connectorIds.includes(id))this.cancelAll();}
   async run(request:RunRequest){
     const context=await this.service.prepare(request);
     const signal=AbortSignal.any([this.controller.signal,AbortSignal.timeout(300_000)]);
     await this.emit({runId:request.runId,type:'progress',message:'Connecting the selected MCP lookup...'});
-    const session=await openExternalTools([{...context.config,allowedTools:[request.integration!.toolName]}],new CredentialResolver(this.service.repository),signal);
+    const toolName='ticketSource'in context?context.ticketSource.profile.toolName:request.integration!.toolName;
+    const session=await openExternalTools([{...context.config,allowedTools:[toolName]}],new CredentialResolver(this.service.repository),signal);
     let output:string;
     try{
       const tool=session.tools[0];if(!tool)throw new OperationError('OFE_TOOL_PERMISSION','The selected MCP tool is unavailable.',409);
+      if(request.workflow==='zendesk-tickets'&&!tool.readOnlyHint)throw new OperationError('OFE_TICKET_READ_TOOL','Ticket fetching requires a live, declared read-only MCP tool.',403);
       if(Buffer.byteLength(JSON.stringify(context.args))>12_000)throw new OperationError('OFE_TOOL_ARGUMENTS','Tool arguments exceed the allowed budget.');
       await this.approve(tool,context.args,signal);
+      if('ticketSource'in context){
+        const current=await this.service.prepare(request);
+        if(current.account?.updatedAt!==context.account.updatedAt)throw new OperationError('OFE_TICKET_STALE','The customer changed while waiting for approval. Fetch again against its current record.',409);
+      }
       signal.throwIfAborted();
       await this.emit({runId:request.runId,type:'progress',message:'Reading the explicitly approved source...'});
       output=await tool.execute(context.args,signal);
-      if(Buffer.byteLength(output)>500_000)throw new OperationError('OFE_CRM_SIZE','The source response is too large. Narrow the lookup.',413);
+      if(Buffer.byteLength(output)>500_000)throw new OperationError(request.workflow==='zendesk-tickets'?'OFE_TICKET_SIZE':'OFE_CRM_SIZE','The source response is too large. Narrow the lookup.',413);
     }finally{await session.close();}
     signal.throwIfAborted();
     await this.service.saveResult(request,context,output);
