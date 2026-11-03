@@ -54,6 +54,31 @@ probe waits for the actual app frame URL and completed initial navigation before
 attaching, not a fixed sleep; Electron can advertise its target before its first
 frame URL is committed. The exact spawned process is closed after each run.
 
+## Functionality report and UI gallery
+
+The [coverage report](functionality-coverage.md) separates full, partial, missing
+and intentionally excluded reference capabilities. Its screenshots use only
+disposable synthetic fixtures and a production web build, not a real profile or
+live external tenant.
+
+After configuring the existing local PostgreSQL test setup, reproduce the
+evidence with:
+
+```sh
+npm run build
+OFE_CAPTURE_UI_GALLERY=1 npm run test:browser -- tests/browser/ui-gallery.spec.ts --workers=1
+node scripts/build-coverage-report.mjs
+```
+
+The capture rejects external network access, waits for rendered records and
+generates the PNG manifest under `docs/ui-evidence/`. Ordinary client tests skip
+this opt-in scenario. The builder derives the Markdown, offline HTML and CSV
+from `docs/ui-evidence/capability-inventory.json`, checks every evidence link,
+and produces a PDF and full-size screenshot ZIP in the ignored
+`artifacts/functionality-coverage/` folder. An optional first argument selects a
+different output folder. Update the inventory when behavior changes; do not
+hand-edit generated totals.
+
 ## Database changes
 
 Create a new numbered up migration and a matching `.down.sql`; do not edit an

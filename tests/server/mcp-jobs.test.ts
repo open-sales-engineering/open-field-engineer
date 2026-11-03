@@ -25,13 +25,13 @@ describe('MCP discovery, tool permissions and durable server tasks', () => {
     expect(response.status).toBe(202);
     return request;
   }
-  it('ships Slack/GitHub MCP presets without internal organization defaults',async()=>{
+  it('ships optional service presets without seeded repository targets',async()=>{
     const response=await client.request('/api/v1/mcp/presets');
     const value=(await response.json()).value;
     expect(value.map((item:{id:string})=>item.id)).toEqual(['slack','github']);
     expect(value[0].url).toBe('https://mcp.slack.com/mcp');
     expect(value[1].url).toBe('https://api.githubcopilot.com/mcp/');
-    expect(JSON.stringify(value)).not.toContain('github.com/github/');
+    for(const preset of value)expect(Object.keys(preset).sort()).toEqual(['defaultScopes','description','id','name','url']);
   });
   it('requires live discovery before accepting selected tool names',async()=>{
     const forged=await client.request(`/api/v1/connectors/${connectorId}`,'PUT',{

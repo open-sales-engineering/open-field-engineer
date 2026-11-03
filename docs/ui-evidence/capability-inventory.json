@@ -1,0 +1,381 @@
+{
+  "title": "Open Field Engineer functionality coverage",
+  "referenceVersion": "0.0.12",
+  "applicationVersion": "0.2.0",
+  "applicationCommit": "f72ce9700e3c9dfe896966aaca386f302663ae0d",
+  "scope": "A normalized inventory of the local reference application's documented functional contract and visible feature registry. Counts are capability bundles, not lines of code, buttons, or a certification of live vendor integrations. Reference implementation text, prompts, assets and organization-specific identifiers are not redistributed.",
+  "statuses": {
+    "full": "Implemented equivalent user outcome in the independent architecture; not a claim of identical source, pixels or vendor tenancy.",
+    "partial": "A usable foundation exists, but named behavior, automation, UI or source-specific controls remain incomplete.",
+    "missing": "No dedicated equivalent implementation was found. Generic tools or a visible menu do not count as completion.",
+    "excluded": "Deliberately not carried forward because the behavior depends on one organization's defaults, private sources or runtime assumptions."
+  },
+  "families": [
+    {
+      "id": "UX",
+      "name": "Workspace navigation and first-run experience",
+      "code": ["apps/web/src/navigation.ts", "apps/web/src/components/SidebarNavigation.tsx", "apps/web/src/components/AppearanceSettings.tsx", "apps/web/src/App.tsx"],
+      "screens": ["overview", "appearance-light", "appearance-dark"],
+      "items": [
+        ["01", "Overview of recorded work and next actions", "full", "Recorded metrics, next steps, recent completed engagements and reusable playbooks."],
+        ["02", "User-configurable dashboard widgets and layouts", "missing", "Overview is fixed; no drag/resize, per-widget limits or persisted layout editor."],
+        ["03", "Grouped navigation", "partial", "Accessible collapsible groups are implemented; end-user reorder/rename/hide/group editing is not."],
+        ["04", "System/light/dark appearance", "full", "Early theme bootstrap, saved switch, system reset and cross-tab/system updates."],
+        ["05", "Guided first-run workspace setup", "missing", "Invitation/password/SSO setup exists, but no multi-step workspace onboarding wizard."],
+        ["06", "Replayable contextual product tour", "missing", "No anchored tour or sample-only walkthrough."],
+        ["07", "Searchable settings navigation", "missing", "Settings is a collection of panels, not a searchable section/control index."],
+        ["08", "Configurable application keyboard shortcuts", "missing", "Native keyboard/disclosure accessibility is not a shortcut configuration system."],
+        ["09", "Feature-specific settings shortcuts", "partial", "Selected screens link to Settings; no complete section-deep-linked shortcut registry."],
+        ["10", "Persistent notification center and actionable error history", "partial", "Accessible notices and inline errors exist; no durable bell/history, grouped notifications or countdown controls."]
+      ]
+    },
+    {
+      "id": "CUS",
+      "name": "Customers, catalogs and fiscal scope",
+      "code": ["packages/contracts/src/index.ts", "apps/server/src/catalog.ts", "apps/web/src/components/RecordEditor.tsx", "apps/web/src/components/Catalog.tsx"],
+      "screens": ["accounts", "account-editor", "catalogs", "fiscal-year-editor", "catalog-executive", "catalog-territory", "catalog-topic", "catalog-competitor", "catalog-partner"],
+      "items": [
+        ["01", "Customer create/read/edit/delete", "full", "Shared customer records, working-account selection and linked-record deletion boundaries."],
+        ["02", "Lifecycle/status tracking and custom status configuration", "partial", "A fixed neutral status enum exists; arbitrary configurable status catalogs and the full reference status set do not."],
+        ["03", "Account executive, territory, topic and partner catalogs", "full", "Editable neutral catalogs with record links and reference validation."],
+        ["04", "Customer aliases, email domains, website and risk flags", "full", "Persisted manual fields; this does not imply automatic discovery or verified identity enrichment."],
+        ["05", "Fiscal year, half and quarter hierarchy", "full", "Complete year/half/quarter creation, period assignments and hierarchical visibility."],
+        ["06", "Automatic rollover and activity-triggered period assignment", "partial", "Explicit fiscal-year creation can carry active accounts forward; no equivalent automatic startup/activity rollover coordinator."],
+        ["07", "Categorized/tiered competitor catalog", "partial", "Catalog category/tier and account selections exist; no independent per-category None/Unknown/Withheld response semantics."],
+        ["08", "Competitor extraction and conservative alias matching", "missing", "No automatic note/transcript catalog matching pipeline."],
+        ["09", "Customer CSV import, column mapping and merge behavior", "missing", "RFI file import is separate and does not implement customer imports."],
+        ["10", "Customer CSV and multi-sheet workbook export", "missing", "Core JSON export exists; it is not the reference customer/workbook export workflow."],
+        ["11", "Automatic customer matching/discovery from meeting or mailbox evidence", "missing", "Manual demo name matching is not external meeting/domain discovery."],
+        ["12", "Ambiguous account choice instead of silent duplication", "full", "Explicit CRM candidate selection and conservative exact-name draft-reference creation; no fuzzy identity guessing."]
+      ]
+    },
+    {
+      "id": "CRM",
+      "name": "CRM enrichment and commercial data",
+      "code": ["apps/server/src/integration-workflows.ts", "apps/web/src/components/CrmEnrichment.tsx", "apps/server/src/api-routing.ts"],
+      "screens": ["crm-lookup", "crm-review", "mcp-approval", "api-approval"],
+      "items": [
+        ["01", "Structured account lookup with explicit review/apply", "full", "Observed API/MCP fields, bounded candidates and a separate shared-data application action."],
+        ["02", "Persisted account identity pins later lookup", "full", "Saved connector/account identity is reused instead of guessing from changed names."],
+        ["03", "Observed recurring revenue with currency", "full", "Numeric observed values require an observed currency; no model-estimated monetary fallback."],
+        ["04", "Source-specific account/opportunity admission policy", "partial", "Exact approvals and account-derived lookup values exist; no equivalent native commercial query grammar and opportunity-parent proof pipeline."],
+        ["05", "Verified linked opportunity valuation and verification snapshots", "missing", "Pipeline amounts are recorded values, not verified linked-opportunity calculations."],
+        ["06", "Metered milestone valuation and deduplication", "missing", "No dedicated milestone/discount/proration calculation workflow."],
+        ["07", "Commercial tier, sales segment and paid-seat snapshots", "missing", "No dedicated read-only snapshot fields and source-specific semantics."],
+        ["08", "Account-team self-assignment/unassignment with audited role history", "missing", "Generic approved API writes are not a dedicated account-team workflow."],
+        ["09", "Durable enrichment result review after navigation", "full", "Owner-private stored proposals and stale-account protection survive the initiating dialog."],
+        ["10", "Saved customer account-plan issue association and call-note publishing", "missing", "Optional issue API tools exist, but no dedicated customer-plan field/trust/provenance publication flow."]
+      ]
+    },
+    {
+      "id": "CALL",
+      "name": "Calls and transcripts",
+      "code": ["apps/server/src/calls.ts", "apps/server/src/demos.ts", "apps/web/src/components/CallWorkspace.tsx", "apps/web/src/components/RecordEditor.tsx"],
+      "screens": ["engagements", "call-editor", "call-workspace", "transcripts"],
+      "items": [
+        ["01", "Customer-linked call records and metadata", "full", "Date, duration, type, topic, notes, attendees/meeting fields and safe customer bindings."],
+        ["02", "Distinct preparation and call-note document links", "full", "Both document bindings are preserved independently."],
+        ["03", "Manual/file transcript attachment and duplicate-content protection", "full", "Bound transcripts and content-hash deduplication."],
+        ["04", "Native editor launch and native attachment relinking", "missing", "Server Markdown preview/export is not an OS editor/picker integration."],
+        ["05", "Calendar-first meeting inventory and reviewed import", "missing", "Calendar reads exist; no customer-call candidate preview/import pipeline."],
+        ["06", "Targeted transcript recovery for one selected meeting", "missing", "Transcripts must be supplied manually or through separately configured tools."],
+        ["07", "Unattended post-meeting transcript scout", "missing", "No provider-specific automatic transcript collection."],
+        ["08", "Automatic customer/domain/topic matching for calls", "missing", "No equivalent conservative external meeting matching/classification pipeline."],
+        ["09", "Same-customer/day duplicate-call policy", "missing", "Transcript content deduplication is different from duplicate-call inventory rules."],
+        ["10", "Safe call reassignment and dependent-record scope", "full", "Transcript/demo relationships prevent inconsistent reassignment; composite demo links enforce the same customer."],
+        ["11", "Background call-processing progress across navigation", "partial", "Generation uses durable jobs; automatic meeting inventory/scout operations are absent."]
+      ]
+    },
+    {
+      "id": "DAY",
+      "name": "Daily priorities, wrap-up and return briefs",
+      "code": ["apps/web/src/components/WorkspaceViews.tsx", "apps/server/src/reminders.ts"],
+      "screens": ["overview", "reminders", "schedules"],
+      "items": [
+        ["01", "Deterministic morning call-preparation/follow-up priorities", "missing", "Overview lists work but does not calculate the reference morning priority model."],
+        ["02", "Explanations, user overrides and historical morning snapshots", "missing", "No dedicated scored daily-priority run/history model."],
+        ["03", "Issue/PR responsibility scoring with snooze/ignore", "missing", "Approved issue reads and manual reminders do not implement this queue."],
+        ["04", "End-of-day meeting wrap-up and missing-note backfill", "missing", "No dedicated attended-meeting wrap-up workflow."],
+        ["05", "Weekday, leave and missed-run recovery rules for daily workflows", "missing", "Generic interval schedules do not implement these date-aware workflows."],
+        ["06", "Return-from-leave brief with release/follow-up/source sections", "missing", "No dedicated return-brief screen, run history or source coordinator."],
+        ["07", "Baseline/window account-change review and ranked numeric highlights", "missing", "Generic API/MCP access is not a scoped historical change-comparison implementation."],
+        ["08", "Private-message triage with copy-safe bounded summaries", "missing", "No dedicated return-brief message grounding/copy-detection pipeline."]
+      ]
+    },
+    {
+      "id": "FUP",
+      "name": "Customer follow-ups",
+      "code": ["apps/server/src/calls.ts", "apps/web/src/components/TranscriptOutputs.tsx", "apps/server/src/memory.ts"],
+      "screens": ["follow-ups", "follow-up-evidence", "follow-up-review"],
+      "items": [
+        ["01", "Grounded follow-up extraction from call evidence", "full", "Exact current-transcript quotations are required before storing generated items."],
+        ["02", "Pending/sent/replied lifecycle", "full", "Manual state records actions; it does not send communications."],
+        ["03", "Email/chat channel classification and editable content", "full", "Email and chat channel fields plus explicit content review."],
+        ["04", "Task checklists with completion tracking", "full", "Persisted checklist items and manual completion."],
+        ["05", "Full-text follow-up search combined with status", "missing", "The current screen exposes a status filter, not the reference full-text search."],
+        ["06", "Iterative model refinement of the current answer", "missing", "Manual review/edit is present; no dedicated refinement action using current response and original request."],
+        ["07", "Analyze sent examples and approve learned writing style", "missing", "Additional workflow instructions are not an approved learned-style pipeline."],
+        ["08", "Combined saved and external context for drafting", "partial", "Saved call/CRM facts exist; this workflow does not inject persistent memory or run the reference source-separated external acquisition sequence."],
+        ["09", "Automatic service-incident correlation", "missing", "No built-in incident-feed correlation for customer drafts."],
+        ["10", "Dedicated remote call-intelligence enrichment", "missing", "Generic connectors do not implement verified account/participant discovery."],
+        ["11", "Create a reviewed mailbox draft without sending", "missing", "Generic declared API operations are not a dedicated recipient/body confirmation workflow."],
+        ["12", "Automatic actionable-inbox discovery", "missing", "No native inbox scan, local customer/requester matching or discovery ledger."],
+        ["13", "Automatic chat-request follow-up discovery", "missing", "No bounded requester-validated chat scan."],
+        ["14", "Automatic note-folder action-item scanning", "missing", "Transcript extraction is explicit, not a periodic vault scanner."],
+        ["15", "Automatic reply detection", "missing", "Replied is a manual lifecycle state."],
+        ["16", "Configurable generated call-note scaffold", "missing", "Prompt additions do not provide a complete note-template editor and ingestion pipeline."]
+      ]
+    },
+    {
+      "id": "FDB",
+      "name": "Product feedback",
+      "code": ["apps/server/src/calls.ts", "apps/web/src/components/TranscriptOutputs.tsx"],
+      "screens": ["feedback"],
+      "items": [
+        ["01", "Extract classified feedback with current source quotes", "full", "Feature requests, pain points and bugs remain bound to the transcript/customer."],
+        ["02", "Manual draft/review/link/resolution lifecycle", "full", "Explicit state controls and source identity are visible."],
+        ["03", "Saved issue-link editing and navigation", "partial", "The backend accepts issue URLs and the view can open one; no dedicated URL editor is exposed in the current screen."],
+        ["04", "Type-aware issue find/create actions", "missing", "No feedback-specific search/create flow; generic issue API tools are separate."],
+        ["05", "Automatic source-note feedback scan", "missing", "No unattended vault scanner."],
+        ["06", "Release matching and resolution checks", "missing", "Release feeds do not automatically reconcile feedback items."],
+        ["07", "Tentative cross-customer trend grouping", "missing", "No distinct-customer trend view."],
+        ["08", "Reject unsupported quotations instead of empty success", "full", "Invalid evidence fails and does not become a completed extraction ledger entry."]
+      ]
+    },
+    {
+      "id": "REL",
+      "name": "Release intelligence",
+      "code": ["apps/server/src/releases.ts", "apps/web/src/components/Releases.tsx"],
+      "screens": ["release-radar", "release-feed-editor"],
+      "items": [
+        ["01", "Release source refresh and deduplicated cache", "full", "Explicit JSON Feed/RSS/Atom sources with stable source identities."],
+        ["02", "Search, stage classification and sortable/filterable table", "partial", "Searchable cards include inferred stages; there is no equivalent sortable stage-filter table."],
+        ["03", "Persistent favorites", "full", "Favorite/unfavorite and favorites-only view."],
+        ["04", "Batched cached model-generated value summaries", "missing", "Displayed summaries are source excerpts, not generated value statements."],
+        ["05", "Metadata-derived ship confidence", "missing", "No ship-date movement/confidence model."],
+        ["06", "Contact/owner metadata editing", "partial", "Backend metadata fields exist, but the current UI exposes favorites rather than a complete owner/contact editor."],
+        ["07", "Verified public contact-channel discovery", "missing", "No dedicated semantic channel discovery/ranking workflow."],
+        ["08", "Service ownership/dependency catalog discovery", "missing", "Generic API definitions are not an implemented service-catalog enrichment workflow."],
+        ["09", "Automatic/bulk discovery queues and partial-source results", "missing", "No equivalent per-release discovery admission/queue lifecycle."],
+        ["10", "Explicit clear/suppression of future discovery", "missing", "No discovery suppression UI or ledger."],
+        ["11", "Periodic feed refresh and cache-clear controls", "partial", "Manual refresh is available; native scheduled refresh/cache-clear UI is incomplete."]
+      ]
+    },
+    {
+      "id": "CAL",
+      "name": "Work week and calendar actions",
+      "code": ["apps/server/src/calendars.ts", "apps/web/src/components/WorkWeek.tsx"],
+      "screens": ["work-week", "calendar-connection", "calendar-block-editor", "calendar-confirmation", "calendar-reconciliation"],
+      "items": [
+        ["01", "Authenticated calendar event retrieval", "full", "Per-user native calendar OAuth and bounded structured API reads."],
+        ["02", "Week/date and IANA timezone selection", "full", "Timezone-aware server queries and deterministic local date formatting."],
+        ["03", "Cached week and event availability", "full", "Private persisted events and explicit cached loading."],
+        ["04", "Focus-gap suggestions", "full", "Bounded deterministic weekday gaps; suggestions are not writes."],
+        ["05", "Self-only block preview, conflict check and confirmation", "full", "Persisted single-use preview, fresh conflicts, no invited third parties."],
+        ["06", "Dispatch idempotency and uncertain-outcome reconciliation", "full", "No automatic ambiguous-write retry; provider-verified manual reconciliation."],
+        ["07", "Dedicated calendar-source fallback", "partial", "Native calendars and generic MCP coexist; there is no equivalent dedicated alternate calendar source in Work Week."],
+        ["08", "Interactive week grid and overlap lanes", "missing", "Current events/suggestions are lists, not a draggable time grid."],
+        ["09", "Local event corrections, drag/drop and deletion", "missing", "No equivalent local-only calendar correction editor."],
+        ["10", "Out-of-office/day-off classification", "missing", "No dedicated day-off synthesis and workday classification."],
+        ["11", "Automatic next-week analysis and completion acknowledgement", "missing", "Week synchronization is explicit; generic schedules do not provide this complete workflow."],
+        ["12", "Strict week-scope asynchronous reconciliation", "partial", "Controls clear prior data, but full in-flight week/version reconciliation is not equivalent to the reference coordinator."],
+        ["13", "Invitation response actions with confirmation", "missing", "No dedicated accept/tentative/decline invitation workflow."]
+      ]
+    },
+    {
+      "id": "VLT",
+      "name": "Note Vault and call preparation",
+      "code": ["apps/server/src/vault.ts", "apps/server/src/calls.ts", "apps/web/src/components/NoteVault.tsx"],
+      "screens": ["vault", "vault-editor", "call-workspace"],
+      "items": [
+        ["01", "Markdown knowledge storage, preview, edit and export", "full", "Authorized server folder with typed saved document versions."],
+        ["02", "Arbitrary local vault selection", "partial", "The authorized server vault replaces a desktop-selected folder; no equivalent native folder picker."],
+        ["03", "Explicit external-edit synchronization and conflict protection", "full", "Saved content is preserved and conflicting files are not silently replaced."],
+        ["04", "Automatic watcher/background scanning", "missing", "Synchronization is manual."],
+        ["05", "Processed-note archive workflow", "missing", "No archive/rename management UI."],
+        ["06", "Filename-based note discovery and automatic call attachment", "missing", "No equivalent automatic customer/date note matcher."],
+        ["07", "System/default/specialized note-editor launching", "missing", "Preview/export does not launch a server file in a desktop editor."],
+        ["08", "Generate a call-preparation briefing from saved customer/call evidence", "full", "Saved account/CRM context, call history and selected transcript feed a tool-free briefing."],
+        ["09", "Separate linked preparation document", "full", "Generated Markdown is projected and attached separately from call notes."],
+        ["10", "Automatic external-source preparation enrichment", "missing", "Generic research tools are separate; the pre-call generation path uses supplied saved evidence without an external source-gathering pipeline."],
+        ["11", "Proactive calendar-driven preparation", "missing", "No lead-window coordinator automatically creates upcoming meeting briefings."],
+        ["12", "Standalone document deletion/attachment management UI", "partial", "Customer cascades and document bindings exist; vault-level delete/relink/archive controls are incomplete."]
+      ]
+    },
+    {
+      "id": "REF",
+      "name": "Private reflections",
+      "code": ["apps/server/src/career.ts", "apps/web/src/components/Career.tsx"],
+      "screens": ["career-reflections", "career-period", "career-question", "career-evidence", "career-evidence-editor", "career-review"],
+      "items": [
+        ["01", "Saved review periods and reflection questions", "full", "Private versioned records and a focused selected-question workspace."],
+        ["02", "Manual saved answers", "full", "Explicit save with original period/question and evidence bindings."],
+        ["03", "Automatic answer saving, word counts and question navigation", "partial", "Question selection exists; autosave, word counts and previous/next writing controls are absent."],
+        ["04", "Explicit evidence selection and private source library", "full", "Manual private evidence can be selected and kept out of customer workflows."],
+        ["05", "Dedicated external evidence gathering and automatic ledger-document refresh", "missing", "No equivalent native external search/import or mirrored-document refresh workflow."],
+        ["06", "Tool-free generated proposal with explicit apply/discard", "full", "Generated text remains a private proposal until reviewed."],
+        ["07", "Refinement with original answer and stale-result guards", "partial", "Draft context and version checks exist; no complete dedicated iterative refinement UI."],
+        ["08", "Work/career privacy separation", "full", "Owner-scoped records and purpose-separated memory; general research excludes private career data."],
+        ["09", "Saved-answer-only reflection export", "partial", "Private notebook export exists but includes broader record/proposal content, not only committed answers."]
+      ]
+    },
+    {
+      "id": "IMP",
+      "name": "Impact ledger, goals and weekly output",
+      "code": ["apps/server/src/career.ts", "apps/web/src/components/Career.tsx"],
+      "screens": ["career-impact", "career-impact-editor", "career-goals", "career-goal-editor", "career-contribution", "career-weekly"],
+      "items": [
+        ["01", "Deduplicated impact capture and deletion tombstones", "full", "Recorded-work capture does not repeatedly recreate deliberately removed sources."],
+        ["02", "Selection from calls, feedback, events and completed follow-ups", "partial", "Current automatic capture covers completed calls/tasks rather than the complete reference source set."],
+        ["03", "Editable impact entries and evidence links", "full", "Manual record editing and explicit evidence labels/URLs."],
+        ["04", "Promotion goals and explicit progress contributions", "full", "Target dates, manual overrides and linked/manual evidence contributions."],
+        ["05", "Source-detachment and detailed attribution audit", "partial", "Brag deletion detaches contributions; source-type breadth and detailed append-only attribution history are narrower."],
+        ["06", "Mirrored Markdown ledger and external-write history recovery", "missing", "No ledger-specific vault synchronization/version-history workflow."],
+        ["07", "Five-to-eight cited completed-week impact bullets", "full", "Private evidence IDs and completed Monday-Sunday UTC week are validated."],
+        ["08", "Week-timezone options and external weekly evidence", "partial", "Weekly generation is UTC and private-ledger-only, not the full calendar/chat evidence coordinator."],
+        ["09", "Automatic weekly catch-up, retries and vault artifacts", "missing", "No equivalent scheduled multi-week catch-up/output-path coordinator."]
+      ]
+    },
+    {
+      "id": "RFI",
+      "name": "Questionnaires and evidence-backed answers",
+      "code": ["apps/server/src/rfi.ts", "apps/server/src/document-parser.ts", "apps/web/src/components/RfiWorkspace.tsx"],
+      "screens": ["rfi", "rfi-workspace-editor", "rfi-question-editor", "rfi-evidence-editor", "rfi-import", "rfi-review"],
+      "items": [
+        ["01", "Customer/shared RFI workspaces and questions", "full", "Versioned documents/questions with explicit customer or shared scope."],
+        ["02", "Questionnaire and evidence file parsing", "full", "CSV/XLSX/text/Markdown/PDF/DOCX with explicit limits and isolated parsing."],
+        ["03", "Explicit evidence selection and cited proposal generation", "full", "Bound source passages and exact quotations are required."],
+        ["04", "Human review/apply and stale-answer protection", "full", "Unaccepted proposals do not overwrite newer saved answers."],
+        ["05", "Scope reassignment and source/question management", "partial", "Creation and document deletion exist; complete reassignment and per-source/question management UI is absent."],
+        ["06", "Historical reviewed-answer memory reuse during generation", "missing", "Reviewed answers are stored/searchable, but RFI generation uses selected source passages rather than a historical memory-injection path."],
+        ["07", "Formula-safe CSV and Markdown export", "full", "Reviewed document export and protected spreadsheet output."],
+        ["08", "Customer deletion preserves source scope", "full", "Customer-linked questionnaire data is deleted rather than silently made global."]
+      ]
+    },
+    {
+      "id": "MEM",
+      "name": "Persistent memory",
+      "code": ["apps/server/src/memory.ts", "apps/web/src/components/Memory.tsx", "apps/web/src/components/AiCustomization.tsx"],
+      "screens": ["memory-work", "memory-career", "memory-editor", "memory-forget", "ai-customization"],
+      "items": [
+        ["01", "Persistent purpose/customer-separated memory", "full", "Owner/private work and career scopes with explicit customer binding."],
+        ["02", "Committed-source capture breadth", "partial", "Accounts, completed calls/tasks, opportunities, reviewed follow-ups/feedback, reviewed RFI answers and career answers/impact are covered. Event and completed-chat capture is absent."],
+        ["03", "Retention, expiry and pinning", "partial", "Purpose-level configurable retention and pins exist; per-type policies/caps differ."],
+        ["04", "Explicit fact/preference management", "full", "Manual add/edit, purpose selection, search and pin controls."],
+        ["05", "Source suppression after forgetting", "full", "Forgetting is distinct from deleting the source and prevents ordinary recapture."],
+        ["06", "Source update/delete reconciliation", "full", "Scoped source identities, committed update times and deletion cleanup."],
+        ["07", "Customer-aware bounded recall", "full", "Customer data does not become unrestricted global drafting context."],
+        ["08", "Learned writing preferences and inherited exclusions", "missing", "No equivalent refinement-derived preference learning/suppression precedence model."],
+        ["09", "Automatic career intent recognition in general Chat", "missing", "General Chat routes to Career rather than automatically opening private career evidence."],
+        ["10", "Legacy profile/history memory administration", "missing", "No automated legacy-profile importer or legacy-purpose management."],
+        ["11", "Automatic memory injection across drafting workflows", "missing", "General research recalls memory; call preparation, follow-up/feedback extraction, RFI and career drafting do not use an equivalent automatic memory-recall path."]
+      ]
+    },
+    {
+      "id": "CHAT",
+      "name": "Research chat and model controls",
+      "code": ["apps/server/src/harness.ts", "apps/server/src/research.ts", "apps/server/src/providers.ts", "apps/web/src/components/Assistant.tsx"],
+      "screens": ["chat", "server-tasks", "providers", "provider-openai", "provider-anthropic", "provider-gemini", "provider-compatible", "model-list"],
+      "items": [
+        ["01", "Account/shared-workspace research conversation", "full", "Private durable threads and selected work context."],
+        ["02", "Relevant-source planning across configured integrations", "partial", "Search/describe/execute catalogs and source selection exist; default all-enabled routing is not the same selective source planner."],
+        ["03", "Links to dedicated feature workspaces", "full", "Real app destinations preserve customer scope."],
+        ["04", "Product-help knowledge and exact settings/bug-report cards", "missing", "No independent app-help repository retrieval or structured support-card generator."],
+        ["05", "Generic safe database schema/relationship inspection", "missing", "Typed local feature tools replace generic physical-table discovery and pagination."],
+        ["06", "Strict read-only general research mode", "partial", "External effects require exact approval, but permitted writing tools can be used; this is an intentional authority-model difference."],
+        ["07", "Separate automatically selected career chat purpose", "missing", "No career-intent conversation mode."],
+        ["08", "Model and reasoning selection in the composer", "partial", "Provider choice is in Chat; reasoning/output choices live on provider settings rather than full per-turn capability-aware controls."],
+        ["09", "Restored conversation history and bounded replay", "full", "Server-owned threads, owner scope and bounded recent context replace browser-local retention."],
+        ["10", "Markdown, links and saved draft output", "full", "Inert Markdown/GFM rendering and real feature links."],
+        ["11", "Per-message copy controls", "missing", "Draft copy/export is available; per-message copy-on-hover is not."],
+        ["12", "Progress, cancellation and configurable run budgets", "full", "Durable tasks, exact approvals, explicit time/step/tool limits and cancellation."],
+        ["13", "Portable workflow-skill bundles", "missing", "No independently packaged prompt/plugin distribution system."]
+      ]
+    },
+    {
+      "id": "EVT",
+      "name": "Events and analytics",
+      "code": ["apps/server/src/events.ts", "apps/web/src/components/EventsAnalytics.tsx"],
+      "screens": ["events", "event-editor", "analytics"],
+      "items": [
+        ["01", "Field event/site-visit CRUD and customer associations", "full", "Typed event categories, dates, attendees, notes and outcomes."],
+        ["02", "Impact/sentiment dimensions and event-specific filters", "partial", "Notes/outcomes exist; dedicated sentiment/impact dimensions and full category filtering are narrower."],
+        ["03", "Period/customer reporting scope", "full", "Date/period and customer inputs drive recorded-work metrics."],
+        ["04", "Recorded call, event, follow-up and pipeline metrics", "full", "Metrics preserve source coverage and do not combine currencies."],
+        ["05", "Complete reference chart set", "partial", "Monthly calls, currency pipeline and lifecycle summaries exist, not the complete topic/territory/competitor/source chart suite."],
+        ["06", "RAG indicators, period deltas and generated insight narrative", "missing", "No equivalent delta/scoring narrative engine."],
+        ["07", "Cross-chart click-through filtering", "missing", "No linked dashboard chart interactions."],
+        ["08", "Export computed analytics snapshot", "full", "A JSON report records its scope and coverage."]
+      ]
+    },
+    {
+      "id": "REM",
+      "name": "Personal reminders and scheduling",
+      "code": ["apps/server/src/reminders.ts", "apps/web/src/components/Reminders.tsx"],
+      "screens": ["reminders", "reminder-editor", "schedules", "schedule-editor"],
+      "items": [
+        ["01", "Separate private prioritized work queue", "full", "Distinct from customer follow-ups and shared next steps."],
+        ["02", "Due dates, complete/dismiss/reopen and snooze", "full", "Persisted manual lifecycle and urgency."],
+        ["03", "Explicit ordering inside priority buckets", "full", "Server-owned move actions and stable positions."],
+        ["04", "Deletion/source tombstones", "full", "Source identities remain suppressed after ordinary deletion."],
+        ["05", "Automatic message-source reminder discovery", "missing", "No dedicated bounded chat/mailbox scan or grounding/copy-detection implementation."],
+        ["06", "Automatic issue/PR work discovery", "missing", "Native issue tools do not populate the reminder queue automatically."],
+        ["07", "Reviewable source suggestions with partial-source diagnostics", "missing", "No equivalent discovery proposal/coordinator UI."],
+        ["08", "Bulk completed/reset operations", "missing", "Individual lifecycle controls are present, not the complete bulk-reset workflow."],
+        ["09", "Configurable application heartbeat timeline", "partial", "Persisted interval schedules and operational counts replace the visual heartbeat-order/start-delay system."],
+        ["10", "Missed-run admission recovery and deduplication", "full", "Server schedules coalesce missed intervals and use persisted admission identities."]
+      ]
+    },
+    {
+      "id": "OPS",
+      "name": "Desktop, data protection and operations",
+      "code": ["apps/desktop/src/main.ts", "apps/server/src/auth.ts", "apps/server/src/cryptography.ts", "apps/server/src/errors.ts", "apps/server/src/jobs.ts"],
+      "screens": ["sign-in", "sign-in-error", "operations", "server-tasks", "core-export"],
+      "items": [
+        ["01", "Sandboxed renderer and privileged-service boundary", "full", "Thin browser shell with no Node/preload business-data access; server owns privileged work."],
+        ["02", "Stable actionable error codes", "full", "Source-safe typed errors and request correlation IDs."],
+        ["03", "Runtime/log diagnostics and support actions", "partial", "Safe health/version/task-count JSON exists; rotating log download, runtime-rich support cards and a notification center are incomplete."],
+        ["04", "Encrypted saved integration credentials", "full", "Server-owned context-bound encryption; credential values are not returned."],
+        ["05", "Whole business-database encryption at rest", "missing", "The application does not encrypt PostgreSQL as a whole; encrypted storage/backups are an operator responsibility."],
+        ["06", "Local passphrase change, hint and single-use recovery kit", "missing", "Server login/SSO is a different access model, not an equivalent local encrypted-profile recovery kit."],
+        ["07", "Automatic lock on OS lock/suspend", "missing", "Session expiry/sign-out does not reproduce local OS lock-triggered data-key custody."],
+        ["08", "Tray, close-to-tray and launch-at-login preferences", "missing", "The thin client has no equivalent tray/login-item settings."],
+        ["09", "Unattended work without an open client", "full", "Backend-owned jobs and schedules continue independently of the desktop window."],
+        ["10", "Recovery/offline startup mode", "missing", "A safe server-unavailable retry page is not a full offline/recovery workflow."],
+        ["11", "Whole-state encrypted backup and restore UI", "missing", "Core JSON export excludes dedicated tables; full backup/restore is operational PostgreSQL/vault/key work."],
+        ["12", "Safer in-app updates and signed installer lifecycle", "missing", "Development packaging exists; automatic updates/signing/notarization are not configured."],
+        ["13", "Source-safe persistence/cancellation across navigation", "full", "Leased durable tasks, explicit interrupted outcomes and no blind external-effect replay."]
+      ]
+    },
+    {
+      "id": "EXC",
+      "name": "Deliberately omitted organization-specific assumptions",
+      "code": ["AGENTS.md", "README.md", "docs/privacy.md"],
+      "screens": [],
+      "items": [
+        ["01", "Employer-specific repository catalogs and sales-motion defaults", "excluded", "Users configure their own optional service/repository scope; no private catalog is carried forward."],
+        ["02", "Organization-specific warehouse schemas and account-team role recipes", "excluded", "Private table names, identity mappings and fixed corporate role rules are not redistributed."],
+        ["03", "Product-branded release sources and event campaign badges", "excluded", "Generic product feeds replace one vendor's hard-coded release taxonomy and campaigns."],
+        ["04", "Employer-specific career values/prompts and support routing", "excluded", "Neutral private evidence and user instructions replace company process templates."],
+        ["05", "Mandatory single-vendor assistant runtime/sign-in and source-code help route", "excluded", "Independent model adapters and user-selected integrations replace an employer-linked runtime/help assumption."],
+        ["06", "Preloaded product-specific trust/security content", "excluded", "Questionnaire evidence is explicitly supplied by the user; no default vendor policy repository is seeded."]
+      ]
+    }
+  ],
+  "enhancements": [
+    ["E01", "Decoupled shared backend and browser/thin-desktop monorepo", ["overview", "operations"], "apps/server/src/app.ts"],
+    ["E02", "Multi-user invitation/password and registered SSO access", ["sign-in", "invitations", "invitation-acceptance"], "apps/server/src/auth.ts"],
+    ["E03", "Workspace roles, forced tenant isolation and owner-private credentials", ["invitations", "connectors"], "apps/server/src/database.ts"],
+    ["E04", "Independent OpenAI/compatible/Anthropic/Gemini provider APIs", ["provider-openai", "provider-compatible", "provider-anthropic", "provider-gemini"], "apps/server/src/providers.ts"],
+    ["E05", "Native Slack, repository-scoped issue and Zendesk APIs", ["api-options", "api-slack", "api-github", "api-zendesk"], "apps/server/src/api-catalog.ts"],
+    ["E06", "Reviewed generic JSON REST operation definitions", ["api-generic"], "apps/server/src/api-tools.ts"],
+    ["E07", "Per-operation API-first pairing and conditional MCP dispatch variants", ["api-routing", "api-approval"], "apps/server/src/api-routing.ts"],
+    ["E08", "Organization-scoped ticket workspace with private saved snapshots", ["tickets", "ticket-mapping"], "apps/server/src/tickets.ts"],
+    ["E09", "Manual demo environments with atomic draft customer/call references", ["demos", "demo-editor"], "apps/server/src/demos.ts"],
+    ["E10", "Native private Google calendar alongside Outlook", ["work-week", "calendar-connection"], "apps/server/src/calendars.ts"],
+    ["E11", "Source-checked private CFP research and proposed talk angles", ["cfp-criteria", "cfp-report"], "apps/server/src/cfp.ts"],
+    ["E12", "Durable server-side task leases, approvals and reconnectable progress", ["server-tasks", "api-approval"], "apps/server/src/jobs.ts"],
+    ["E13", "Separate opportunity pipeline board and currency-safe reporting", ["pipeline", "analytics"], "apps/web/src/components/WorkspaceViews.tsx"],
+    ["E14", "Bounded worker-thread document parsing on the backend", ["rfi-import"], "apps/server/src/document-worker.ts"]
+  ]
+}

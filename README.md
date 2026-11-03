@@ -34,6 +34,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 - [Architecture and safety boundaries](docs/architecture.md)
 - [Development, checks and packaging](docs/development.md)
 - [Privacy and current limits](docs/privacy.md)
+- [Functionality coverage and full UI evidence](docs/functionality-coverage.md)
 
 Contributing: read [the contributor guide](AGENTS.md). Licensed under
 [MIT](LICENSE). No proprietary source or existing application profile is imported.

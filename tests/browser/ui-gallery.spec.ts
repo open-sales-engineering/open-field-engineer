@@ -1,0 +1,212 @@
+import {writeFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import type {Route} from '@playwright/test';
+import {test as base,expect} from './fixtures';
+import {testServer} from '../support/server';
+import {mcpFixture} from '../support/mcp';
+import {galleryCapture,galleryNavigate,galleryJob,seedGallery,type UiCapture} from '../support/ui-gallery';
+import {navigation,type Page as AppPage} from '../../apps/web/src/navigation';
+
+const test=base.extend({
+  backend:async({browserName},use)=>{
+    if(browserName!=='chromium')throw new Error('UI evidence uses isolated Chromium.');
+    const backend=await testServer({
+      OFE_OIDC_ISSUER:'https://identity.example.test',OFE_OIDC_CLIENT_ID:'synthetic-ui-client',
+      OFE_GOOGLE_CLIENT_ID:'synthetic-google-client',OFE_GOOGLE_CLIENT_SECRET:'synthetic-google-secret',
+      OFE_MICROSOFT_CLIENT_ID:'synthetic-outlook-client',OFE_MICROSOFT_CLIENT_SECRET:'synthetic-outlook-secret',
+    });
+    try{await use(backend);}finally{await backend.close();}
+  },
+  remote:async({browserName},use)=>{
+    if(browserName!=='chromium')throw new Error('UI evidence uses synthetic transports.');
+    const remote=await mcpFixture({includeCrm:true});try{await use(remote);}finally{await remote.close();}
+  },
+});
+test.skip(process.env.OFE_CAPTURE_UI_GALLERY!=='1','Opt-in documentation capture; no real user profile or tenant.');
+
+test('captures every app destination and significant workflow/configuration surface',async({page,backend,remote,api,browser})=>{
+  test.setTimeout(300000);
+  page.setDefaultTimeout(15000);
+  const items:UiCapture[]=[];const errors:string[]=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.setViewportSize({width:1440,height:1100});await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+  const capture=(id:string,title:string,appPage:string,element?:ReturnType<typeof page.locator>)=>galleryCapture(page,items,id,title,appPage,element);
+  const go=(id:AppPage)=>galleryNavigate(page,id);
+  const dialog=()=>page.getByRole('dialog');
+  const close=async()=>{await dialog().getByRole('button',{name:'Close dialog',exact:true}).click();await expect(dialog()).toHaveCount(0);};
+  const panel=(name:string)=>page.locator('section.panel').filter({has:page.getByRole('heading',{name,exact:true})});
+  const previousFetch=globalThis.fetch;
+  const monday=new Date();monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
+  const week=monday.toISOString().slice(0,10);
+  const externalRequests:string[]=[];
+  const browserExternalRequests:string[]=[];
+  const allowOnlyLoopback=async(route:Route)=>{
+    const url=new URL(route.request().url());
+    if(['127.0.0.1','localhost','[::1]'].includes(url.hostname)){await route.continue();return;}
+    browserExternalRequests.push(`${url.origin}${url.pathname}`);
+    await route.abort('blockedbyclient');
+  };
+  await page.context().route('**/*',allowOnlyLoopback);
+  globalThis.fetch=async(input,init)=>{
+    const url=new URL(typeof input==='string'?input:input instanceof URL?input.toString():input.url);
+    if(['127.0.0.1','localhost','[::1]'].includes(url.hostname))return previousFetch(input,init);
+    externalRequests.push(`${url.origin}${url.pathname}`);
+    if(url.hostname==='www.googleapis.com'&&url.pathname==='/calendar/v3/calendars/primary/events'&&(!init?.method||init.method==='GET'))return new Response(JSON.stringify({items:[{id:'synthetic-google-meeting',summary:'Synthetic google evaluation meeting',start:{dateTime:`${week}T10:00:00Z`},end:{dateTime:`${week}T10:45:00Z`},status:'confirmed'}]}),{headers:{'Content-Type':'application/json'}});
+    if(url.hostname==='graph.microsoft.com'&&url.pathname==='/v1.0/me/calendarView'&&(!init?.method||init.method==='GET'))return new Response(JSON.stringify({value:[{id:'synthetic-outlook-meeting',subject:'Synthetic outlook evaluation meeting',start:{dateTime:`${week}T10:00:00Z`},end:{dateTime:`${week}T10:45:00Z`},showAs:'busy',isAllDay:false}]}),{headers:{'Content-Type':'application/json'}});
+    throw new Error('UI evidence forbids live external network access.');
+  };
+  try{
+    const seed=await seedGallery(backend,remote,api);const{client,ids}=seed;
+    await page.goto(backend.origin);await expect(page.getByRole('heading',{name:'Sign in to your workspace'})).toBeVisible();
+    await capture('sign-in','Password sign-in and optional SSO entry','authentication');
+    await page.getByLabel('Email',{exact:true}).fill('not-a-user@example.test');await page.getByLabel('Password',{exact:true}).fill('Synthetic-invalid-password!');await page.getByRole('button',{name:'Sign in',exact:true}).click();
+    await expect(page.getByRole('alert')).toContainText('Invalid email or password');
+    await capture('sign-in-error','Safe authentication error and retry','authentication');
+    await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByLabel('Password',{exact:true}).fill(backend.ownerPassword);await page.getByRole('button',{name:'Sign in',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
+    await capture('overview','Overview metrics, next steps and playbooks','overview');
+    await go('accounts');await page.locator('button.account-row').filter({hasText:'Synthetic Meridian Labs'}).click();
+    await capture('accounts','Customer registry, fiscal scope and saved account context','accounts');
+    await page.getByRole('button',{name:'Edit Synthetic Meridian Labs',exact:true}).click();
+    await capture('account-editor','Customer fields, catalog assignments, risks, aliases and domains','accounts',dialog());await close();
+    await page.getByRole('button',{name:'Enrich from CRM',exact:true}).click();
+    await capture('crm-lookup','Structured API/MCP account lookup and observed-field mapping','accounts',dialog());
+    await dialog().getByRole('combobox',{name:'CRM connection',exact:true}).selectOption(ids.mcp);
+    await dialog().getByRole('combobox',{name:'Allowed account lookup tool',exact:true}).selectOption('fixture_crm');
+    await dialog().getByLabel('Lookup parameter name').fill('accountName');
+    await dialog().locator('summary').click();await dialog().getByLabel('Records path (blank for the root)',{exact:true}).fill('records');
+    await dialog().getByRole('button',{name:'Preview CRM enrichment',exact:true}).click();
+    const approval=page.getByRole('dialog',{name:'Approve this external tool call?'});
+    await expect(approval).toBeVisible();await capture('mcp-approval','Exact MCP tool identity and argument approval','runs',approval);
+    await approval.getByRole('button',{name:'Approve this call',exact:true}).click();
+    await expect(approval).toBeHidden();
+    await expect(page.getByRole('heading',{name:'Observed account candidates'})).toBeVisible();
+    await capture('crm-review','Observed CRM candidate review before applying shared fields','accounts',dialog());await close();
+    await go('pipeline');await capture('pipeline','Opportunity stages, next decisions and original currencies','pipeline');
+    await page.getByRole('button',{name:'Add opportunity',exact:true}).first().click();await capture('opportunity-editor','Opportunity value, currency, stage and next action form','pipeline',dialog());await close();
+    await go('engagements');await capture('engagements','Recorded calls and draft/scheduled/completed state','engagements');
+    await page.getByRole('button',{name:'Edit Synthetic technical discovery',exact:true}).click();await capture('call-editor','Call metadata, state, date and document bindings','engagements',dialog());await close();
+    await page.getByRole('button',{name:'Transcripts, prep and extraction',exact:true}).click();await capture('call-workspace','Call transcript selection, preparation and extraction actions','engagements',dialog());
+    await dialog().getByText('Inspect original transcript',{exact:true}).click();await dialog().getByText('Add or upload a transcript',{exact:true}).click();
+    await capture('transcripts','Bound transcript inspection and manual/file ingestion','engagements',dialog());await close();
+    await go('demos');await expect(page.getByRole('heading',{name:'Synthetic local walkthrough',exact:true})).toBeVisible();await capture('demos','Manual environment registry with customer and call links','demos');
+    await page.getByRole('button',{name:'Add demo',exact:true}).click();await capture('demo-editor','Manual demo fields and draft-reference creation controls','demos',dialog());await close();
+    await go('tickets');await expect(page.getByRole('table')).toBeVisible();await capture('tickets','Saved organization-scoped Zendesk ticket evidence and filters','tickets');
+    await page.locator('details.ticket-source > summary').click();await capture('ticket-mapping','Saved API/MCP ticket source, organization identity and field paths','tickets',panel('Zendesk source'));
+    await page.locator('details.ticket-source > summary').click();
+    await page.getByRole('button',{name:'Fetch Zendesk tickets',exact:true}).click();await expect(approval).toBeVisible();await capture('api-approval','Actual API method, credential-free URL and exact request approval','tickets',approval);
+    await approval.getByRole('button',{name:'Deny and stop',exact:true}).click();await expect(page.getByRole('button',{name:'Fetch Zendesk tickets',exact:true})).toBeEnabled();
+    await go('tasks');await capture('next-steps','Shared customer-linked and general next steps','tasks');
+    await page.getByRole('button',{name:'Add next step',exact:true}).first().click();await capture('next-step-editor','Task ownership scope and optional due date','tasks',dialog());await close();
+    await go('followups');await expect(page.getByRole('heading',{name:'Synthetic evaluation follow-up',exact:true})).toBeVisible();await capture('follow-ups','Source-grounded follow-up drafts, lifecycle and task checklists','followups');
+    await page.getByText('Original transcript evidence',{exact:true}).first().click();await capture('follow-up-evidence','Verbatim transcript grounding and source identity','followups');
+    await page.getByRole('button',{name:'Review / update',exact:true}).first().click();await capture('follow-up-review','Manual content/channel/status/checklist review without sending','followups',dialog());await close();
+    await go('feedback');await expect(page.getByRole('heading',{name:'Configurable retention for evaluations',exact:true})).toBeVisible();await capture('feedback','Quoted product feedback with manual review/link/resolution state','feedback');
+    await go('drafts');await capture('drafts','Saved playbook output and human review/export actions','drafts');
+    await page.getByRole('button',{name:'Edit Synthetic reviewed evaluation outline',exact:true}).click();await capture('draft-editor','Saved draft text editing without outbound effects','drafts',dialog());await close();
+    await go('vault');await expect(page.getByRole('button',{name:'Synthetic platform reference',exact:false})).toBeVisible();
+    await capture('vault','Server Note Vault, Markdown preview and explicit synchronization','vault');
+    await page.getByRole('button',{name:'Add Markdown document',exact:true}).click();await capture('vault-editor','Relative Markdown path, customer/type bindings and projection','vault',dialog());await close();
+    await go('rfi');await expect(page.getByRole('heading',{name:'Can the synthetic product export portable records?',exact:true})).toBeVisible();await capture('rfi','Customer/shared questionnaire, selected sources and answer proposal','rfi');
+    await page.getByRole('button',{name:'Add RFI workspace',exact:true}).click();await capture('rfi-workspace-editor','RFI workspace scope and description','rfi',dialog());await close();
+    await page.getByRole('button',{name:'Add question',exact:true}).click();await capture('rfi-question-editor','Question, category, saved answer and review state','rfi',dialog());await close();
+    await page.getByRole('button',{name:'Add text evidence',exact:true}).click();await capture('rfi-evidence-editor','Explicit source text and evidence URL','rfi',dialog());await close();
+    await capture('rfi-import','Questionnaire/evidence formats and parser limits','rfi',panel('Import questionnaire or evidence'));
+    await page.getByRole('button',{name:'Review cited answer',exact:true}).click();await capture('rfi-review','Cited answer review and explicit application','rfi',dialog());await close();
+    await go('career');await expect(page.getByRole('heading',{name:'What outcome is supported by the recorded evidence?',exact:true})).toBeVisible();await capture('career-reflections','Private period/question workspace and saved answer','career');
+    await page.getByRole('button',{name:'Add period',exact:true}).click();await capture('career-period','Private review period editor','career',dialog());await close();
+    await page.getByRole('button',{name:'Add question',exact:true}).click();await capture('career-question','Private reflection question editor','career',dialog());await close();
+    await page.getByRole('button',{name:'Review proposal',exact:true}).click();await capture('career-review','Uncommitted reflection proposal and reviewed apply/discard','career',dialog());await close();
+    await page.getByRole('button',{name:'Evidence',exact:true}).click();await capture('career-evidence','Private selected evidence library','career');
+    await page.getByRole('button',{name:'Add private evidence',exact:true}).click();await capture('career-evidence-editor','Private evidence text and source URL form','career',dialog());await close();
+    await page.getByRole('button',{name:'Brag',exact:true}).click();await capture('career-impact','Evidence-backed impact ledger and recorded-work capture','career');
+    await page.getByRole('button',{name:'Add Brag entry',exact:true}).click();await capture('career-impact-editor','Manual impact outcome, date and evidence binding','career',dialog());await close();
+    await page.getByRole('button',{name:'Goals',exact:true}).click();await capture('career-goals','Promotion goals and explicit progress contributions','career');
+    await page.getByRole('button',{name:'Add promotion goal',exact:true}).click();await capture('career-goal-editor','Promotion goal, dates, status and manual progress override','career',dialog());await close();
+    await page.getByRole('button',{name:'Add explicit evidence contribution',exact:true}).click();await capture('career-contribution','Explicit goal/evidence association and progress points','career',dialog());await close();
+    await page.getByRole('button',{name:'Weekly',exact:true}).click();await capture('career-weekly','Validated completed-week private impact draft','career');
+    await go('memory');await expect(page.getByText('Use concise technical updates for this synthetic customer.',{exact:false})).toBeVisible();await capture('memory-work','Private work/customer memory and retention indicators','memory');
+    await page.getByRole('button',{name:'Add explicit memory',exact:true}).click();await capture('memory-editor','Explicit fact/preference and customer/purpose scope','memory',dialog());await close();
+    await page.getByRole('button',{name:'Forget memory',exact:true}).first().click();await capture('memory-forget','Source suppression confirmation without source deletion','memory',dialog());await close();
+    await page.getByRole('combobox',{name:'Memory purpose',exact:true}).selectOption('career');await expect(page.getByText('Synthetic career evidence stays separate from customer-facing drafting.',{exact:false})).toBeVisible();await capture('memory-career','Separated private career memory','memory');
+    await go('releases');await expect(page.getByRole('heading',{name:'Synthetic portable export release',exact:true})).toBeVisible();await capture('release-radar','Configured feed cache, source summaries and favorites','releases');
+    await page.getByRole('button',{name:'Add release feed',exact:true}).click();await capture('release-feed-editor','Organization-neutral JSON/RSS/Atom source form','releases',dialog());await close();
+    await go('reminders');await expect(page.getByRole('heading',{name:'Prepare synthetic evaluation checklist',exact:true})).toBeVisible();await capture('reminders','Private priorities, due dates, snooze, order and history','reminders');
+    await page.getByRole('button',{name:'Add private reminder',exact:true}).click();await capture('reminder-editor','Reminder content, priority, lifecycle and due date','reminders',dialog());await close();
+    await capture('schedules','Durable interval schedules with run/pause/delete controls','reminders',panel('Persisted task schedules'));
+    await page.getByRole('button',{name:'Schedule an existing workflow',exact:true}).click();await capture('schedule-editor','Previously admitted workflow and interval configuration','reminders',dialog());await close();
+    await go('week');await page.getByLabel('Week starts',{exact:true}).fill(seed.currentMonday);await page.getByLabel('IANA timezone',{exact:true}).fill('UTC');await page.getByRole('button',{name:'Load cached week',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Meetings and availability'})).toBeVisible();await capture('work-week','Private Google/Outlook event cache and deterministic focus suggestions','week');
+    await page.getByRole('button',{name:'Add Google / Outlook calendar',exact:true}).click();await capture('calendar-connection','Calendar provider and separately requested write scope','week',dialog());await close();
+    await page.getByRole('button',{name:'Preview self-only block',exact:true}).first().click();await capture('calendar-block-editor','Self-only focus block title, calendar and description','week',dialog());
+    await dialog().getByRole('combobox',{name:'Writable calendar',exact:true}).selectOption(ids.calendar);await dialog().getByRole('button',{name:'Check conflicts and preview',exact:true}).click();
+    await expect(page.getByRole('dialog',{name:'Confirm this calendar write?',exact:true})).toBeVisible();await capture('calendar-confirmation','Persisted single-use calendar write confirmation and zoned/UTC details','week',dialog());await close();
+    await page.getByRole('button',{name:'Reconcile after checking provider',exact:true}).first().click();await capture('calendar-reconciliation','Uncertain external write reconciliation without retrying','week',dialog());await close();
+    await go('events');await expect(page.getByRole('heading',{name:'Synthetic technical workshop',exact:true})).toBeVisible();await capture('events','Recorded field events, customer associations and outcomes','events');
+    await page.getByRole('button',{name:'Add field event',exact:true}).click();await capture('event-editor','Event dates, category, attendees, customer scope and outcomes','events',dialog());await close();
+    await page.getByRole('button',{name:'Recorded-work analytics',exact:true}).click();await page.getByRole('button',{name:'Calculate recorded-work metrics',exact:true}).click();await expect(page.getByRole('heading',{name:'Pipeline by currency'})).toBeVisible();await capture('analytics','Period/customer reporting with separate-currency pipeline and source coverage','events');
+    await go('assistant');await page.getByRole('button',{name:'Summarize the saved synthetic evaluation context.',exact:false}).first().click();await capture('chat','Private saved research conversation, source controls and workflow links','assistant');
+    await go('cfp');await capture('cfp-criteria','Explicit private speaking criteria and approved-source selection','cfp');
+    const sourceQuote='Synthetic Platform Forum welcomes architecture sessions. Applications close 2027-01-31.';
+    remote.setToolReply(`${sourceQuote} https://events.example.test/forum/cfp`);
+    remote.setModelReply(JSON.stringify({findings:[{eventName:'Synthetic Platform Forum',cfpUrl:'https://events.example.test/forum/cfp',deadlineText:'2027-01-31',relevance:'Matches explicitly supplied platform interests.',pitchIdea:'A proposed evidence-led architecture workshop.',sourceQuote}],coverage:'One explicitly approved synthetic source; not an exhaustive event search.'}));
+    await galleryJob(client,{workflow:'cfp-research',providerId:ids.provider,connectorIds:[ids.mcp],prompt:'Find synthetic CFPs.',cfp:{topics:'Platform architecture',background:'Synthetic workshop experience',region:'Remote',formats:'Talks and workshops'}},true);
+    await go('overview');await go('cfp');await expect(page.getByRole('heading',{name:'Synthetic Platform Forum',exact:true})).toBeVisible();await capture('cfp-report','Source-checked private CFP report with observed links, quotes and coverage','cfp');
+    await go('runs');await expect(page.locator('article.panel').first()).toBeVisible();await capture('server-tasks','Durable private task history, progress, errors and result references','runs');
+    await go('settings');await capture('appearance-light','Light appearance, saved/system controls and shared settings context','settings',panel('Appearance'));
+    await page.getByRole('switch',{name:'Dark mode',exact:true}).check();await capture('appearance-dark','Settings-only dark-mode switch and semantic palette','settings',panel('Appearance'));
+    await go('overview');await capture('overview-dark','Complete dark-mode application shell and overview','overview');
+    for(const group of await page.locator('details[data-section]').all())if(await group.getAttribute('open')!==null)await group.locator('summary').click();
+    await capture('navigation-collapsed','Collapsible customer, product, work, event and meta groups with pinned Chat','overview');
+    await go('settings');
+    await page.getByRole('switch',{name:'Dark mode',exact:true}).uncheck();
+    await capture('catalogs','Shared customer catalogs and complete fiscal hierarchy','settings',panel('Customer catalogs and fiscal periods'));
+    await page.getByRole('button',{name:'Add fiscal year',exact:true}).click();await capture('fiscal-year-editor','Fiscal year creation and explicit active-account carry-forward','settings',dialog());await close();
+    for(const kind of['executive','territory','topic','competitor','partner']){
+      await page.getByRole('combobox',{name:'Catalog type',exact:true}).selectOption(kind);
+      await page.getByRole('button',{name:'Add catalog item',exact:true}).click();await capture(`catalog-${kind}`,`Configurable ${kind} metadata`,'settings',dialog());await close();
+    }
+    await capture('ai-customization','Private model tiers, workflow wording, run budgets and memory retention','settings',panel('AI customization and memory retention'));
+    await page.getByRole('button',{name:'Check server connection',exact:true}).click();await expect(page.getByText('Server and database are responding.',{exact:true})).toBeVisible();await capture('operations','Client/server health and source-safe diagnostic download controls','settings',panel('Client and server operations'));
+    await capture('invitations','Workspace invitation roles and single-use account admission','settings',panel('Invite a workspace member'));
+    await capture('api-options','Native API choices and configurable REST beside MCP','settings',panel('API integrations / API-first routing'));
+    await capture('providers','Saved provider availability and model discovery controls','settings',panel('Model providers'));
+    for(const [kind,title]of[['openai','OpenAI'],['anthropic','Anthropic'],['gemini','Gemini'],['compatible','OpenAI-compatible']]as const){
+      await page.getByRole('button',{name:'Add provider',exact:true}).click();await dialog().getByRole('combobox',{name:'Provider protocol',exact:true}).selectOption(kind);await capture(`provider-${kind}`,`${title} endpoint, key and model/reasoning controls`,'settings',dialog());await close();
+    }
+    await page.getByRole('button',{name:'Test and list models',exact:true}).click();await expect(page.getByRole('dialog',{name:'Available models: Synthetic research model',exact:true})).toBeVisible();await capture('model-list','Models returned by the configured endpoint','settings',dialog());await close();
+    await page.getByRole('button',{name:'Add connector',exact:true}).click();await capture('mcp-editor','Trusted MCP endpoint and credential source editor','settings',dialog());
+    await dialog().getByRole('combobox',{name:'Authentication',exact:true}).selectOption('oauth');await capture('mcp-oauth','Registered OAuth client, issuer and scopes without ambient sign-in','settings',dialog());await close();
+    const mcpCard=page.locator('article.configuration-card').filter({hasText:'Synthetic source MCP'});
+    await mcpCard.getByRole('button',{name:'Discover and allow tools',exact:true}).click();await capture('tool-selection','Live discovered schemas, permission hints and explicit tool grants','settings',dialog());await close();
+    for(const service of['Slack','GitHub','Zendesk']){
+      await page.getByRole('button',{name:`Connect ${service} API`,exact:true}).click();await capture(`api-${service.toLowerCase()}`,`${service} native API authentication and operation-review setup`,'settings',dialog());await close();
+    }
+    await page.getByRole('button',{name:'Add REST API',exact:true}).click();await capture('api-generic','Reviewed non-executable JSON REST operation definitions','settings',dialog());await close();
+    await mcpCard.getByRole('button',{name:'API-first pairings',exact:true}).click();await capture('api-routing','Per-operation API preference, variant selectors and observed-field mappings','settings',dialog());await close();
+    await capture('connectors','API/MCP coexistence, credential availability and explicit enablement','settings',panel('External connectors'));
+    await capture('core-export','Core JSON export boundary versus full server backup','settings',panel('Core workspace export'));
+    const invitation=await client.request('/api/v1/invitations','POST',{email:'gallery-invite@example.test',role:'viewer'});
+    const inviteUrl=(await invitation.json()).value.url;
+    const anonymous=await browser.newContext({viewport:{width:1440,height:1100},colorScheme:'light'});
+    try{
+      await anonymous.route('**/*',allowOnlyLoopback);
+      const signup=await anonymous.newPage();signup.on('pageerror',error=>errors.push(error.message));await signup.goto(inviteUrl);await expect(signup.getByRole('heading',{name:'Accept your invitation'})).toBeVisible();
+      await galleryCapture(signup,items,'invitation-acceptance','Invitation-only account creation with password and optional SSO','authentication');
+      await signup.getByLabel('Your display name',{exact:true}).fill('Synthetic read-only reviewer');
+      await signup.getByLabel('Password',{exact:true}).fill('Synthetic-invited-password-42!');
+      await signup.getByRole('button',{name:'Create invited account',exact:true}).click();
+      await expect(signup.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
+      await galleryNavigate(signup,'demos');await expect(signup.getByRole('button',{name:'Add demo',exact:true})).toBeDisabled();
+      await expect(signup.getByRole('heading',{name:'Synthetic local walkthrough',exact:true})).toBeVisible();
+      await galleryCapture(signup,items,'reader-role','Shared demo visibility with read-only controls for a viewer','demos');
+      await galleryNavigate(signup,'career');await expect(signup.getByText('Add a review period and question to start a reflection.',{exact:true})).toBeVisible();
+      await galleryCapture(signup,items,'private-owner-boundary','Private career data is not visible to a different workspace user','career');
+    }finally{await anonymous.close();}
+    for(const item of navigation)expect(items.some(capture=>capture.page===item.id),`Missing UI evidence for ${item.id}`).toBe(true);
+    expect(errors).toEqual([]);
+    expect(browserExternalRequests).toEqual([]);
+    await writeFile(resolve('docs/ui-evidence/screenshots.json'),JSON.stringify({capturedAt:new Date().toISOString(),synthetic:true,liveExternalRequests:0,calendarTransport:'fixture-only',captures:items},null,2)+'\n');
+    await writeFile(resolve('docs/ui-evidence/capture-validation.json'),JSON.stringify({pages:navigation.length,captures:items.length,uncaughtPageErrors:errors.length,liveExternalRequests:0,calendarFixtureRequests:externalRequests.length},null,2)+'\n');
+  }finally{globalThis.fetch=previousFetch;}
+});

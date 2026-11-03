@@ -1,0 +1,729 @@
+{
+  "capturedAt": "2026-11-03T18:26:57.944Z",
+  "synthetic": true,
+  "liveExternalRequests": 0,
+  "calendarTransport": "fixture-only",
+  "captures": [
+    {
+      "id": "sign-in",
+      "title": "Password sign-in and optional SSO entry",
+      "page": "authentication",
+      "file": "001-sign-in.png",
+      "kind": "view"
+    },
+    {
+      "id": "sign-in-error",
+      "title": "Safe authentication error and retry",
+      "page": "authentication",
+      "file": "002-sign-in-error.png",
+      "kind": "view"
+    },
+    {
+      "id": "overview",
+      "title": "Overview metrics, next steps and playbooks",
+      "page": "overview",
+      "file": "003-overview.png",
+      "kind": "view"
+    },
+    {
+      "id": "accounts",
+      "title": "Customer registry, fiscal scope and saved account context",
+      "page": "accounts",
+      "file": "004-accounts.png",
+      "kind": "view"
+    },
+    {
+      "id": "account-editor",
+      "title": "Customer fields, catalog assignments, risks, aliases and domains",
+      "page": "accounts",
+      "file": "005-account-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "crm-lookup",
+      "title": "Structured API/MCP account lookup and observed-field mapping",
+      "page": "accounts",
+      "file": "006-crm-lookup.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "mcp-approval",
+      "title": "Exact MCP tool identity and argument approval",
+      "page": "runs",
+      "file": "007-mcp-approval.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "crm-review",
+      "title": "Observed CRM candidate review before applying shared fields",
+      "page": "accounts",
+      "file": "008-crm-review.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "pipeline",
+      "title": "Opportunity stages, next decisions and original currencies",
+      "page": "pipeline",
+      "file": "009-pipeline.png",
+      "kind": "view"
+    },
+    {
+      "id": "opportunity-editor",
+      "title": "Opportunity value, currency, stage and next action form",
+      "page": "pipeline",
+      "file": "010-opportunity-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "engagements",
+      "title": "Recorded calls and draft/scheduled/completed state",
+      "page": "engagements",
+      "file": "011-engagements.png",
+      "kind": "view"
+    },
+    {
+      "id": "call-editor",
+      "title": "Call metadata, state, date and document bindings",
+      "page": "engagements",
+      "file": "012-call-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "call-workspace",
+      "title": "Call transcript selection, preparation and extraction actions",
+      "page": "engagements",
+      "file": "013-call-workspace.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "transcripts",
+      "title": "Bound transcript inspection and manual/file ingestion",
+      "page": "engagements",
+      "file": "014-transcripts.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "demos",
+      "title": "Manual environment registry with customer and call links",
+      "page": "demos",
+      "file": "015-demos.png",
+      "kind": "view"
+    },
+    {
+      "id": "demo-editor",
+      "title": "Manual demo fields and draft-reference creation controls",
+      "page": "demos",
+      "file": "016-demo-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "tickets",
+      "title": "Saved organization-scoped Zendesk ticket evidence and filters",
+      "page": "tickets",
+      "file": "017-tickets.png",
+      "kind": "view"
+    },
+    {
+      "id": "ticket-mapping",
+      "title": "Saved API/MCP ticket source, organization identity and field paths",
+      "page": "tickets",
+      "file": "018-ticket-mapping.png",
+      "kind": "panel"
+    },
+    {
+      "id": "api-approval",
+      "title": "Actual API method, credential-free URL and exact request approval",
+      "page": "tickets",
+      "file": "019-api-approval.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "next-steps",
+      "title": "Shared customer-linked and general next steps",
+      "page": "tasks",
+      "file": "020-next-steps.png",
+      "kind": "view"
+    },
+    {
+      "id": "next-step-editor",
+      "title": "Task ownership scope and optional due date",
+      "page": "tasks",
+      "file": "021-next-step-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "follow-ups",
+      "title": "Source-grounded follow-up drafts, lifecycle and task checklists",
+      "page": "followups",
+      "file": "022-follow-ups.png",
+      "kind": "view"
+    },
+    {
+      "id": "follow-up-evidence",
+      "title": "Verbatim transcript grounding and source identity",
+      "page": "followups",
+      "file": "023-follow-up-evidence.png",
+      "kind": "view"
+    },
+    {
+      "id": "follow-up-review",
+      "title": "Manual content/channel/status/checklist review without sending",
+      "page": "followups",
+      "file": "024-follow-up-review.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "feedback",
+      "title": "Quoted product feedback with manual review/link/resolution state",
+      "page": "feedback",
+      "file": "025-feedback.png",
+      "kind": "view"
+    },
+    {
+      "id": "drafts",
+      "title": "Saved playbook output and human review/export actions",
+      "page": "drafts",
+      "file": "026-drafts.png",
+      "kind": "view"
+    },
+    {
+      "id": "draft-editor",
+      "title": "Saved draft text editing without outbound effects",
+      "page": "drafts",
+      "file": "027-draft-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "vault",
+      "title": "Server Note Vault, Markdown preview and explicit synchronization",
+      "page": "vault",
+      "file": "028-vault.png",
+      "kind": "view"
+    },
+    {
+      "id": "vault-editor",
+      "title": "Relative Markdown path, customer/type bindings and projection",
+      "page": "vault",
+      "file": "029-vault-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "rfi",
+      "title": "Customer/shared questionnaire, selected sources and answer proposal",
+      "page": "rfi",
+      "file": "030-rfi.png",
+      "kind": "view"
+    },
+    {
+      "id": "rfi-workspace-editor",
+      "title": "RFI workspace scope and description",
+      "page": "rfi",
+      "file": "031-rfi-workspace-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "rfi-question-editor",
+      "title": "Question, category, saved answer and review state",
+      "page": "rfi",
+      "file": "032-rfi-question-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "rfi-evidence-editor",
+      "title": "Explicit source text and evidence URL",
+      "page": "rfi",
+      "file": "033-rfi-evidence-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "rfi-import",
+      "title": "Questionnaire/evidence formats and parser limits",
+      "page": "rfi",
+      "file": "034-rfi-import.png",
+      "kind": "panel"
+    },
+    {
+      "id": "rfi-review",
+      "title": "Cited answer review and explicit application",
+      "page": "rfi",
+      "file": "035-rfi-review.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "career-reflections",
+      "title": "Private period/question workspace and saved answer",
+      "page": "career",
+      "file": "036-career-reflections.png",
+      "kind": "view"
+    },
+    {
+      "id": "career-period",
+      "title": "Private review period editor",
+      "page": "career",
+      "file": "037-career-period.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "career-question",
+      "title": "Private reflection question editor",
+      "page": "career",
+      "file": "038-career-question.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "career-review",
+      "title": "Uncommitted reflection proposal and reviewed apply/discard",
+      "page": "career",
+      "file": "039-career-review.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "career-evidence",
+      "title": "Private selected evidence library",
+      "page": "career",
+      "file": "040-career-evidence.png",
+      "kind": "view"
+    },
+    {
+      "id": "career-evidence-editor",
+      "title": "Private evidence text and source URL form",
+      "page": "career",
+      "file": "041-career-evidence-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "career-impact",
+      "title": "Evidence-backed impact ledger and recorded-work capture",
+      "page": "career",
+      "file": "042-career-impact.png",
+      "kind": "view"
+    },
+    {
+      "id": "career-impact-editor",
+      "title": "Manual impact outcome, date and evidence binding",
+      "page": "career",
+      "file": "043-career-impact-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "career-goals",
+      "title": "Promotion goals and explicit progress contributions",
+      "page": "career",
+      "file": "044-career-goals.png",
+      "kind": "view"
+    },
+    {
+      "id": "career-goal-editor",
+      "title": "Promotion goal, dates, status and manual progress override",
+      "page": "career",
+      "file": "045-career-goal-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "career-contribution",
+      "title": "Explicit goal/evidence association and progress points",
+      "page": "career",
+      "file": "046-career-contribution.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "career-weekly",
+      "title": "Validated completed-week private impact draft",
+      "page": "career",
+      "file": "047-career-weekly.png",
+      "kind": "view"
+    },
+    {
+      "id": "memory-work",
+      "title": "Private work/customer memory and retention indicators",
+      "page": "memory",
+      "file": "048-memory-work.png",
+      "kind": "view"
+    },
+    {
+      "id": "memory-editor",
+      "title": "Explicit fact/preference and customer/purpose scope",
+      "page": "memory",
+      "file": "049-memory-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "memory-forget",
+      "title": "Source suppression confirmation without source deletion",
+      "page": "memory",
+      "file": "050-memory-forget.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "memory-career",
+      "title": "Separated private career memory",
+      "page": "memory",
+      "file": "051-memory-career.png",
+      "kind": "view"
+    },
+    {
+      "id": "release-radar",
+      "title": "Configured feed cache, source summaries and favorites",
+      "page": "releases",
+      "file": "052-release-radar.png",
+      "kind": "view"
+    },
+    {
+      "id": "release-feed-editor",
+      "title": "Organization-neutral JSON/RSS/Atom source form",
+      "page": "releases",
+      "file": "053-release-feed-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "reminders",
+      "title": "Private priorities, due dates, snooze, order and history",
+      "page": "reminders",
+      "file": "054-reminders.png",
+      "kind": "view"
+    },
+    {
+      "id": "reminder-editor",
+      "title": "Reminder content, priority, lifecycle and due date",
+      "page": "reminders",
+      "file": "055-reminder-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "schedules",
+      "title": "Durable interval schedules with run/pause/delete controls",
+      "page": "reminders",
+      "file": "056-schedules.png",
+      "kind": "panel"
+    },
+    {
+      "id": "schedule-editor",
+      "title": "Previously admitted workflow and interval configuration",
+      "page": "reminders",
+      "file": "057-schedule-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "work-week",
+      "title": "Private Google/Outlook event cache and deterministic focus suggestions",
+      "page": "week",
+      "file": "058-work-week.png",
+      "kind": "view"
+    },
+    {
+      "id": "calendar-connection",
+      "title": "Calendar provider and separately requested write scope",
+      "page": "week",
+      "file": "059-calendar-connection.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "calendar-block-editor",
+      "title": "Self-only focus block title, calendar and description",
+      "page": "week",
+      "file": "060-calendar-block-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "calendar-confirmation",
+      "title": "Persisted single-use calendar write confirmation and zoned/UTC details",
+      "page": "week",
+      "file": "061-calendar-confirmation.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "calendar-reconciliation",
+      "title": "Uncertain external write reconciliation without retrying",
+      "page": "week",
+      "file": "062-calendar-reconciliation.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "events",
+      "title": "Recorded field events, customer associations and outcomes",
+      "page": "events",
+      "file": "063-events.png",
+      "kind": "view"
+    },
+    {
+      "id": "event-editor",
+      "title": "Event dates, category, attendees, customer scope and outcomes",
+      "page": "events",
+      "file": "064-event-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "analytics",
+      "title": "Period/customer reporting with separate-currency pipeline and source coverage",
+      "page": "events",
+      "file": "065-analytics.png",
+      "kind": "view"
+    },
+    {
+      "id": "chat",
+      "title": "Private saved research conversation, source controls and workflow links",
+      "page": "assistant",
+      "file": "066-chat.png",
+      "kind": "view"
+    },
+    {
+      "id": "cfp-criteria",
+      "title": "Explicit private speaking criteria and approved-source selection",
+      "page": "cfp",
+      "file": "067-cfp-criteria.png",
+      "kind": "view"
+    },
+    {
+      "id": "cfp-report",
+      "title": "Source-checked private CFP report with observed links, quotes and coverage",
+      "page": "cfp",
+      "file": "068-cfp-report.png",
+      "kind": "view"
+    },
+    {
+      "id": "server-tasks",
+      "title": "Durable private task history, progress, errors and result references",
+      "page": "runs",
+      "file": "069-server-tasks.png",
+      "kind": "view"
+    },
+    {
+      "id": "appearance-light",
+      "title": "Light appearance, saved/system controls and shared settings context",
+      "page": "settings",
+      "file": "070-appearance-light.png",
+      "kind": "panel"
+    },
+    {
+      "id": "appearance-dark",
+      "title": "Settings-only dark-mode switch and semantic palette",
+      "page": "settings",
+      "file": "071-appearance-dark.png",
+      "kind": "panel"
+    },
+    {
+      "id": "overview-dark",
+      "title": "Complete dark-mode application shell and overview",
+      "page": "overview",
+      "file": "072-overview-dark.png",
+      "kind": "view"
+    },
+    {
+      "id": "navigation-collapsed",
+      "title": "Collapsible customer, product, work, event and meta groups with pinned Chat",
+      "page": "overview",
+      "file": "073-navigation-collapsed.png",
+      "kind": "view"
+    },
+    {
+      "id": "catalogs",
+      "title": "Shared customer catalogs and complete fiscal hierarchy",
+      "page": "settings",
+      "file": "074-catalogs.png",
+      "kind": "panel"
+    },
+    {
+      "id": "fiscal-year-editor",
+      "title": "Fiscal year creation and explicit active-account carry-forward",
+      "page": "settings",
+      "file": "075-fiscal-year-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "catalog-executive",
+      "title": "Configurable executive metadata",
+      "page": "settings",
+      "file": "076-catalog-executive.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "catalog-territory",
+      "title": "Configurable territory metadata",
+      "page": "settings",
+      "file": "077-catalog-territory.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "catalog-topic",
+      "title": "Configurable topic metadata",
+      "page": "settings",
+      "file": "078-catalog-topic.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "catalog-competitor",
+      "title": "Configurable competitor metadata",
+      "page": "settings",
+      "file": "079-catalog-competitor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "catalog-partner",
+      "title": "Configurable partner metadata",
+      "page": "settings",
+      "file": "080-catalog-partner.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "ai-customization",
+      "title": "Private model tiers, workflow wording, run budgets and memory retention",
+      "page": "settings",
+      "file": "081-ai-customization.png",
+      "kind": "panel"
+    },
+    {
+      "id": "operations",
+      "title": "Client/server health and source-safe diagnostic download controls",
+      "page": "settings",
+      "file": "082-operations.png",
+      "kind": "panel"
+    },
+    {
+      "id": "invitations",
+      "title": "Workspace invitation roles and single-use account admission",
+      "page": "settings",
+      "file": "083-invitations.png",
+      "kind": "panel"
+    },
+    {
+      "id": "api-options",
+      "title": "Native API choices and configurable REST beside MCP",
+      "page": "settings",
+      "file": "084-api-options.png",
+      "kind": "panel"
+    },
+    {
+      "id": "providers",
+      "title": "Saved provider availability and model discovery controls",
+      "page": "settings",
+      "file": "085-providers.png",
+      "kind": "panel"
+    },
+    {
+      "id": "provider-openai",
+      "title": "OpenAI endpoint, key and model/reasoning controls",
+      "page": "settings",
+      "file": "086-provider-openai.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "provider-anthropic",
+      "title": "Anthropic endpoint, key and model/reasoning controls",
+      "page": "settings",
+      "file": "087-provider-anthropic.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "provider-gemini",
+      "title": "Gemini endpoint, key and model/reasoning controls",
+      "page": "settings",
+      "file": "088-provider-gemini.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "provider-compatible",
+      "title": "OpenAI-compatible endpoint, key and model/reasoning controls",
+      "page": "settings",
+      "file": "089-provider-compatible.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "model-list",
+      "title": "Models returned by the configured endpoint",
+      "page": "settings",
+      "file": "090-model-list.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "mcp-editor",
+      "title": "Trusted MCP endpoint and credential source editor",
+      "page": "settings",
+      "file": "091-mcp-editor.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "mcp-oauth",
+      "title": "Registered OAuth client, issuer and scopes without ambient sign-in",
+      "page": "settings",
+      "file": "092-mcp-oauth.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "tool-selection",
+      "title": "Live discovered schemas, permission hints and explicit tool grants",
+      "page": "settings",
+      "file": "093-tool-selection.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "api-slack",
+      "title": "Slack native API authentication and operation-review setup",
+      "page": "settings",
+      "file": "094-api-slack.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "api-github",
+      "title": "GitHub native API authentication and operation-review setup",
+      "page": "settings",
+      "file": "095-api-github.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "api-zendesk",
+      "title": "Zendesk native API authentication and operation-review setup",
+      "page": "settings",
+      "file": "096-api-zendesk.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "api-generic",
+      "title": "Reviewed non-executable JSON REST operation definitions",
+      "page": "settings",
+      "file": "097-api-generic.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "api-routing",
+      "title": "Per-operation API preference, variant selectors and observed-field mappings",
+      "page": "settings",
+      "file": "098-api-routing.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "connectors",
+      "title": "API/MCP coexistence, credential availability and explicit enablement",
+      "page": "settings",
+      "file": "099-connectors.png",
+      "kind": "panel"
+    },
+    {
+      "id": "core-export",
+      "title": "Core JSON export boundary versus full server backup",
+      "page": "settings",
+      "file": "100-core-export.png",
+      "kind": "panel"
+    },
+    {
+      "id": "invitation-acceptance",
+      "title": "Invitation-only account creation with password and optional SSO",
+      "page": "authentication",
+      "file": "101-invitation-acceptance.png",
+      "kind": "view"
+    },
+    {
+      "id": "reader-role",
+      "title": "Shared demo visibility with read-only controls for a viewer",
+      "page": "demos",
+      "file": "102-reader-role.png",
+      "kind": "view"
+    },
+    {
+      "id": "private-owner-boundary",
+      "title": "Private career data is not visible to a different workspace user",
+      "page": "career",
+      "file": "103-private-owner-boundary.png",
+      "kind": "view"
+    }
+  ]
+}
