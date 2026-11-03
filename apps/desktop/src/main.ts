@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Menu,shell,dialog } from 'electron';
+import {join} from 'node:path';
 
 app.setName('Open Field Engineer');
 if (process.env.OFE_CLIENT_PROFILE_DIR) app.setPath('userData', process.env.OFE_CLIENT_PROFILE_DIR);
@@ -9,9 +10,12 @@ if (target.username || target.password || (target.protocol !== 'https:' &&
 }
 let window: BrowserWindow | undefined;
 async function openWindow() {
+  const icon=join(app.getAppPath(),'assets','sunflower.png');
+  if(process.platform==='darwin')app.dock?.setIcon(icon);
   window = new BrowserWindow({
     width: 1440, height: 960, minWidth: 920, minHeight: 640,
     title: 'Open Field Engineer', backgroundColor: '#f3f6f8',
+    icon,
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true },
   });
   window.webContents.setWindowOpenHandler(({url})=>{

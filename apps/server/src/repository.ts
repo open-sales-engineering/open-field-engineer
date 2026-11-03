@@ -66,6 +66,7 @@ export class WorkspaceRepository {
     await this.account(client, record.accountId);
     const existing = await client.query('SELECT kind,owner_id FROM entries WHERE workspace_id=$1 AND id=$2 FOR UPDATE', [this.principal.workspaceId, record.id]);
     if (existing.rowCount && existing.rows[0]?.kind !== kind) throw new OperationError('OFE_CONFLICT', 'The identifier belongs to another record type.', 409);
+    if(privateOwner&&existing.rowCount&&existing.rows[0]?.owner_id!==this.principal.user.id)throw new OperationError('OFE_SCOPE','A shared record cannot be relabeled as private research. Create a new private draft instead.',409);
     await client.query(`
       INSERT INTO entries(workspace_id,id,kind,account_id,owner_id,body,created_by)
       VALUES($1,$2,$3,$4,$5,$6,$7)
@@ -133,7 +134,10 @@ export class WorkspaceRepository {
           await this.entry(client,'engagement',call);break;
         }
         case 'save-task': await this.entry(client, 'task', taskSchema.parse(record)); break;
-        case 'save-artifact': await this.entry(client, 'artifact', artifactSchema.parse(record)); break;
+        case 'save-artifact': {
+          const artifact=artifactSchema.parse(record);
+          await this.entry(client,'artifact',artifact,artifact.playbookId==='cfp-suggestions');break;
+        }
       }
     }, true);
     return this.snapshot();
@@ -171,7 +175,7 @@ export class WorkspaceRepository {
       }), true);
       if (artifact) {
         if (artifact.accountId !== thread.accountId) throw new OperationError('OFE_SCOPE', 'The draft must use the conversation account.', 409);
-        await this.entry(client, 'artifact', artifactSchema.parse(artifact));
+        await this.entry(client, 'artifact', artifactSchema.parse(artifact),artifact.playbookId==='cfp-suggestions');
       }
       if (jobId) await client.query(`
         UPDATE jobs SET status='completed',result=$4,progress='Completed',approval=NULL,approval_decision=NULL,updated_at=now()

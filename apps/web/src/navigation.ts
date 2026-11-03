@@ -4,6 +4,8 @@ export const navigationGroups=[
   {id:'customers',label:'Customers'},
   {id:'product',label:'Product'},
   {id:'my-work',label:'My work'},
+  {id:'events',label:'Events'},
+  {id:'meta',label:'Meta'},
 ]as const;
 
 export const navigation=[
@@ -17,15 +19,16 @@ export const navigation=[
   {id:'week',label:'Work Week',icon:LayoutDashboard,section:'my-work',description:'Private Google and Outlook calendars, focus gaps and confirmed self-only blocks.'},
   {id:'career',label:'Career',icon:FileText,section:'my-work',description:'Private reflections, evidence-backed impact and promotion goals.'},
   {id:'vault',label:'Note Vault',icon:FileText,section:'my-work',description:'Workspace Markdown knowledge, call notes and preparation documents.'},
-  {id:'followups',label:'Follow-ups',icon:ArrowRight,description:'Source-quoted transcript drafts, checklists and response lifecycle.'},
-  {id:'rfi',label:'RFI / RFP',icon:FileText,description:'Questionnaires, knowledge sources and reviewed evidence-backed answers.'},
-  {id:'memory',label:'Memory',icon:HardDrive,description:'Private committed-source facts, explicit preferences and forgetting controls.'},
-  {id:'events',label:'Events & analytics',icon:TrendingUp,description:'Customer field events and period-aware recorded-work metrics.'},
-  {id:'tasks',label:'Next steps',icon:ListChecks,description:'Keep the next action visible and owned.'},
-  {id:'drafts',label:'Drafts',icon:FileText,description:'Saved playbook output, ready for human review.'},
+  {id:'followups',label:'Follow-ups',icon:ArrowRight,section:'customers',description:'Source-quoted transcript drafts, checklists and response lifecycle.'},
+  {id:'rfi',label:'RFI / RFP',icon:FileText,section:'customers',description:'Questionnaires, knowledge sources and reviewed evidence-backed answers.'},
+  {id:'memory',label:'Memory',icon:HardDrive,section:'meta',description:'Private committed-source facts, explicit preferences and forgetting controls.'},
+  {id:'events',label:'Events & analytics',icon:TrendingUp,section:'events',description:'Customer field events and period-aware recorded-work metrics.'},
+  {id:'cfp',label:'CFP suggestions',icon:FileText,section:'events',description:'Private, source-backed calls for proposals and reviewable talk ideas.'},
+  {id:'tasks',label:'Next steps',icon:ListChecks,section:'customers',description:'Keep the next action visible and owned.'},
+  {id:'drafts',label:'Drafts',icon:FileText,section:'customers',description:'Saved playbook output, ready for human review.'},
   {id:'assistant',label:'Research assistant',icon:ArrowRight,description:'Long-running research across permitted tools and dedicated workspaces.'},
   {id:'runs',label:'Server tasks',icon:ListChecks,description:'Durable tasks, progress, approvals and results.'},
-  {id:'settings',label:'Settings',icon:Settings2,description:'Your model, your keys, your integration choices.'},
+  {id:'settings',label:'Settings',icon:Settings2,section:'meta',description:'Your model, your keys, your integration choices.'},
 ]as const;
 
 export type Page=typeof navigation[number]['id'];

@@ -1,5 +1,12 @@
 export const playbooks = [
   {
+    id:'cfp-suggestions',
+    title:'CFP suggestions',
+    phase:'Field work',
+    description:'Find source-backed calls for proposals and draft relevant talk angles.',
+    instruction:'Research calls for proposals using only the supplied interests/background and explicitly approved read-only source tools. Never invent conferences, CFP links or deadlines. Do not submit proposals or create external records.',
+  },
+  {
     id: 'discovery',
     title: 'Discovery brief',
     phase: 'Pre-sales',

@@ -30,12 +30,14 @@ test('thin Electron shell connects to the same authenticated server as the brows
     expect(await page.evaluate(()=>typeof window.require)).toBe('undefined');
     await page.getByRole('button',{name:'Career',exact:true}).click();
     await expect(page.getByText('Private career workspace',{exact:true})).toBeVisible();
-    await page.getByRole('combobox',{name:'Appearance',exact:true}).selectOption('dark');
+    await page.getByRole('button',{name:'Settings',exact:true}).click();
+    await page.getByRole('switch',{name:'Dark mode',exact:true}).check();
     await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
     const product=page.getByRole('navigation',{name:'Main navigation'}).locator('details[data-section="product"]');
     await product.locator('summary').click();
     await expect(product).not.toHaveAttribute('open');
     await expect(page.getByRole('button',{name:'Product feedback',exact:true})).toBeHidden();
+    await expect(page.locator('img.app-logo')).toHaveAttribute('src','/sunflower.svg');
   }finally{
     try{await app?.close();await artifact?.close();}
     finally{await backend.close();await rm(folder,{recursive:true,force:true});}

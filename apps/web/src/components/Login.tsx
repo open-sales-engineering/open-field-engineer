@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { AuthSession } from '@ofe/contracts';
 import { client } from '../api';
-import {AppearancePicker} from './AppearancePicker';
+import {AppLogo} from './AppLogo';
 
 export function Login({ onLogin }: { onLogin(session: AuthSession): void }) {
   const [invitation] = useState(() => new URLSearchParams(location.search).get('invite') ?? '');
@@ -37,7 +37,7 @@ export function Login({ onLogin }: { onLogin(session: AuthSession): void }) {
   }
   return <main className="login-screen">
     <section className="login-card">
-      <div className="brand login-brand"><span className="brand-mark">ofe</span><div><strong>Open Field Engineer</strong><span>Shared work. Private credentials.</span></div></div>
+      <div className="brand login-brand"><AppLogo decorative/><div><strong>Open Field Engineer</strong><span>Shared work. Private credentials.</span></div></div>
       <h1>{invitation ? 'Accept your invitation' : 'Sign in to your workspace'}</h1>
       <p className="help">Your server owns the database, integrations and long-running tasks. This client stores no provider keys.</p>
       <form className="form-stack" onSubmit={(event) => { void submit(event); }}>
@@ -49,7 +49,6 @@ export function Login({ onLogin }: { onLogin(session: AuthSession): void }) {
         {sso && <button className="button secondary" type="button" disabled={busy} onClick={() => { void loginSso(); }}>Continue with SSO</button>}
       </form>
       <p className="help">Account creation is invitation-only. Ask a workspace administrator for access.</p>
-      <AppearancePicker/>
     </section>
   </main>;
 }

@@ -37,7 +37,8 @@ content-security policy. Markdown is rendered without executable HTML.
 Appearance is a non-sensitive, client-local preference. A small same-origin
 classic script applies the saved/system theme before React starts; runtime
 changes use the shared appearance store and semantic CSS tokens. No inline
-script or weaker content-security policy is required.
+script or weaker content-security policy is required. Its binary control lives
+in Settings; a separate reset returns to following the system.
 
 ## Identity and isolation
 
@@ -132,6 +133,14 @@ bounded passages from explicitly selected sources and validates quoted
 citations against the originals. CRM proposals contain observed structured
 connector fields, not model-invented revenue. No generated draft is silently
 classified as a verified capability or committed career fact.
+
+CFP research is a separate purpose within the durable harness. Its model context
+contains explicit professional criteria, never customer/Career/memory context,
+and it requires a new private thread. Only declared read-only external tools
+are exposed, with exact call approvals. Reports validate event names, HTTPS
+CFP links, verbatim quotations and reported deadline text against completed
+source reads. CFP artifacts are stored with an owner, rather than as shared
+workspace drafts.
 
 Memory indexes committed facts by work/career purpose and customer scope.
 Pending proposals and unreviewed output are excluded. Suppressions prevent

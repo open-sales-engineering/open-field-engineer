@@ -18,6 +18,7 @@ const featureDescriptions=[
   {id:'releases',label:'Product release feeds and customer relevance'},
   {id:'reminders',label:'Private reminders and persisted task schedules'},
   {id:'events',label:'Field events and recorded-work analytics'},
+  {id:'cfp',label:'Private CFP suggestions, source-backed event research and proposed talk angles'},
   {id:'memory',label:'Private work/career facts and explicit preferences'},
 ];
 export function researchContext(workspace:Workspace,repository:WorkspaceRepository,accountId?:string){

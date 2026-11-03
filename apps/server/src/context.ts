@@ -8,6 +8,7 @@ export interface ExposedTool extends ModelTool {
   connectorId?: string;
   connectorLabel?: string;
   requiresApproval: boolean;
+  readOnlyHint?:boolean;
   execute(argumentsValue: Record<string, unknown>, signal: AbortSignal): Promise<string> | string;
 }
 

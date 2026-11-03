@@ -36,7 +36,7 @@ export function Assistant({
     <section className="panel assistant-main">
       <div className="assistant-toolbar">
         <label>Model provider<select value={providerId} onChange={(event) => setProvider(event.target.value)} disabled={Boolean(active)}><option value="">Choose a provider</option>{state.providers.map((item) => <option key={item.id} value={item.id}>{item.label} / {item.model}</option>)}</select></label>
-        <label>Playbook<select value={playbookId} onChange={(event) => setPlaybook(event.target.value)} disabled={Boolean(active)}><option value="">Freeform assistant</option>{playbooks.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+        <label>Playbook<select value={playbookId} onChange={(event) => setPlaybook(event.target.value)} disabled={Boolean(active)}><option value="">Freeform assistant</option>{playbooks.filter((item)=>item.id!=='cfp-suggestions').map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
       </div>
       <div className="conversation-content">
         {thread?.messages.map((message, index) => <article className={`message ${message.role}`} key={`${index}-${message.createdAt}`}>

@@ -135,7 +135,7 @@ export async function openExternalTools(
             properties: { state: { type: 'string', enum: ['open', 'closed', 'all'] }, query: { type: 'string', maxLength: 200 } },
             additionalProperties: false,
           },
-          connectorId: config.id, connectorLabel: config.label, requiresApproval: true,
+          connectorId: config.id, connectorLabel: config.label, requiresApproval: true,readOnlyHint:true,
           execute: async (args, callSignal) => {
             const parsed = z.object({ state: z.enum(['open', 'closed', 'all']).default('open'), query: z.string().max(200).optional() }).strict().parse(args);
             const repository = config.repository?.split('/').map(encodeURIComponent).join('/');
@@ -171,6 +171,7 @@ export async function openExternalTools(
           description: `${config.label}: ${tool.name}. ${(tool.description ?? '').slice(0, 1500)} Requires user approval.`,
           parameters: tool.inputSchema,
           connectorId: config.id, connectorLabel: config.label, requiresApproval: true,
+          readOnlyHint:tool.annotations?.readOnlyHint===true&&tool.annotations?.destructiveHint!==true,
           execute: async (args, callSignal) => {
             try {
               const result = CallToolResultSchema.parse(await session.client.callTool(

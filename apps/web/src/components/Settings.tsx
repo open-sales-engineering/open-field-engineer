@@ -8,6 +8,7 @@ import {
 } from '@ofe/contracts';
 import { Modal } from './Modal';
 import { Catalog } from './Catalog';
+import {AppearanceSettings} from './AppearanceSettings';
 const AiCustomization=lazy(()=>import('./AiCustomization'));
 const Operations=lazy(()=>import('./Operations'));
 
@@ -264,6 +265,7 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
     if (result.ok) setInvitationUrl(result.value.url); else setError(result.error.message);
   }
   return <div className="settings-stack">
+    <AppearanceSettings/>
     <section className="privacy-strip"><ShieldCheck size={25} aria-hidden="true" /><div><strong>Shared workspace. Private integration credentials.</strong><p>PostgreSQL and encrypted credentials live on your server, not this client. Each user's provider and MCP credentials are isolated. Only selected evidence is sent to a model or an explicitly approved tool.</p></div></section>
     <Catalog state={state} onChange={actions.applyState}/>
     <Suspense fallback={<p role="status">Loading AI customization...</p>}><AiCustomization state={state}/></Suspense>

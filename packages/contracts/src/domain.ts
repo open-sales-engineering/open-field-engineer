@@ -137,7 +137,7 @@ export const memoryEntrySchema=z.object({
   id,purpose:memoryPurposeSchema,accountId:id.optional(),kind:z.enum(['fact','preference']),content:z.string().max(12_000),sourceType:z.string(),sourceId:id,
   pinned:z.boolean(),expiresAt:z.string().optional(),version:z.number().int().positive(),updatedAt:z.string(),
 });
-export const workflowKeySchema=z.enum(['chat','research','career-draft','weekly-impact','call-prep','followup-extract','feedback-extract','rfi-answer']);
+export const workflowKeySchema=z.enum(['chat','research','cfp-research','career-draft','weekly-impact','call-prep','followup-extract','feedback-extract','rfi-answer']);
 export const customizationSchema=z.object({
   modelTiers:z.object({fast:id.optional(),balanced:id.optional(),deep:id.optional()}).default({}),
   prompts:z.partialRecord(workflowKeySchema,z.string().max(6000)).default({}),

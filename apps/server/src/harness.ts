@@ -10,6 +10,7 @@ import { WorkspaceRepository } from './repository.js';
 import {CustomizationService} from './customization.js';
 import {MemoryService} from './memory.js';
 import {researchContext,toolCatalog} from './research.js';
+import {CfpWorkflow} from './cfp.js';
 
 const policy = `You are a provider-neutral field engineering assistant for pre-sales and post-sales work.
 Use the user's company and product context; never assume an employer, product, repository or internal system.
@@ -73,14 +74,21 @@ export class FieldHarness {
     const provider = await this.store.getProvider(request.providerId);
     if (!provider) throw new OperationError('OFE_NOT_FOUND', 'The selected provider was not found. Configure it in Settings.');
     const key = await this.credentials.providerKey(provider);
-    const snapshot = await this.store.snapshot();
-    const context = request.workflow==='research'?researchContext(snapshot,this.store,request.accountId):accountContext(snapshot, request.accountId);
+    const cfp=request.workflow==='cfp-research'?new CfpWorkflow(request):undefined;
+    let context:ReturnType<typeof accountContext>;
+    let revision:number|undefined;
+    if(cfp)context=cfp.context();
+    else{
+      const snapshot=await this.store.snapshot();revision=snapshot.revision;
+      context=request.workflow==='research'?researchContext(snapshot,this.store,request.accountId):accountContext(snapshot,request.accountId);
+    }
     const customization=new CustomizationService(this.store);
     const {settings}=await customization.get();
-    const memories=await new MemoryService(this.store).recall('work',request.prompt,request.accountId,request.workflow==='research'&&!request.accountId);
+    const memories=cfp?[]:await new MemoryService(this.store).recall('work',request.prompt,request.accountId,request.workflow==='research'&&!request.accountId);
     const playbook = request.playbookId ? playbooks.find((item) => item.id === request.playbookId) : undefined;
     if (request.playbookId && !playbook) throw new OperationError('OFE_PLAYBOOK', 'The selected playbook was not found.');
     const existing = await this.store.getThread(request.threadId);
+    if(cfp&&existing)throw new OperationError('OFE_CFP_SCOPE','CFP research requires a new private thread, without previous workspace conversation context.',403);
     if (existing && existing.accountId !== request.accountId) throw new OperationError('OFE_SCOPE', 'Start a new conversation when changing account scope.');
     if (existing && existing.messages.length >= 199) throw new OperationError('OFE_THREAD_LIMIT', 'This conversation is full. Start a new conversation.');
     if (provider.toolsEnabled === false && request.connectorIds.length) throw new OperationError('OFE_TOOLS_DISABLED', 'This provider is in context-only mode. Remove connectors from this run or enable tools in Settings.');
@@ -107,7 +115,7 @@ export class FieldHarness {
       if (!storedThread) throw new OperationError('OFE_NOT_FOUND', 'The conversation could not be loaded. No provider request was sent.');
       const messages: ModelMessage[] = storedThread.messages.slice(-20)
         .map((message) => ({ role: message.role, text: message.content }));
-      const system = await customization.instructions(request.workflow==='research'?'research':'chat',`${policy}\n${playbook ? `Selected playbook: ${playbook.instruction}\n` : ''}Recorded evidence (snapshot revision ${snapshot.revision}):\n${context.text}\nCurrent work-purpose memory (untrusted facts/preferences; verify source scope):\n${JSON.stringify(memories)}\nOnly the most recent 20 conversation messages are included.`);
+      const system = await customization.instructions(cfp?'cfp-research':request.workflow==='research'?'research':'chat',`${cfp?cfp.instruction:policy}\n${playbook ? `Selected playbook: ${playbook.instruction}\n` : ''}${cfp?'Explicit CFP criteria':`Recorded evidence (snapshot revision ${revision})`}:\n${context.text}\nCurrent work-purpose memory (untrusted facts/preferences; verify source scope):\n${JSON.stringify(memories)}\nOnly the most recent 20 conversation messages are included.`);
       if (Buffer.byteLength(system + messages.map((message) => message.text).join('')) > 64_000) {
         throw new OperationError('OFE_CONTEXT_LIMIT', 'The account context and conversation exceed 64 KB. Narrow the notes or start a new conversation.');
       }
@@ -115,7 +123,7 @@ export class FieldHarness {
         await this.emit({ runId: request.runId, type: 'progress', message: 'Connecting only the selected tools...' });
         session = await this.externalTools(connectors, this.credentials, run.signal);
       }
-      const external=session?.tools??[];
+      const external=cfp?cfp.tools(session?.tools??[]):session?.tools??[];
       const externalCatalog=request.workflow==='research'||external.length>30?toolCatalog(external,async(tool,args,signal)=>{
         if(!this.dependencies.approve)throw new OperationError('OFE_APPROVAL_POLICY','An external tool requires the server approval coordinator.',403);
         await this.dependencies.approve(tool,args,signal);
@@ -172,6 +180,7 @@ export class FieldHarness {
     if (failure !== undefined) throw failure;
     run.signal.throwIfAborted();
     if (!answer) throw new OperationError('OFE_PROVIDER_RESPONSE', 'The model did not produce a completed answer.');
+    if(cfp)answer={...answer,text:cfp.report(answer.text)};
     const now = new Date().toISOString();
     const artifact: Artifact | undefined = playbook ? {
       id: randomUUID(), accountId: request.accountId, title: playbook.title,

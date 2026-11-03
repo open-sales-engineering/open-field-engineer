@@ -105,8 +105,15 @@ application code or these setup commands.
 
 ## Desktop and server artifacts
 
+The canonical sunflower artwork is `apps/web/public/sunflower.svg`. Run
+`npm run icons` after editing it to regenerate the checked-in PNG, macOS ICNS
+and Windows ICO under `apps/desktop/assets`. Generation uses isolated headless
+Chromium; install the existing Playwright Chromium browser if it is missing.
+Normal builds use the checked-in native assets and do not need a browser for
+icon conversion.
+
 The desktop packager includes only the thin compiled client, package metadata,
-production client dependencies and MIT license under `release/`. It excludes
+sunflower assets, production client dependencies and MIT license under `release/`. It excludes
 server source, tests, `.env`, profiles, database files and customer exports.
 Its server URL comes from `OFE_SERVER_URL`, not a bundled server key.
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {HardDrive,ShieldCheck,X} from 'lucide-react';
 import { clientRequest } from './lib';
 import type { Account,AppState, AuthSession, ConnectorSave, FieldClient, Entity,Engagement, Mutation, ProviderSave, Result,RunEvent } from '@ofe/contracts';
@@ -15,7 +15,7 @@ import { Settings } from './components/Settings';
 import { AccountsView, Dashboard, DraftsView, EngagementsView, PipelineView, TasksView, type ViewActions } from './components/WorkspaceViews';
 import {navigation,type Page} from './navigation';
 import {SidebarNavigation} from './components/SidebarNavigation';
-import {AppearancePicker} from './components/AppearancePicker';
+import {AppLogo} from './components/AppLogo';
 const initialPage=():Page=>navigation.find((item)=>item.id===new URL(location.href).searchParams.get('view'))?.id??'overview';
 const Career=lazy(()=>import('./components/Career'));
 const NoteVault=lazy(()=>import('./components/NoteVault'));
@@ -26,6 +26,7 @@ const Reminders=lazy(()=>import('./components/Reminders'));
 const RfiWorkspace=lazy(()=>import('./components/RfiWorkspace'));
 const Memory=lazy(()=>import('./components/Memory'));
 const EventsAnalytics=lazy(()=>import('./components/EventsAnalytics'));
+const CfpSuggestions=lazy(()=>import('./components/CfpSuggestions'));
 type Confirmation =
   | { kind: 'record'; entity: Entity; id: string; label: string }
   | { kind: 'provider' | 'connector'; id: string; label: string };
@@ -71,7 +72,7 @@ export function App() {
     client.clear(); setInitial(undefined); setSession(undefined);
   }
   if (error) return <div className="startup-screen"><h1>Could not open the workspace</h1><p role="alert">{error}</p><button type="button" className="button" onClick={() => window.location.reload()}>Retry</button></div>;
-  if (!ready) return <div className="startup-screen" role="status"><span className="brand-mark">ofe</span><p>Connecting to your server...</p></div>;
+  if (!ready) return <div className="startup-screen" role="status"><AppLogo/><p>Connecting to your server...</p></div>;
   if (!session) return <Login onLogin={(value) => { void signedIn(value); }} />;
   if (!initial) return <div className="startup-screen" role="status">Opening the selected workspace...</div>;
   return <Workbench key={`${session.user.id}:${initial.workspaceId}`} api={client} initial={initial} session={session}
@@ -142,9 +143,9 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
     return()=>{alive=false;clearInterval(timer);};
   },[restoredRunId,api]);
 
-  function applyState(next: AppState) {
+  const applyState=useCallback((next: AppState)=>{
     setState((current) => next.workspace.revision >= current.workspace.revision ? next : current);
-  }
+  },[]);
   function report<T>(result: Result<T>, success?: string) {
     if (!result.ok) setNotice({ error: true, message: `${result.error.code}: ${result.error.message}` });
     else if (success) setNotice({ error: false, message: success });
@@ -284,8 +285,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
   return <div className="app-shell">
     <a href="#main-content" className="skip-link">Skip to main content</a>
     <aside className="sidebar">
-      <div className="brand"><span className="brand-mark">ofe</span><div><strong>Open Field Engineer</strong><span>Pre-sales / post-sales</span></div></div>
-      <AppearancePicker/>
+      <div className="brand"><AppLogo decorative/><div><strong>Open Field Engineer</strong><span>Pre-sales / post-sales</span></div></div>
       <SidebarNavigation page={page} onNavigate={setPage}/>
       <div className="sidebar-bottom"><div className="local-status"><HardDrive size={17} aria-hidden="true" /><span>{state.workspaceName}</span></div><p>{session.user.displayName} / {state.role}</p><p>{active ? 'Server task continues while you navigate.' : 'Provider keys and records stay on your server.'}</p><button className="button secondary small" type="button" onClick={signOut}>Sign out</button><small>Open Field Engineer {state.version}</small></div>
     </aside>
@@ -310,6 +310,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
         {page==='rfi'&&<Suspense fallback={<p role="status">Loading RFI workspaces...</p>}><RfiWorkspace state={state} onOpenLink={actions.openLink}/></Suspense>}
         {page==='memory'&&<Suspense fallback={<p role="status">Loading private memory...</p>}><Memory state={state}/></Suspense>}
         {page==='events'&&<Suspense fallback={<p role="status">Loading events and analytics...</p>}><EventsAnalytics state={state}/></Suspense>}
+        {page==='cfp'&&<Suspense fallback={<p role="status">Loading private CFP research...</p>}><CfpSuggestions state={state} onChange={applyState} onOpenLink={actions.openLink} onSettings={()=>setPage('settings')}/></Suspense>}
         {page==='runs'&&<Suspense fallback={<p role="status">Loading server tasks...</p>}><TaskCenter/></Suspense>}
         {page === 'tasks' && <TasksView tasks={scope(workspace.tasks)} accounts={workspace.accounts} actions={actions} />}
         {page === 'drafts' && <DraftsView artifacts={scope(workspace.artifacts)} accounts={workspace.accounts} actions={actions} />}

@@ -14,6 +14,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {CallService,CallRunner} from './calls.js';
 import {RfiService,RfiRunner} from './rfi.js';
 import {CustomizationService} from './customization.js';
+import {validateCfpRequest} from './cfp.js';
 
 const jobRowSchema = z.object({
   id: z.uuid(), kind: z.string(), status: jobStatusSchema,
@@ -66,6 +67,8 @@ export class JobService {
   }
   async validate(repository:WorkspaceRepository,input:unknown):Promise<RunRequest>{
     const request = runRequestSchema.parse(input);
+    if(request.playbookId==='cfp-suggestions'&&request.workflow!=='cfp-research')throw new OperationError('OFE_CFP_SCOPE','Start CFP research from the CFP suggestions workspace.',403);
+    if(request.workflow==='cfp-research'){validateCfpRequest(request);request.playbookId='cfp-suggestions';}
     if(!request.providerId&&request.workflow!=='crm-enrich'&&request.workflow!=='mcp-tool')request.providerId=(await new CustomizationService(repository).get()).settings.modelTiers[request.modelTier??'balanced'];
     if(request.workflow==='career-draft')await new CareerService(repository).draftContext(request);
     else if(request.workflow==='weekly-impact')await new CareerService(repository).weeklyContext(request);
@@ -94,8 +97,8 @@ export class JobService {
       }
       const active = await client.query("SELECT count(*)::integer AS count FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND status IN ('queued','running','waiting_approval')", [repository.principal.workspaceId, repository.principal.user.id]);
       if (Number(active.rows[0]?.count) >= 3) throw new OperationError('OFE_JOB_LIMIT', 'At most three tasks can run at once for this workspace and user.', 429);
-      if(!request.workflow||request.workflow==='chat'||request.workflow==='research'){
-        const conversation=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND request->>'threadId'=$3 AND kind IN ('assistant','chat','research') AND status IN ('queued','running','waiting_approval') LIMIT 1",[repository.principal.workspaceId,repository.principal.user.id,request.threadId]);
+      if(!request.workflow||request.workflow==='chat'||request.workflow==='research'||request.workflow==='cfp-research'){
+        const conversation=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND request->>'threadId'=$3 AND kind IN ('assistant','chat','research','cfp-research') AND status IN ('queued','running','waiting_approval') LIMIT 1",[repository.principal.workspaceId,repository.principal.user.id,request.threadId]);
         if(conversation.rowCount)throw new OperationError('OFE_THREAD_BUSY','A task is already working in this conversation. Finish it or start a separate conversation.',409);
       }
       const inserted = await client.query(`

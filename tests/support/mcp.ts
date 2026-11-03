@@ -6,6 +6,7 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
   let delay = 0;
   let modelReply:string|undefined;
   let readDescription='Read synthetic evidence.';
+  let toolReply='Synthetic MCP source evidence.';
   const modelRequests: unknown[] = [];
   const server = createServer((request, response) => {
     void (async () => {
@@ -48,7 +49,7 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
           result=rpc.params?.name==='fixture_crm'?{
             content:[{type:'text',text:'Observed synthetic CRM result.'}],
             structuredContent:{records:[{id:'crm-fixture-1',name:'Synthetic CRM account',annualRevenue:4242,currency:'EUR',website:'https://example.test',url:'https://crm.example.test/accounts/crm-fixture-1'}]},
-          }:{content:[{type:'text',text:'Synthetic MCP source evidence.'}]};
+          }:{content:[{type:'text',text:toolReply}]};
         }
         else { response.end(JSON.stringify({jsonrpc:'2.0',id:rpc.id,error:{code:-32601,message:'Unsupported fixture method'}})); return; }
         response.end(JSON.stringify({jsonrpc:'2.0',id:rpc.id,result}));
@@ -66,6 +67,7 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
     setDelay(value:number){delay=value;},
     setModelReply(value:string|undefined){modelReply=value;},
     setReadDescription(value:string){readDescription=value;},
+    setToolReply(value:string){toolReply=value;},
     async close(){server.closeAllConnections();await new Promise<void>((resolve)=>server.close(()=>resolve()));},
   };
 }

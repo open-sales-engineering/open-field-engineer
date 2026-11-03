@@ -19,7 +19,7 @@ IPC, but its Chromium profile still holds normal login/browser state.
 
 Shared customer, call, Vault, RFI, release and event records are visible to
 authorized workspace members. Career records, conversations, integration
-credentials, calendars, reminders, schedules and memory are private to their
+credentials, calendars, reminders, schedules, CFP criteria/reports and memory are private to their
 owner. Workspace admins cannot read someone else's private Career records
 through the application. Trusted server/database operators remain a separate
 administrative trust boundary.

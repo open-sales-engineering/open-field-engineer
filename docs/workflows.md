@@ -6,19 +6,50 @@ in Settings. Business workspaces are shared; personal work remains private.
 
 ## Appearance and navigation
 
-Use **Appearance** on the sign-in screen or at the top of the sidebar to choose
-System, Light or Dark. System follows changes to the OS color scheme; an
-explicit choice overrides it. The preference is saved for this browser/desktop
+Use **Meta > Settings > Appearance** to toggle Dark mode on or off. The app
+follows the OS until you make an explicit choice; **Use system appearance**
+returns to that behavior. The preference is saved for this browser/desktop
 profile and server origin, survives sign-in and reloads, and syncs across tabs.
 If browser storage is unavailable, the selected appearance still applies to
 the current window and the app reports that it could not be saved.
 
-The sidebar has three keyboard-accessible collapsible sections. Customers
-contains Accounts, Pipeline and Engagements. Product contains Product feedback
-and Release Radar. My work contains Reminders, Work Week, Career and Note Vault.
+The sunflower identifies the app in its sidebar, startup/sign-in screens,
+browser favicon and native desktop icons.
+
+The sidebar has five keyboard-accessible collapsible sections. Customers
+contains Accounts, Pipeline, Engagements, Follow-ups, RFI/RFP, Next steps and
+Drafts. Product contains Product feedback and Release Radar. My work contains
+Reminders, Work Week, Career and Note Vault. Events contains Events & analytics
+and CFP suggestions. Meta contains Memory and Settings.
 Activate a section heading with Enter or Space to expand/collapse it; collapsed
 links leave the Tab order. Other workspaces remain available outside these
 groups. Groups start expanded and keep their current state while navigating.
+
+## CFP suggestions
+
+Open **Events > CFP suggestions**, enter the professional topics/background,
+region and session formats you explicitly want considered, then select your
+model and source integrations. Research uses tools declared read-only by trusted
+servers, still requiring exact approval for every remote call. Server hints
+are not a security guarantee; review tool identity and arguments.
+
+The app does not automatically include customer records, CRM data, transcripts,
+private Career evidence or persistent memory. Research always starts a new
+private thread. Criteria/job history and generated CFP reports are owner-private,
+including from workspace administrators.
+
+Suggestions require a completed approved source read. Event names, CFP links,
+quotes and any reported deadline text are checked against returned evidence;
+invented links/quotes fail rather than becoming saved suggestions. The report
+includes a coverage statement and proposed talk angles. Verify current
+eligibility, deadlines and terms with the organizer: source-backed does not
+mean independently verified, current or exhaustive.
+
+Research continues on the server across navigation; pending approvals expire
+normally. Saved private reports can be reviewed/exported in this workspace and
+also appear in your Drafts. Nothing is submitted and no organizer is contacted.
+A model provider plus suitable read-only research integration is required;
+there is no model-only or unconfigured-web-search fallback.
 
 ## Integrations and research
 
