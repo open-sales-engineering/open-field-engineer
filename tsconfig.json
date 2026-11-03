@@ -14,7 +14,13 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "noEmit": true,
+    "paths": {
+      "@ofe/contracts": ["./packages/contracts/src/index.ts"],
+      "@ofe/contracts/playbooks": ["./packages/contracts/src/playbooks.ts"],
+      "@ofe/contracts/runtime": ["./packages/contracts/src/runtime.ts"],
+      "@ofe/contracts/domain": ["./packages/contracts/src/domain.ts"]
+    },
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "desktop", "tests", "*.ts"]
+  "include": ["apps", "packages", "tests", "*.ts"]
 }

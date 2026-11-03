@@ -1,14 +1,13 @@
 import { createServer } from 'vite';
 import { spawn } from 'node:child_process';
-import electron from 'electron';
-import { buildDesktop } from './build-desktop.mjs';
+import { buildContracts } from './build-contracts.mjs';
 
-await buildDesktop();
+await buildContracts();
 const renderer = await createServer();
 await renderer.listen();
-const child = spawn(electron, ['.'], {
+const child = spawn(process.execPath, ['--import', 'tsx', 'apps/server/src/index.ts'], {
   stdio: 'inherit',
-  env: { ...process.env, OFE_RENDERER_URL: 'http://127.0.0.1:5173' },
+  env: { ...process.env,NODE_ENV:'development',OFE_PUBLIC_URL:'http://127.0.0.1:5173' },
 });
 
 async function stop(signal) {
@@ -19,7 +18,7 @@ async function stop(signal) {
 process.once('SIGINT', () => { void stop('SIGINT'); });
 process.once('SIGTERM', () => { void stop('SIGTERM'); });
 child.once('error', async (error) => {
-  console.error('Could not start the desktop app:', error.message);
+  console.error('Could not start the backend:', error.message);
   await renderer.close();
   process.exitCode = 1;
 });

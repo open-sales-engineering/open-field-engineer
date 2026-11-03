@@ -1,0 +1,346 @@
+import { z } from 'zod';
+
+export const idSchema = z.uuid();
+const shortText = z.string().trim().min(1).max(200);
+const notes = z.string().max(40_000);
+const date = z.iso.date();
+const timestamp = z.iso.datetime();
+const optionalDate = date.optional();
+const metadata = { id: idSchema, createdAt: timestamp, updatedAt: timestamp };
+
+export const stageSchema = z.enum(['discovery', 'evaluation', 'proposal', 'won', 'lost']);
+export const engagementKindSchema = z.enum(['discovery', 'demo', 'evaluation', 'handoff', 'adoption', 'renewal']);
+export const entitySchema = z.enum(['account', 'opportunity', 'engagement', 'task', 'artifact', 'thread']);
+export type Entity = z.infer<typeof entitySchema>;
+export const accountStatusSchema=z.enum(['draft','in-progress','won','lost','upsell','renewal','at-risk']);
+
+export const accountFields = z.object({
+  name: shortText,
+  industry: z.string().trim().max(200),
+  website: z.union([z.literal(''), z.url().refine((value) => /^https?:\/\//.test(value), 'Use an HTTP or HTTPS website.')]),
+  notes,
+  status:accountStatusSchema.optional(),
+  executiveId:idSchema.nullable().optional(),
+  territoryId:idSchema.nullable().optional(),
+  annualRevenue:z.number().finite().min(0).max(1e12).optional(),
+  currency:z.string().regex(/^[A-Z]{3}$/).optional(),
+  periodIds:z.array(idSchema).max(100).optional(),
+  topics:z.array(z.string().trim().min(1).max(200)).max(30).optional(),
+  redFlags:z.array(z.string().trim().min(1).max(500)).max(30).optional(),
+  aliases:z.array(z.string().trim().min(1).max(200)).max(30).optional(),
+  emailDomains:z.array(z.string().trim().toLowerCase().regex(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/)).max(30).optional(),
+  competitorIds:z.array(idSchema).max(100).optional(),
+  partnerIds:z.array(idSchema).max(100).optional(),
+  crm:z.object({connectorId:idSchema,accountId:z.string().max(200),accountUrl:z.url().optional(),verifiedAt:z.iso.datetime().optional()}).optional(),
+});
+export const accountSchema = accountFields.extend(metadata);
+export type Account = z.infer<typeof accountSchema>;
+
+export const opportunityFields = z.object({
+  accountId: idSchema,
+  name: shortText,
+  stage: stageSchema,
+  amount: z.number().finite().min(0).max(1e12),
+  currency: z.string().regex(/^[A-Z]{3}$/, 'Use a three-letter currency code.'),
+  closeDate: optionalDate,
+  nextStep: z.string().max(4000),
+});
+export const opportunitySchema = opportunityFields.extend(metadata);
+export type Opportunity = z.infer<typeof opportunitySchema>;
+
+export const engagementFields = z.object({
+  accountId: idSchema,
+  title: shortText,
+  kind: engagementKindSchema,
+  date,
+  notes,
+  durationMinutes:z.number().int().min(0).max(1440).optional(),
+  topic:z.string().max(200).optional(),
+  attendees:z.array(z.object({name:z.string().max(200),email:z.email().optional()})).max(100).optional(),
+  meetingUrl:z.url().optional(),
+  notesDocumentId:idSchema.optional(),
+  prepDocumentId:idSchema.optional(),
+});
+export const engagementSchema = engagementFields.extend(metadata);
+export type Engagement = z.infer<typeof engagementSchema>;
+
+export const taskFields = z.object({
+  accountId: idSchema.optional(),
+  title: shortText,
+  dueDate: optionalDate,
+  status: z.enum(['open', 'done']),
+});
+export const taskSchema = taskFields.extend(metadata);
+export type Task = z.infer<typeof taskSchema>;
+
+export const artifactFields = z.object({
+  accountId: idSchema.optional(),
+  title: shortText,
+  content: z.string().min(1).max(100_000),
+  playbookId: z.string().max(100).optional(),
+  provider: z.string().max(200),
+  model: z.string().max(200),
+  sourceIds: z.array(z.string().max(100)).max(200),
+});
+export const artifactSchema = artifactFields.extend(metadata);
+export type Artifact = z.infer<typeof artifactSchema>;
+
+export const messageSchema = z.object({
+  role: z.enum(['user', 'assistant']),
+  content: z.string().min(1).max(100_000),
+  createdAt: timestamp,
+});
+export const threadSchema = z.object({
+  ...metadata,
+  accountId: idSchema.optional(),
+  title: shortText,
+  messages: z.array(messageSchema).max(200),
+});
+export type Thread = z.infer<typeof threadSchema>;
+
+export const mutationSchema = z.discriminatedUnion('type', [
+  accountFields.extend({ type: z.literal('save-account'), id: idSchema.optional() }),
+  opportunityFields.extend({ type: z.literal('save-opportunity'), id: idSchema.optional() }),
+  engagementFields.extend({ type: z.literal('save-engagement'), id: idSchema.optional() }),
+  taskFields.extend({ type: z.literal('save-task'), id: idSchema.optional() }),
+  artifactFields.extend({ type: z.literal('save-artifact'), id: idSchema.optional() }),
+  z.object({ type: z.literal('delete'), entity: entitySchema, id: idSchema }),
+]);
+export type Mutation = z.infer<typeof mutationSchema>;
+
+export const workspaceSchema = z.object({
+  revision: z.number().int().nonnegative(),
+  accounts: z.array(accountSchema),
+  opportunities: z.array(opportunitySchema),
+  engagements: z.array(engagementSchema),
+  tasks: z.array(taskSchema),
+  artifacts: z.array(artifactSchema),
+  threads: z.array(threadSchema),
+});
+export type Workspace = z.infer<typeof workspaceSchema>;
+
+export const endpointSchema = z.url().max(2000).refine((value) => {
+  let url: URL;
+  try { url = new URL(value); } catch { return false; }
+  return !url.username && !url.password && !url.search && !url.hash &&
+    (url.protocol === 'https:' ||
+      (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)));
+}, 'Use HTTPS, or HTTP on localhost. Do not put credentials, query parameters or fragments in the URL.');
+
+const credentialFields = {
+  keyMode: z.enum(['stored', 'environment', 'none']),
+  keyEnv: z.string().regex(/^[A-Z][A-Z0-9_]{0,99}$/).optional(),
+};
+export const providerConfigSchema = z.object({
+  id: idSchema,
+  label: shortText,
+  kind: z.enum(['openai', 'compatible', 'anthropic', 'gemini']),
+  baseUrl: endpointSchema,
+  model: shortText,
+  toolsEnabled: z.boolean().optional(),
+  maxOutputTokens:z.number().int().min(256).max(32768).optional(),
+  reasoningEffort:z.enum(['none','low','medium','high']).optional(),
+  ...credentialFields,
+}).superRefine((value, context) => {
+  if (value.keyMode === 'environment' && !value.keyEnv) {
+    context.addIssue({ code: 'custom', path: ['keyEnv'], message: 'Choose an environment variable for this key.' });
+  }
+  if (value.keyMode === 'none' && value.kind !== 'compatible') {
+    context.addIssue({ code: 'custom', path: ['keyMode'], message: 'This provider requires an API key.' });
+  }
+});
+export type ProviderConfig = z.infer<typeof providerConfigSchema>;
+export type ProviderSummary = ProviderConfig & { hasKey: boolean };
+export const providerSaveSchema = z.object({
+  config: providerConfigSchema,
+  apiKey: z.string().trim().min(1).max(4096).optional(),
+});
+export type ProviderSave = z.infer<typeof providerSaveSchema>;
+
+export const connectorConfigSchema = z.object({
+  id: idSchema,
+  label: shortText,
+  kind: z.enum(['mcp', 'issues','calendar-google','calendar-outlook']),
+  preset: z.enum(['slack', 'github']).optional(),
+  authMode: z.enum(['token', 'oauth', 'none']).optional(),
+  oauth: z.object({
+    clientId: z.string().trim().min(1).max(500),
+    scopes: z.array(z.string().min(1).max(200)).max(50),
+    issuer: endpointSchema.optional(),
+  }).optional(),
+  url: endpointSchema,
+  repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).optional(),
+  enabled: z.boolean(),
+  allowedTools: z.array(z.string().min(1).max(200)).max(1000).refine((tools) => new Set(tools).size === tools.length, 'Choose each allowed tool once.'),
+  ...credentialFields,
+}).superRefine((value, context) => {
+  if (value.keyMode === 'environment' && !value.keyEnv) {
+    context.addIssue({ code: 'custom', path: ['keyEnv'], message: 'Choose an environment variable for this token.' });
+  }
+  if (value.kind === 'issues' && !value.repository) {
+    context.addIssue({ code: 'custom', path: ['repository'], message: 'Choose one repository in owner/name form.' });
+  }
+});
+export type ConnectorConfig = z.infer<typeof connectorConfigSchema>;
+export type ConnectorSummary = ConnectorConfig & { hasKey: boolean };
+export const connectorSaveSchema = z.object({
+  config: connectorConfigSchema,
+  apiKey: z.string().trim().min(1).max(4096).optional(),
+  clientSecret: z.string().min(1).max(4096).optional(),
+});
+export type ConnectorSave = z.infer<typeof connectorSaveSchema>;
+
+export const runRequestSchema = z.object({
+  runId: idSchema,
+  threadId: idSchema,
+  accountId: idSchema.optional(),
+  providerId: idSchema.optional(),
+  playbookId: z.string().max(100).optional(),
+  prompt: z.string().trim().min(1).max(12_000),
+  connectorIds: z.array(idSchema).max(20).refine((ids) => new Set(ids).size === ids.length, 'Choose each connector once.'),
+  workflow: z.enum(['chat','research','career-draft','weekly-impact','crm-enrich','mcp-tool','call-prep','followup-extract','feedback-extract','rfi-answer']).optional(),
+  modelTier:z.enum(['fast','balanced','deep']).optional(),
+  career: z.object({periodId:idSchema.optional(),questionId:idSchema.optional(),sourceIds:z.array(idSchema).max(30),weekOf:z.iso.date().optional()}).optional(),
+  integration:z.object({
+    connectorId:idSchema,toolName:z.string().min(1).max(200),
+    arguments:z.record(z.string(),z.unknown()).optional(),
+    lookupParameter:z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,100}$/).optional(),
+    mapping:z.object({
+      recordsPath:z.string().max(500),idPath:z.string().max(200),namePath:z.string().max(200),
+      revenuePath:z.string().max(200).optional(),currencyPath:z.string().max(200).optional(),
+      websitePath:z.string().max(200).optional(),accountUrlPath:z.string().max(200).optional(),
+    }).optional(),
+  }).optional(),
+  call:z.object({callId:idSchema,transcriptId:idSchema.optional()}).optional(),
+  rfi:z.object({documentId:idSchema,questionId:idSchema,sourceIds:z.array(idSchema).min(1).max(30)}).optional(),
+});
+export type RunRequest = z.infer<typeof runRequestSchema>;
+
+export interface AppState {
+  workspace: Workspace;
+  providers: ProviderSummary[];
+  connectors: ConnectorSummary[];
+  secureStorage: boolean;
+  version: string;
+  jobs: JobSummary[];
+  workspaceId: string;
+  workspaceName: string;
+  role: WorkspaceRole;
+  user: UserSummary;
+  allowedEnvironmentKeys: string[];
+  catalog:CatalogRecord[];
+}
+export interface CatalogRecord {
+  id:string;
+  kind:'period'|'executive'|'territory'|'topic'|'competitor'|'partner';
+  data:Record<string,unknown>;
+  version:number;
+}
+
+export interface AppError {
+  code: string;
+  message: string;
+  requestId?: string;
+}
+export type Result<T> = { ok: true; value: T } | { ok: false; error: AppError };
+export type RunEvent =
+  | { runId: string; type: 'progress'; message: string }
+  | { runId: string; type: 'approval'; callId: string; tool: string; connector: string; arguments: string };
+
+export interface DiscoveredTool {
+  name: string;
+  description: string;
+  readOnlyHint: boolean;
+  unsupportedReason?: string;
+  inputSchema?: Record<string, unknown>;
+  destructiveHint?: boolean;
+  openWorldHint?: boolean;
+}
+
+export interface FieldClient {
+  load(): Promise<Result<AppState>>;
+  mutate(mutation: Mutation): Promise<Result<AppState>>;
+  saveProvider(input: ProviderSave): Promise<Result<AppState>>;
+  removeProvider(id: string): Promise<Result<AppState>>;
+  listModels(id: string): Promise<Result<string[]>>;
+  saveConnector(input: ConnectorSave): Promise<Result<AppState>>;
+  removeConnector(id: string): Promise<Result<AppState>>;
+  discoverTools(id: string): Promise<Result<DiscoveredTool[]>>;
+  run(request: RunRequest): Promise<Result<AppState>>;
+  cancelRun(runId: string): Promise<Result<void>>;
+  decideTool(runId: string, callId: string, approved: boolean): Promise<Result<void>>;
+  exportWorkspace(): Promise<Result<boolean>>;
+  exportArtifact(id: string): Promise<Result<boolean>>;
+  copyText(text: string): Promise<Result<void>>;
+  openLink(url: string): Promise<Result<void>>;
+  onRunEvent(callback: (event: RunEvent) => void): () => void;
+  authorizeConnector(id: string): Promise<Result<{ url: string }>>;
+  disconnectConnector(id: string): Promise<Result<AppState>>;
+}
+
+export const roleSchema = z.enum(['owner', 'admin', 'member', 'viewer']);
+export type WorkspaceRole = z.infer<typeof roleSchema>;
+export interface UserSummary {
+  id: string;
+  displayName: string;
+  email: string;
+  isPlatformAdmin: boolean;
+}
+export interface WorkspaceMembership {
+  id: string;
+  name: string;
+  role: WorkspaceRole;
+}
+export interface AuthSession {
+  user: UserSummary;
+  workspaces: WorkspaceMembership[];
+  csrfToken: string;
+}
+export const loginSchema = z.object({
+  email: z.email().max(254),
+  password: z.string().min(1).max(1024),
+}).strict();
+export const inviteSchema = z.object({
+  email: z.email().max(254),
+  role: roleSchema.exclude(['owner']),
+}).strict();
+export const acceptInviteSchema = z.object({
+  token: z.string().min(32).max(200),
+  displayName: z.string().trim().min(1).max(200),
+  password: z.string().min(12).max(1024),
+}).strict();
+export const jobStatusSchema = z.enum([
+  'queued', 'running', 'waiting_approval', 'completed', 'failed', 'cancelled',
+]);
+export type JobStatus = z.infer<typeof jobStatusSchema>;
+export interface JobSummary {
+  id: string;
+  kind: string;
+  status: JobStatus;
+  createdAt: string;
+  updatedAt: string;
+  progress: string;
+  request: RunRequest;
+  error?: AppError;
+  approval?: Extract<RunEvent, { type: 'approval' }>;
+  result?:Record<string,unknown>;
+}
+export interface ConnectionAuthorization {
+  url: string;
+}
+export const mcpPresets = [
+  {
+    id: 'slack',
+    name: 'Slack',
+    url: 'https://mcp.slack.com/mcp',
+    description: 'Official Slack MCP. Requires an approved Slack app and user OAuth credentials.',
+    defaultScopes: ['search:read.public', 'channels:read', 'channels:history'],
+  },
+  {
+    id: 'github',
+    name: 'GitHub',
+    url: 'https://api.githubcopilot.com/mcp/',
+    description: 'Official GitHub MCP. Use a scoped personal access token or your registered OAuth client.',
+    defaultScopes: [],
+  },
+] as const;

@@ -1,66 +1,108 @@
-# Privacy and current limits
+# Privacy and limits
 
-There is no telemetry, tracking script, automatic account discovery or background
-cloud sync. The app starts empty. Providers and connectors are user-configured
-and no internal organization, repository or proprietary enterprise endpoint is
-baked in.
+The app has no analytics/tracking script or seeded customer/internal-project
+defaults. Events and analytics are user-recorded field work and derived business
+metrics, not telemetry. Providers and connectors are user-configured.
 
-## Local and remote data
+## Server and client data
 
-Accounts, notes, opportunities, tasks, conversations, drafts and configuration
-are stored locally in SQLite. The database is **not encrypted as a whole**.
-Use OS full-disk encryption and normal profile permissions. Logical deletion is
-not a guarantee of forensic erasure from storage, journals or backups.
+Business records, credentials, jobs and schedules live on the configured server.
+PostgreSQL and Markdown files are not encrypted as a whole by this application.
+Use encrypted disks/volumes, protected backups, TLS and appropriate operator
+access. Logical deletion is not forensic erasure from journals or backups.
 
-API credentials use the OS credential service before being stored as ciphertext,
-or are read from environment variables without persistence. The UI receives
-credential availability, not saved values. There is no plaintext fallback.
-Do not put credentials in account notes, prompts, labels, endpoints or exports.
+Credential values use server AES-256-GCM with a separate master key and
+workspace/user/configuration/slot binding. Clients receive availability, not
+saved values. Ordinary users cannot select arbitrary server environment
+variables. The desktop has no business database or privileged business-data
+IPC, but its Chromium profile still holds normal login/browser state.
 
-Remote model requests contain the prompt and selected account context. Provider
-privacy, retention and billing policies apply. If you require offline processing,
-use a genuinely local compatible model server and leave external connectors off.
+Shared customer, call, Vault, RFI, release and event records are visible to
+authorized workspace members. Career records, conversations, integration
+credentials, calendars, reminders, schedules and memory are private to their
+owner. Workspace admins cannot read someone else's private Career records
+through the application. Trusted server/database operators remain a separate
+administrative trust boundary.
 
-Selecting an external connector authorizes connecting to that endpoint and
-discovering its allowed tools for the run. Executing a tool still requires
-approval of its exact arguments. Approved tools may transmit data or change
-external state. Local account scoping does not impose a universal account filter
-on arbitrary third-party MCP tools; review their arguments and permissions.
-Approved external effects are not rolled back on cancellation/failure, and this
-initial implementation does not provide a separate durable external-action
-audit queue. Check the target system before repeating write-capable calls.
+Password sessions use HttpOnly cookies and expire; OIDC does not automatically
+link identities by matching email. A current workspace membership and active
+user are rechecked during server work.
 
-Provider failure responses and unknown exception details are not echoed into
-logs or the UI because they may contain tokens or source data. Main logs
-operation/error codes and categories. Expected failures include actionable
-user-facing messages.
+## Model and integration disclosure
+
+Running a workflow sends its selected evidence and prompt to that user's
+configured provider. Provider privacy, retention and billing policies apply.
+Local-compatible endpoints are backend-local/reachable, not automatically
+desktop-local. Offline processing requires a genuinely local provider and no
+external integrations.
+
+Workspace research may inspect authorized shared business data; selecting a
+customer restricts local customer reads. General research never reads private
+Career evidence. Career/RFI/transcript workflows have stricter source and
+tool-free generation boundaries. No output is a guarantee of factual accuracy.
+
+Selecting a connector permits connection/discovery; executing still requires
+approval of exact arguments. MCP annotations are not security guarantees.
+Arbitrary remote tools do not inherit a universal customer filter. Review the
+arguments, destination and vendor permissions before approval. Generic
+integrations and user-specified feeds/providers require trusted endpoints and
+operator-controlled server egress; application scoping is not a network sandbox.
+
+Approved external effects cannot be undone by cancellation. Interrupted running
+work is not replayed. Calendar writes have a separate confirmation/audit path
+and uncertain outcomes are explicit, with no automatic retry. Disconnecting
+deletes local tokens; external grants may need revocation at the provider.
+
+## Memory and logs
+
+Automatic memory is limited to committed work/career facts, with separate
+purposes and customer scope. Pending proposals and unreviewed drafts are not
+facts. Retention deletes expired unpinned content through bounded maintenance
+and access-time cleanup. Pinning does not preserve a deleted source.
+Forgetting leaves source suppression metadata so ordinary recapture cannot
+undo the decision. Disabling capture/recall does not erase existing memories.
+
+Provider error bodies and unknown exception text are not returned or logged.
+Server logs use error codes/categories and safe SQLSTATE codes. Diagnostics
+exclude credentials, source text, customer records and integration endpoints.
+Request IDs help correlate API failures. Standard server/container log retention
+and backup policy belong to the operator.
 
 ## Exports and recovery
 
-**Export workspace** writes a user-selected JSON file containing workspace
-records, including notes/conversations/drafts. It excludes provider/connector
-configuration and credentials. Treat the file as sensitive, unencrypted data.
-**Export Markdown** writes the selected draft only.
+Core workspace JSON exports contain accounts, opportunities, calls/notes,
+next steps, shared drafts and the current user's conversations. They exclude
+credentials/configuration and dedicated workflow tables. Career, RFI, notes and
+analytics have their own explicit exports.
 
-Automated restore/import UI and database encryption are not included in this
-initial version. For full-profile backups, close the app and back up its
-user-data directory using your normal encrypted backup process. Preserve the
-SQLite database and any journals together. OS-bound encrypted credentials may
-need replacing on another device.
+For a complete backup, preserve PostgreSQL, the server Note Vault and the master
+key using protected backup tooling. Store the key separately from the database.
+Restore into an isolated installation first and verify users, ownership,
+attachments, source bindings and credential decryption before serving traffic.
+Losing the master key makes saved integration credentials unreadable.
 
-## Scope of this initial implementation
+Old desktop-only profiles are never opened, changed or automatically imported.
+This release does not provide an automated v0.1-profile importer or whole-server
+restore UI. Do not copy a SQLite profile over a PostgreSQL installation.
 
-- Local manual account/pipeline/engagement/next-step management.
-- Eight reusable sales playbooks and scoped provider conversations.
-- Direct OpenAI, compatible, Anthropic and Gemini protocols.
-- Selected Streamable HTTP MCP tools and one-repository issue reads.
-- Reviewable local drafts and explicit exports.
+## Current scope
 
-This is not feature parity with another application. CRM synchronization,
-calendar/email automations, document-vault watching, background ingestion,
-OAuth connectors, stdio/legacy SSE/task-based MCP, team collaboration, model
-streaming, auto-updates, and signed installers are not implemented.
+These are independent, functional workflow foundations, not a claim of
+one-to-one parity with any other app. In particular:
 
-Model output may still be inaccurate. Source references show supplied context,
-not independent verification. Always review technical claims, commitments,
-customer-facing drafts and external tool arguments before using them.
+- Registered-client OAuth and Streamable HTTP MCP are supported; DCR,
+  stdio/legacy SSE and task-only MCP execution are not.
+- Live integrations require operator/user credentials and provider app approval.
+  Synthetic fixtures cannot certify a particular tenant's permissions or policy.
+- CRM enrichment is reviewed account-field lookup, not continuous opportunity
+  sync or CRM account-team writes.
+- Transcript assignment and Vault synchronization are manual; automatic
+  call/mailbox discovery, reply scans and background filesystem watching are absent.
+- Calendar writes create self-only events, not invitations, RSVPs or email.
+- Scheduling is interval-based; interrupted running tasks fail safely rather
+  than resuming an arbitrary external-action checkpoint.
+- Model-token streaming, signed/notarized installers, automatic updates and
+  production high-availability deployment are not configured.
+
+Review technical claims, customer communications, attribution, commitments,
+source coverage and every external action before relying on them.

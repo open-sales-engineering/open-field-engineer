@@ -1,73 +1,113 @@
 # Development and packaging
 
-## Commands
+Read [AGENTS.md](../AGENTS.md) and [setup](setup.md). Use Node.js 26+, the
+committed npm lockfile and a dedicated local PostgreSQL installation.
 
-Use Node.js 26+ and the committed npm lockfile.
+## Commands
 
 | Command | Purpose |
 | --- | --- |
-| `npm ci` | Restore locked dependencies and apply the tooling compatibility patch |
-| `npm run dev` | Build main/preload and run Electron with Vite HMR |
+| `npm ci` | Restore locked workspaces and apply the tooling compatibility patch |
+| `npm run dev:config` | Generate/preserve private local database, encryption and bootstrap credentials |
+| `npm run dev:database` | Start the development PostgreSQL Compose service |
+| `npm run db:migrate` | Apply ordered/checksummed SQL migrations and runtime grants |
+| `npm run dev` | Run Vite and Express with shared-contract rebuild |
 | `npm run lint` | TypeScript/React/accessibility lint, zero warnings |
-| `npm run typecheck` | Strict renderer/main/test contracts |
-| `npm test` | Deterministic unit and integration tests |
-| `npm run build` | Production renderer and CJS desktop/preload |
-| `npm run check` | Lint, types, tests and production build |
-| `npm run test:desktop` | Playwright against the actual built Electron app |
-| `npm start` | Run the already-built desktop app |
-| `npm run package` | Build and create a runnable app for the host OS |
-| `npm run package:built` | Package already-built outputs without rebuilding |
+| `npm run typecheck` | Strict app, test and shared-contract checks |
+| `npm test` | Unit and isolated PostgreSQL integration tests |
+| `npm run build` | Build contracts, web client, server/worker/migrator and thin desktop |
+| `npm run check` | Lint, types, tests and one production build |
+| `npm run test:browser` | Browser Playwright projects against isolated servers |
+| `npm run test:desktop` | Only the thin Electron client project |
+| `npm run test:clients` | Both Playwright client projects with two workers |
+| `npm start` | Run the built Express server |
+| `npm run desktop` | Open the built thin Electron client |
+| `npm run package` | Build and package the desktop client for the host OS |
+| `npm run package:built` | Package existing build outputs without rebuilding |
 
-Desktop tests require a preceding production build. They create and delete
-dedicated temporary profiles, synthetic records, and loopback provider/MCP
-servers. They do not use real API keys, existing customer profiles or live
-customer systems. Tests cover CRUD/restarts, environment-key transport,
-cross-account isolation, MCP discovery/approval/denial, and provider cancellation.
+The browser and desktop tests require a preceding production build. They create
+temporary profiles, files, real disposable PostgreSQL databases, and loopback
+HTTP model/MCP/identity fixtures. They never use real provider keys, customer
+records, existing desktop profiles or live customer systems. PostgreSQL fixture
+creation is refused off loopback. Temporary database names are generated and
+only those exact databases are removed.
 
-On Linux, run desktop tests under Xvfb. The test launcher may use `--no-sandbox`
-on isolated Linux CI runners; production startup never supplies that flag.
-Do not use test profiles for real data.
+On Linux, use Xvfb for Electron. The isolated CI test launcher may use
+`--no-sandbox`; production never adds that flag. Browser testing does not need
+control of an existing desktop session.
+
+The combined command uses two workers and no automatic test retries. Development
+Electron tests use Playwright's default startup loader; an explicit executable
+path is reserved for packaged artifacts. After packaging, set
+`OFE_TEST_PACKAGED_CLIENT` to the artifact executable and run `test:desktop`
+against a disposable server/profile.
+
+## Database changes
+
+Create a new numbered up migration and a matching `.down.sql`; do not edit an
+applied checksum. Preserve RLS and record ownership in every new table.
+The migration owner is privileged; the HTTP server role must remain restricted.
+Use `npm run db:migrate -- --down` only against a disposable or properly backed-up
+installation. Rollback may delete that module's data.
+
+Tests exercise the complete migration chain and reversal. New source-backed
+records need tenant-safe foreign keys, including memory cleanup when their
+source is deleted. Do not disable RLS or weaken tests to make fixtures pass.
+
+## Provider/integration work
+
+Keep credentials server-owned and use existing adapters, approval coordination
+and error framing. Do not expose shell, arbitrary filesystem, environment or SQL
+operations as model tools. Revalidate source scope, cancellation and leases
+before committing generated results.
+
+Use synthetic transport fixtures to verify OAuth state, PKCE, refresh,
+permissions, malformed replies, paging, uncertainty and cleanup. Live tenant
+validation requires explicitly configured credentials; never imply fixture
+coverage proves an external tenant is ready.
 
 ## Dependency patch
 
-Current upstream tooling still depends on vulnerable older glob/matcher ranges.
-The manifest pins patched `glob` and `minimatch` versions through overrides.
-The accessibility plugin's three legacy callable imports are changed to the
-patched matcher's named export by the versioned `patch-package` patch.
+The manifest overrides vulnerable older glob/matcher ranges with patched
+`glob` and `minimatch` releases. The accessibility plugin's three legacy callable
+imports are updated to the named matcher export by the versioned `patch-package`
+patch. It changes imports only and retains upstream licensing.
 
-The patch changes imports only, preserving the plugin's rules and upstream
-license. It is applied by `postinstall`; an incompatible upstream update fails
-installation rather than silently dropping accessibility checks. A focused
-test executes the patched rule and checks pre-aborted glob traversal.
+`postinstall` fails if the patch is incompatible rather than silently removing
+accessibility checks. Focused tests execute the patched rule and pre-aborted
+glob traversal. Remove/regenerate the patch when upstream fixes compatibility;
+never force vulnerable downgrades or bypass installation errors.
 
-When upgrading the plugin, check whether upstream has fixed the imports and
-remove/regenerate the patch as appropriate. Never bypass installation failures,
-weaken lint rules, or force-downgrade security tooling to clear an audit.
+## CI and publication contract
 
-## CI contract
+This repository is private. PR CI remains strict
+`pull_request.types: [ready_for_review]`; opening/pushing a draft does not run it.
+The current publishing request explicitly requires **no CI runs**: keep the
+existing PR draft, include `[skip ci]` in publishing commits, and never dispatch
+CI or toggle readiness as a test.
 
-This repository currently uses strict private-repository PR CI:
-`pull_request.types: [ready_for_review]`. Draft creation and pushes do not run
-PR CI. Marking a draft ready validates that event's revision. A PR opened
-already ready does not emit the event; later ready-PR pushes do not either.
+The preserved workflow also supports protected-branch pushes, merge-group
+revisions and manual dispatch for an operator's later authorized validation.
+It provisions synthetic PostgreSQL, installs once, audits, runs checks/build
+once, verifies browser/desktop projects and packages the existing outputs.
+It does not use real service credentials.
 
-For every new head, return the PR to draft and mark it ready again, or manually
-dispatch CI against the exact feature branch and confirm the run's commit SHA.
-Do not reuse an old run as evidence for a new head. Protected-branch pushes,
-merge-group revisions and manual dispatch remain supported.
+If that operator later enables validation, each new head needs a new readiness
+transition or an explicitly targeted manual run. Re-running an old run validates
+its old SHA, not a new head. No branch protection/ruleset changes are made by
+application code or these setup commands.
 
-The workflow uses one Linux install/build pipeline with two test workers, npm's
-download cache, pinned actions, and failure-only test artifacts. It does not
-duplicate builds before packaging. Configure required checks according to
-your team's readiness/manual-dispatch policy; no protection settings are changed
-automatically by this app or its tooling.
+## Desktop and server artifacts
 
-## Packaging
+The desktop packager includes only the thin compiled client, package metadata,
+production client dependencies and MIT license under `release/`. It excludes
+server source, tests, `.env`, profiles, database files and customer exports.
+Its server URL comes from `OFE_SERVER_URL`, not a bundled server key.
 
-`@electron/packager` creates the host OS app under `release/`. Packaging includes
-the compiled app, production dependencies, package metadata and license, not
-source/test directories, `.env` files, profiles, SQLite databases or exports.
+Desktop artifacts are unsigned development builds. Signing/notarization,
+public installers and updates require a separate release process.
 
-These local packages are unsigned development builds. Public release installers,
-macOS signing/notarization, Windows signing and an update service are not
-configured. Review and set up those release processes before distribution.
+For the server, build the Compose image with `--no-cache` before starting the
+migration/API services. The image prunes development dependencies; the runtime
+uses the non-root Node user. Keep PostgreSQL, files and the master key backed up
+separately. Do not give the HTTP process migration administrator credentials.

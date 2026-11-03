@@ -1,94 +1,146 @@
 # Architecture
 
-The source is independently authored. The runtime uses native HTTP provider
-protocols rather than a vendor-specific agent SDK or sign-in dependency.
+Open Field Engineer is independently authored and provider-neutral. No vendor
+agent SDK, proprietary source or employer-specific repository is required.
 
 ```text
-Sandboxed React renderer
-    |
-    | Named context-isolated preload operations
-    v
-Electron main
-    +-- Zod-validated IPC boundary and sender-frame checks
-    +-- SQLite workspace/configuration/ciphertext storage
-    +-- OS credential service / environment resolver
-    +-- Provider-neutral field harness
-          +-- OpenAI / compatible Chat Completions
-          +-- Anthropic Messages
-          +-- Gemini Generate Content
-          +-- Selected-account read tools
-          +-- Explicitly selected MCP / issue connectors
+Browser React client             Thin sandboxed Electron client
+          \                         /
+           Same-origin HTTP / SSE
+                     |
+              Express API server
+          + authentication / workspace admission
+          + private credential encryption
+          + typed business workflow services
+          + durable jobs / approvals / schedules
+          + provider adapters / MCP clients
+                     |
+       PostgreSQL + authorized Markdown vault
 ```
 
-## Ownership
+## Monorepo ownership
 
-`src/shared/` defines domain contracts and independent playbooks. `src/` owns
-presentation and UI state. `desktop/` owns database access, network calls,
-credentials, run lifetime and tool approvals. `desktop/preload.ts` exposes a
-fixed operation list, not arbitrary IPC, filesystem, environment or shell access.
+| Package | Owns |
+| --- | --- |
+| `apps/server` | Authentication, PostgreSQL, credentials, integrations, jobs and workflows |
+| `apps/web` | React presentation and authenticated HTTP/SSE client |
+| `apps/desktop` | Sandboxed browser shell and safe system-browser links |
+| `packages/contracts` | Zod-validated API/domain contracts and independent playbooks |
+| `tests` | Synthetic Node, PostgreSQL, browser and desktop fixtures |
 
-The window uses context isolation, a sandbox, disabled Node integration, and
-web security. Main admits requests from that window's main frame only.
-Navigation/popups/webviews and permission requests are blocked. Markdown does not
-execute HTML; remote images are not loaded, and external HTTP(S) links open only
-through an explicit user action.
+The web client never imports server services. The Electron process has no
+business-data preload or filesystem bridge. Its renderer has Node integration
+off, context isolation and sandboxing on, and no webviews/native permission
+grants. API responses use no-store caching, and the server applies a restrictive
+content-security policy. Markdown is rendered without executable HTML.
 
-## Database and mutations
+## Identity and isolation
 
-Node's built-in `node:sqlite` avoids third-party native database bindings.
-The version-1 schema contains accounts, account-linked entries, provider and
-connector configurations, encrypted credentials, and a monotonic revision.
+Opaque session tokens are HttpOnly cookies; HTTPS uses a `__Host-` cookie.
+Only hashes are persisted. Sessions have seven-day absolute and twelve-hour
+idle expiry. Mutations check Origin, JSON content type and a session-bound
+HMAC CSRF token. OIDC has issuer/signature verification, state, nonce, PKCE,
+invitation admission and explicit linking to existing accounts.
 
-Records are validated when written and read. Account references are checked and
-SQLite foreign keys cascade linked deletion. Each mutation is transactional;
-assistant output and its optional playbook artifact commit together. Main
-returns full revisioned app snapshots, including configuration metadata, for
-every workspace/configuration mutation and completed run. Renderer refuses to
-replace newer state with an older response. Partial workspace responses cannot
-advance the UI revision while leaving provider or connector settings stale.
+Every repository transaction binds the authenticated user/workspace, rechecks
+active membership and refreshes the current role. Business tables use forced
+PostgreSQL row-level security. Shared customer/call/Vault/RFI/release/event data
+is workspace-scoped; Career, conversations, credentials, jobs, CRM proposals,
+calendars, reminders, schedules, customization and memory are owner-scoped.
+Background workers reconstruct a principal and use the same boundaries.
 
-The database uses WAL, foreign keys, full synchronous writes and secure-delete
-mode. Database files are created with restrictive permissions where the OS
-supports them. User data is kept in Electron's platform-specific user-data
-directory under the app name. `OFE_PROFILE_DIR` overrides that directory only
-when supplied as an absolute path, useful for isolated tests or dev profiles.
-Never point it at a source tree or an unrelated application's profile.
+The HTTP database role cannot be superuser or bypass RLS. A distinct trusted
+migration owner owns narrowly scoped security-definer functions for routing
+pending work and expiring private memory. No endpoint exposes raw SQL or those
+functions as model tools.
 
-The database is not encrypted as a whole. See [privacy](privacy.md).
+## Persistence
 
-## Provider normalization
+Numbered SQL migrations have checksums and matching rollback scripts. The
+migration service runs before the API starts. PostgreSQL foreign keys bind
+account/call/document/question relationships and cascade source deletion.
+Generated source keys also remove source-backed memory when its source is
+deleted, including pinned memories.
 
-Providers accept a common text transcript and tool schema and return normalized
-text/tool calls. Adapters preserve native Anthropic blocks, Gemini thought
-signatures, and compatible-provider reasoning fields during multi-step runs.
-Credentials are placed in headers, never URLs or prompts.
+Core workspace/configuration mutations increment a monotonic revision and
+return a coherent full core snapshot. The client refuses older revisions.
+Dedicated workspaces use typed, versioned domain responses; optimistic version
+checks reject stale edits and reviewed proposals. Customer reassignment is
+blocked where it would invalidate transcript or RFI source scope.
 
-Requests reject redirects, validate response shapes, cap JSON responses at 1 MB,
-and distinguish authentication, quota, network, malformed response and truncated
-output errors. Provider error bodies and unknown exception text are not exposed
-or logged. There are no success-shaped error fallbacks or automatic cross-provider
-retries.
+Provider/MCP/calendar credentials use context-bound AES-256-GCM. The 32-byte
+server master key is not stored in PostgreSQL or sent to the client. AAD binds
+ciphertext to workspace, user, configuration and credential slot. Arbitrary
+environment-variable credential access is forbidden.
 
-## Harness boundaries
+## Jobs and external effects
 
-Local tools close over the selected account's snapshot and do not accept a
-caller-chosen account ID. Unselected accounts and their records are unavailable.
-No selected account means no local workspace context or local tools.
+Jobs, progress events, lease ownership, cancellation and pending tool approvals
+live in PostgreSQL. At most three active tasks are admitted per user/workspace.
+Only one active task can write to a given conversation.
+They survive client navigation and disconnection; polling and private SSE allow
+reconnection. Assistant response/artifact and workflow outputs commit with
+successful task status, guarded by cancellation and live lease checks.
 
-External tools are selected by saved connector ID. MCP names must also be
-explicitly allowed. Internal aliases map model tool names to actual server
-tools; approval displays the actual tool name and exact arguments. Every
-external execution waits for a single-use, run-bound user approval. Server
-annotations never grant authority.
+The server checks queued/interrupted work every minute. Queued work can resume;
+expired running work is failed explicitly, not replayed after possible external
+effects. Persisted schedules claim a stable pending request/run ID before
+admission, so concurrent workers or a restart do not duplicate that admission.
+Missed intervals coalesce into one run rather than a catch-up storm.
+Direct MCP/CRM operations cannot be scheduled; generation may use tools only
+through the same fresh approval boundary.
 
-Budgets are six model steps, 12 total tool calls, a five-minute run deadline,
-90 seconds per model call, 30 seconds per connector/model-list request, and
-60 seconds for approval. Initial context is limited to 64 KB, accumulated
-transcript/evidence to 180 KB, and tool-result excerpts to 16,384 bytes.
-Truncation and partial issue-list coverage are explicitly marked.
+MCP tool names are discovered live and selected by the user. Models see either
+a bounded native tool list or a search/describe/execute catalog. Approval
+displays the real remote name and exact arguments. It is job/call-bound,
+single-use and expires after 60 seconds. Denial or cleanup failure is surfaced,
+not converted to successful empty evidence. Approved external effects are not
+rolled back by cancellation or a later model failure.
 
-Only the most recent 20 conversation messages are included in a model request;
-the saved conversation retains up to 200 messages. Start a new conversation
-when full. Cancellation guards completion and is checked after network/tool
-awaits. Connector cleanup finishes before response persistence; cleanup failure
-is surfaced and no completed result is committed.
+Discovery is bound to the saved endpoint/authentication target. Selected tool
+schemas, descriptions and annotations must match the reviewed catalog when a
+run connects. Rediscovery that changes the catalog clears old grants and
+disables the connection until reviewed; endpoint changes cannot carry old grants.
+
+Calendar creation has a separate persisted preview/confirmation/audit path:
+fresh conflicts across connected calendars, no attendees, single-use dispatch,
+provider idempotency IDs, overlapping-write reservations and an explicit
+uncertain state. Uncertain actions are never automatically repeated; users can
+record a provider-verified outcome in action history.
+
+## Evidence and model controls
+
+The adapters normalize OpenAI/compatible Chat Completions, Anthropic Messages
+and Gemini Generate Content. They preserve native tool-use/reasoning content
+within a run, reject redirects, cap responses and distinguish quota,
+authentication, network, truncated-output and schema errors without logging
+provider response bodies.
+
+Account chat stays within the selected customer. Explicit workspace research
+can inspect shared business data, authorized knowledge and private work memory,
+but never private Career records. External MCP tools do not inherit an automatic
+customer filter; their exact arguments remain the approval boundary.
+
+Reflection/RFI proposals cannot overwrite newer answers or changed evidence.
+Transcript extraction requires exact source quotes. RFI generation retrieves
+bounded passages from explicitly selected sources and validates quoted
+citations against the originals. CRM proposals contain observed structured
+connector fields, not model-invented revenue. No generated draft is silently
+classified as a verified capability or committed career fact.
+
+Memory indexes committed facts by work/career purpose and customer scope.
+Pending proposals and unreviewed output are excluded. Suppressions prevent
+deliberate forgetting from being undone by recapture. Retention uses committed
+source timestamps; expired content is removed in bounded maintenance batches.
+Expired hashes prevent unchanged sources from immediately resurrecting.
+
+Custom instructions and model tiers are personal preferences, not permission
+changes. Research budgets are explicit and capped: 24 model steps, 48 tool
+calls, 30 minutes per run and five minutes per request at maximum. Initial
+context is bounded to 64 KB, accumulated evidence to 180 KB and tool excerpts
+to 16,384 bytes. Recent conversation context is limited to 20 messages.
+
+Document parsing happens in bounded worker threads with an empty inherited
+environment, a 256 MB V8 heap budget and a 30-second deadline. Files are limited
+to 8 MB, 200 PDF pages and 500 KB extracted text. This resource isolation is not
+a substitute for OS/container security or a guarantee against parser bugs.

@@ -1,72 +1,187 @@
-# Using the workbench
+# Workflows
 
-The app starts empty. No accounts, example customer data, or integration profiles
-are seeded, imported, or discovered automatically.
+The app starts without customer records, internal repositories or live
+integration credentials. Configure your own providers and trusted integrations
+in Settings. Business workspaces are shared; personal work remains private.
 
-## Keep an engagement working set
+## Integrations and research
 
-1. Add an account with its goals, industry, website and technical context.
-2. Add opportunities and record the next decision, stage, amount/currency and
-   optional target close date.
-3. Capture discovery, demo, evaluation, handoff, adoption or renewal notes.
-4. Add next steps, optionally associate them with an account, and mark completed
-   work done. Personal next steps can remain unassociated.
+Slack and GitHub have built-in MCP endpoint presets. Any compatible Streamable
+HTTP MCP can be added, discovered and explicitly permitted. Tool selection is
+searchable and supports allowing all supported tools. Only enabled connections
+are available to research; each external call still requires exact approval.
 
-The **Working account** selector filters pipeline, engagements, next steps and
-drafts. It also defines the assistant's local data scope. **All local records /
-no assistant account** is a local overview, not permission to send every
-account to a model.
+The Research assistant can work within a selected customer or the authorized
+shared business workspace. It can inspect customer records, shared Markdown,
+reviewed RFI answers, work memory and the current user's cached calendar.
+Private Career records are not accessible to general research.
 
-## Run a playbook
+Use all enabled integrations or select a subset. The model can search a large
+live tool catalog, inspect the real schema and request execution. Specific
+requests can link back to dedicated Career, call, follow-up, RFI, calendar and
+other feature screens. Links navigate; they do not claim a workflow was executed.
 
-Choose a playbook in Overview or Field assistant. Select a provider, choose a
-working account when grounding is needed, and describe the desired focus.
-Clicking **Run assistant** sends the request and selected account excerpts to
-that provider. Remote providers may charge for generation.
+Tasks remain on the server after navigation, reload or desktop shutdown. Server
+tasks shows progress, results, approvals, failures and cancellation. Interrupted
+running tasks are not automatically replayed. Change budgets/instructions in
+Settings; remote providers may charge for each request.
 
-| Pre-sales | Post-sales |
-| --- | --- |
-| Discovery brief | Follow-up draft |
-| Demo plan | Delivery handoff |
-| Evaluation plan | Adoption review |
-| RFI answer | Renewal brief |
+## Career
 
-The harness supplies scoped context and can read more of the selected account
-through local tools. It never exposes another account through these tools.
-Prompts ask the model to distinguish evidence, assumptions, proposed actions
-and gaps, but they are not a guarantee of factual accuracy.
+Create private review periods, reflection questions and evidence sources.
+Select evidence and a model to generate a reflection proposal. Review/edit it
+before applying; a pending proposal cannot replace a newer saved answer.
 
-Completed playbook output is saved in **Drafts** with provider/model metadata and
-references to supplied source records. These references describe supplied
-evidence, not proof that every output claim is correct. Open source references
-to inspect record IDs; review the original account/engagement notes before
-relying on the draft.
+Capture recorded work into the private Brag ledger. Capture deduplicates source
+records, and deletion leaves a suppression tombstone. Add promotion goals and
+explicit evidence contributions or a manual progress override. Removing Brag
+evidence detaches its contribution rather than pretending the source still exists.
 
-Drafts can be edited locally, copied, exported as Markdown, or deleted.
-Nothing is sent as email or posted to an external system by saving a draft.
-Always review customer-facing drafts, technical claims and commitments.
+Weekly impact uses private dated Brag evidence for a fully completed
+Monday-Sunday UTC week. It requires five to eight source-referenced bullets.
+The result is a draft, not proof of attribution or impact. Export private career
+notes separately from ordinary workspace records.
 
-## Conversations, approvals and cancellation
+## Customers and CRM
 
-Conversations are saved locally and bound to their original account scope.
-Changing the working account starts a new conversation context. Freeform
-conversations are retained without automatically creating playbook drafts.
+Manage customer lifecycle, aliases/domains, topics, risks, annual revenue,
+currency, territory, account executive, competitors and partners. Settings
+contains editable catalogs and fiscal years with year/half/quarter periods.
+Optional active-account carry-forward preserves historical assignments.
 
-A run uses a frozen snapshot. One run is allowed at a time; navigation and
-account selection are paused while it runs. Select only the connectors needed
-for that run. External calls display the connector, actual tool name, and exact
-JSON arguments. Approval applies to that run/call only and expires after
-60 seconds. Denial stops the run instead of pretending the tool succeeded.
+CRM enrichment uses a selected, explicitly allowed MCP lookup tool and an
+observed JSON-field mapping. Queries derive from saved account identity/name,
+not arbitrary transcript or note text. Approve the tool call, then separately
+review and choose an observed candidate. Revenue requires a numeric amount and
+currency from structured source data. Stale proposals cannot overwrite later
+account changes. Manual edits invalidate the verification timestamp.
 
-**Cancel run** aborts pending requests/approvals and disconnects connectors.
-It cannot undo an already approved external action; external effects may persist
-even if subsequent generation fails. Review the target system before retrying a
-write-capable tool.
-Deleting context records, changing/removing an active provider/connector,
-reloading, closing the window, or quitting also cancels affected work.
+The Pipeline screen records opportunities and currency-specific amounts.
+Generic CRM enrichment currently reviews account-level fields; automated
+opportunity synchronization and CRM account-team writes are not built in.
 
-Failed/cancelled generation retains the admitted user message but does not save
-an assistant response or new completed draft. Preflight validation failures do
-not create a conversation; the composer preserves the request for correction.
-A successful response and its
-playbook draft are committed together in one database transaction.
+## Calls and Note Vault
+
+Record a customer engagement with date, type, notes and optional meeting
+metadata. Open its call workspace and add a transcript manually or as an
+uploaded text source. Content is deduplicated and stays bound to its call and
+customer; a transcribed call cannot be silently reassigned.
+
+Note Vault stores Markdown under the authorized server workspace folder.
+PostgreSQL holds the saved version. Add/edit, search, preview, export and
+explicitly sync external Markdown edits. Traversal, hidden paths, symlinks,
+oversized files and conflicting external writes are rejected. Deleting a
+customer leaves path tombstones so later sync cannot recreate its notes as
+global knowledge.
+
+Generate call preparation from saved CRM/customer facts, call history and the
+selected transcript. The briefing is projected to Markdown and linked to the
+call. Cancellation or an attachment conflict may leave an explicitly reported,
+unattached draft in Vault rather than silently losing generated work.
+
+Vault synchronization is manual. Background filesystem watching, archive/rename
+flows and automatic call/transcript discovery are not included.
+
+## Transcript follow-ups and feedback
+
+Follow-up extraction creates pending drafts with meaningful verbatim transcript
+quotes and checklists. Review/edit the body, channel and due date; track
+pending, sent and replied status and checklist completion. Marking sent records
+your review/action; it does not send email or a message.
+
+Feedback extraction creates quoted feature requests, pain points or bugs.
+Review them, attach a real issue URL and track linked/resolved status.
+Processed-source ledgers prevent repeated extraction from recreating items.
+Fabricated quotations fail rather than producing a success-shaped empty result.
+
+Dedicated mailbox/reply scanning, writing-style learning, email sending and
+provider-specific transcript ingestion are not implemented. You may use a
+trusted generic MCP for other actions with explicit per-call approval.
+
+## Release Radar
+
+Add your own JSON Feed, RSS or Atom source, then refresh it. Releases have stable
+source identity, inferred GA/preview/deprecation/paused stage, favorites and
+reviewed owner/contact/notes metadata. Refresh updates source content without
+overwriting reviewed metadata. No company-specific feed or repository is seeded.
+Feeds are bounded in size/page scope and do not follow redirects.
+
+## Work Week and calendar actions
+
+Connect Google and/or Outlook using operator-registered OAuth applications.
+Choose an IANA timezone and seven-day window, then sync or load the cached week.
+Events, tokens and action history are private to your user.
+
+Focus suggestions are deterministic 45-minute weekday gaps between 09:00 and
+17:00 in the selected timezone, including daylight-saving boundaries.
+Suggestions do not create events.
+
+Optional write permission allows self-only blocks without other attendees.
+Preview exact title, UTC/local time and conflicts; confirm the single-use
+preview to dispatch. The server checks connected calendars again, reserves
+overlapping writes and uses a provider idempotency identifier. Recently completed
+app writes have a two-minute reservation against visibility/race delays.
+
+An uncertain provider result is recorded, not retried. Inspect the provider
+calendar, then record the observed outcome in action history before attempting
+another write. Recording that observation never creates an event.
+
+## Reminders and scheduling
+
+Private reminders have urgency, due dates, stable within-priority ordering,
+snooze, completion, dismissal and deletion tombstones for source-linked items.
+They are distinct from shared customer next steps and customer follow-ups.
+
+Create a schedule from an already admitted safe workflow. Intervals range from
+15 minutes to seven days. Pause/enable future admissions, run manually or delete
+the schedule. Cancel already admitted jobs separately in Server tasks.
+Missed intervals coalesce into one admission. Permissions and credentials are
+rechecked; no external call or calendar write is automatically approved.
+
+Scheduling is interval-based, not a cron/weekday/timezone rule editor. Generic
+MCP results are not automatically scanned into reminders in this release.
+
+## RFI / RFP
+
+Create a customer-bound or general product workspace with questions, categories
+and explicit knowledge sources. Import CSV/XLSX questionnaires, or
+TXT/Markdown/PDF/DOCX text as questions or evidence. Spreadsheets require a
+Question/Requirement header; optional Category and Answer columns are supported.
+Imported answers remain drafts. Text question imports use one nonempty line or
+paragraph per question; no automatic semantic questionnaire parser is implied.
+Scanned PDFs need OCR before upload.
+
+Select one question, explicit sources and a model. Generation retrieves bounded
+source passages and produces a cited review proposal. Exact source quotations
+are validated, unknowns must remain explicit, and applying rejects stale
+question/document/source bindings. Export CSV or Markdown; CSV escapes formula
+prefixes. Generated output is never a guarantee of product capability.
+
+## Persistent memory and AI customization
+
+Work memory indexes committed customer/call/opportunity/completed-task facts,
+sent/replied follow-ups, reviewed feedback and reviewed RFI answers. Career
+memory indexes saved reflection answers and Brag evidence. The index refreshes
+when accessed; it does not capture pending proposals as facts.
+
+Add explicit facts/preferences, pin them or forget and suppress their source.
+Customer scope and work/career purpose remain separate. Retention is measured
+from the source update, not every recall; unchanged expired content does not
+immediately return. Deleting a source removes its source-backed memory.
+
+Settings supports private workflow instructions, provider output/reasoning
+controls, model-tier mappings, research budgets and retention. Tier-based API
+requests resolve to your configured provider; an explicit provider takes
+precedence. User instructions cannot broaden source/tool permissions.
+
+## Events, analytics and operations
+
+Record conferences, on-sites, workshops, executive briefings, webinars and other
+field events, with customers, attendance, notes and actual outcomes.
+Analytics uses recorded work, not product-usage tracking. Select dates or fiscal
+periods; currencies remain separate. Coverage definitions accompany each report.
+
+Browser and desktop clients share login and data. Settings can probe the server
+and download non-sensitive diagnostic metadata. Core workspace export covers
+core records only, not every dedicated module; use a protected database/files
+backup for complete recovery. See [privacy](privacy.md).

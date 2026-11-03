@@ -1,0 +1,164 @@
+import { z } from 'zod';
+
+const id = z.uuid();
+const title = z.string().trim().min(1).max(200);
+const text = z.string().max(40_000);
+export const careerKindSchema = z.enum(['period','question','source','answer','proposal','brag','goal','contribution','weekly']);
+export type CareerKind = z.infer<typeof careerKindSchema>;
+export const careerFields = {
+  period: z.object({ label:title,start:z.iso.date(),end:z.iso.date() }).refine((value)=>value.start<=value.end,'The period end must not precede its start.'),
+  question: z.object({ prompt:z.string().trim().min(1).max(4000),order:z.number().int().min(0).max(1000).default(0) }),
+  source: z.object({
+    title,content:text,sourceType:z.enum(['manual','engagement','artifact','brag']),sourceId:id.optional(),
+    url:z.union([z.literal(''),z.url()]).optional(),
+  }),
+  answer: z.object({periodId:id,questionId:id,content:text,sourceIds:z.array(id).max(30)}),
+  proposal: z.object({
+    periodId:id,questionId:id,content:text,sourceIds:z.array(id).max(30),baseAnswerVersion:z.number().int().nonnegative(),
+    questionHash:z.string(),periodHash:z.string(),sourceVersions:z.record(z.uuid(),z.number().int().positive()),status:z.enum(['pending','applied','discarded']),
+  }),
+  brag: z.object({
+    title,description:text,date:z.iso.date(),sourceType:z.enum(['manual','engagement','artifact','task']),
+    sourceId:id,evidenceUrl:z.union([z.literal(''),z.url()]),evidenceLabel:z.string().max(300),
+  }),
+  goal: z.object({title,description:text,targetDate:z.iso.date().optional(),manualProgress:z.number().min(0).max(100).optional(),status:z.enum(['active','achieved','archived'])}),
+  contribution: z.object({goalId:id,bragId:id.optional(),description:z.string().min(1).max(4000),points:z.number().min(0).max(100),sourceDetached:z.boolean().default(false)}),
+  weekly: z.object({weekOf:z.iso.date(),title,bullets:z.array(z.object({text:z.string().min(1).max(2000),sourceIds:z.array(id).min(1).max(20)})).min(5).max(8)}),
+} as const;
+export const careerMutationSchema = z.object({
+  kind:careerKindSchema,id:id.optional(),expectedVersion:z.number().int().positive().optional(),
+  data:z.record(z.string(),z.unknown()),
+}).strict();
+export const careerRecordSchema = z.object({
+  id,kind:careerKindSchema,data:z.record(z.string(),z.unknown()),version:z.number().int().positive(),
+  createdAt:z.iso.datetime(),updatedAt:z.iso.datetime(),
+});
+export type CareerRecord = z.infer<typeof careerRecordSchema>;
+export interface CareerState { records: CareerRecord[] }
+export const careerStateSchema = z.object({records:z.array(careerRecordSchema)});
+export const careerReviewSchema = z.object({expectedVersion:z.number().int().positive(),action:z.enum(['apply','discard']),content:text.optional()}).strict();
+export const catalogKindSchema=z.enum(['period','executive','territory','topic','competitor','partner']);
+export const catalogFields={
+  period:z.object({label:title,type:z.enum(['year','half','quarter']),start:z.iso.date(),end:z.iso.date(),parentId:id.optional()}),
+  executive:z.object({name:title,email:z.union([z.literal(''),z.email()]),territoryId:id.optional(),active:z.boolean()}),
+  territory:z.object({name:title}),
+  topic:z.object({name:title,description:z.string().max(4000)}),
+  competitor:z.object({name:title,category:z.string().max(100),tier:z.number().int().min(1).max(10).optional()}),
+  partner:z.object({name:title,website:z.union([z.literal(''),z.url()])}),
+} as const;
+export const catalogRecordSchema=z.object({id,kind:catalogKindSchema,data:z.record(z.string(),z.unknown()),version:z.number().int().positive()});
+export const catalogMutationSchema=z.object({id:id.optional(),kind:catalogKindSchema,data:z.record(z.string(),z.unknown()),expectedVersion:z.number().int().positive().optional()}).strict();
+export const fiscalYearSchema=z.object({label:title,start:z.iso.date(),carryForward:z.boolean()}).strict();
+export const crmCandidateSchema=z.object({
+  accountId:z.string().min(1).max(200),name:title,
+  annualRevenue:z.number().finite().min(0).max(1e12).optional(),
+  currency:z.string().regex(/^[A-Z]{3}$/).optional(),
+  website:z.string().max(2000).optional(),accountUrl:z.string().max(2000).optional(),
+});
+export const crmProposalSchema=z.object({
+  id:z.uuid(),accountId:z.uuid(),connectorId:z.uuid(),status:z.enum(['pending','applied','discarded']),
+  candidates:z.array(crmCandidateSchema).max(30),createdAt:z.string(),
+});
+export const transcriptInputSchema=z.object({
+  content:z.string().min(1).max(250_000),
+  sourceType:z.enum(['manual','upload','mcp']),
+  sourceRef:z.string().max(1000).optional(),
+}).strict();
+export const transcriptSchema=z.object({
+  id:z.uuid(),callId:z.uuid(),accountId:z.uuid(),content:z.string(),sourceType:z.string(),sourceRef:z.string().optional(),contentHash:z.string(),createdAt:z.string(),
+});
+export const documentInputSchema=z.object({
+  id:z.uuid().optional(),accountId:z.uuid().optional(),
+  title:z.string().trim().min(1).max(200),
+  path:z.string().min(1).max(300).refine((value)=>value.endsWith('.md')&&value.split('/').length<=8&&value.split('/').every((part)=>/^[A-Za-z0-9][A-Za-z0-9._ -]*$/.test(part)),'Use a relative Markdown path with no hidden, parent or absolute segments.'),
+  content:z.string().max(500_000),
+  kind:z.enum(['knowledge','call-notes','call-prep','report']),
+  expectedVersion:z.number().int().positive().optional(),
+}).strict();
+export const documentSchema=z.object({
+  id:z.uuid(),accountId:z.uuid().optional(),title:z.string(),path:z.string(),content:z.string(),kind:z.string(),contentHash:z.string(),
+  version:z.number().int().positive(),projection:z.enum(['pending','ready','error','conflict']),updatedAt:z.string(),
+});
+export const followupInputSchema=z.object({
+  title,body:z.string().max(40_000),status:z.enum(['pending','sent','replied']),
+  channel:z.enum(['email','slack','teams']),dueDate:z.iso.date().optional(),
+  tasks:z.array(z.object({id:z.uuid(),title:z.string().min(1).max(500),done:z.boolean()})).max(50),
+  expectedVersion:z.number().int().positive(),
+}).strict();
+export const followupSchema=followupInputSchema.omit({expectedVersion:true}).extend({
+  id:z.uuid(),accountId:z.uuid(),callId:z.uuid(),transcriptId:z.uuid(),sourceQuote:z.string(),version:z.number().int().positive(),createdAt:z.string(),updatedAt:z.string(),
+});
+export const feedbackSchema=z.object({
+  id:z.uuid(),accountId:z.uuid(),callId:z.uuid(),transcriptId:z.uuid(),type:z.enum(['feature-request','pain-point','bug']),
+  title,detail:z.string(),sourceQuote:z.string(),status:z.enum(['draft','reviewed','linked','resolved']),
+  issueUrl:z.string().optional(),version:z.number().int().positive(),createdAt:z.string(),
+});
+export const releaseSourceInputSchema=z.object({
+  id:z.uuid().optional(),name:title,url:z.url(),format:z.enum(['json-feed','rss-atom']),enabled:z.boolean(),
+}).strict();
+export const releaseSourceSchema=releaseSourceInputSchema.required({id:true});
+export const releaseSchema=z.object({
+  id:z.uuid(),sourceId:z.uuid(),title:z.string(),url:z.url(),publishedAt:z.string().optional(),summary:z.string(),
+  stage:z.enum(['private-preview','public-preview','ga','deprecation','paused']),
+  favorite:z.boolean(),owner:z.string(),contactUrl:z.string(),notes:z.string(),firstSeen:z.string(),
+});
+export const calendarConnectionSchema=z.object({id:z.uuid(),provider:z.enum(['google','outlook']),label:title,connected:z.boolean(),writeEnabled:z.boolean()});
+export const calendarEventSchema=z.object({
+  id:z.uuid(),connectionId:z.uuid(),sourceId:z.string(),title:z.string(),start:z.iso.datetime({offset:true}),end:z.iso.datetime({offset:true}),
+  allDay:z.boolean(),busy:z.boolean(),url:z.string().optional(),status:z.string(),
+});
+export const calendarWeekSchema=z.object({start:z.iso.date(),timezone:z.string(),events:z.array(calendarEventSchema),suggestions:z.array(z.object({start:z.string(),end:z.string(),label:z.string()}))});
+export const calendarActionInputSchema=z.object({
+  connectionId:z.uuid(),title:z.string().trim().min(1).max(200),description:z.string().max(4000),
+  start:z.iso.datetime({offset:true}),end:z.iso.datetime({offset:true}),timezone:z.string(),
+}).strict();
+export const calendarActionSchema=calendarActionInputSchema.extend({
+  id:z.uuid(),status:z.enum(['preview','dispatched','completed','unknown','failed','cancelled']),
+  expiresAt:z.string(),conflicts:z.array(z.string()),providerEventId:z.string().optional(),
+});
+export const reminderInputSchema=z.object({
+  id:z.uuid().optional(),title,description:z.string().max(4000),priority:z.enum(['urgent','high','medium','low']),
+  status:z.enum(['open','completed','dismissed']),dueDate:z.iso.date().optional(),snoozedUntil:z.iso.datetime().optional(),
+  snoozeDays:z.number().int().min(1).max(365).optional(),
+  sourceRef:z.string().max(1000).optional(),expectedVersion:z.number().int().positive().optional(),
+}).strict();
+export const reminderSchema=reminderInputSchema.omit({expectedVersion:true,snoozeDays:true}).required({id:true}).extend({position:z.number().int(),version:z.number().int().positive(),updatedAt:z.string()});
+export const scheduleSchema=z.object({id:z.uuid(),name:title,intervalMinutes:z.number().int().min(15).max(10080),enabled:z.boolean(),nextRunAt:z.string(),lastJobId:z.string().optional(),error:z.string().optional()});
+export const rfiDocumentInputSchema=z.object({id:id.optional(),title,accountId:id.optional(),description:z.string().max(4000),expectedVersion:z.number().int().positive().optional()}).strict();
+export const rfiDocumentSchema=rfiDocumentInputSchema.omit({expectedVersion:true}).required({id:true}).extend({version:z.number().int().positive(),updatedAt:z.string()});
+export const rfiQuestionInputSchema=z.object({id:id.optional(),documentId:id,question:z.string().trim().min(1).max(4000),category:z.string().max(200),answer:text,status:z.enum(['unanswered','draft','reviewed']),expectedVersion:z.number().int().positive().optional()}).strict();
+export const rfiQuestionSchema=rfiQuestionInputSchema.omit({expectedVersion:true}).required({id:true}).extend({sourceIds:z.array(id),version:z.number().int().positive()});
+export const rfiSourceInputSchema=z.object({documentId:id,title,content:z.string().trim().min(1).max(500_000),url:z.union([z.literal(''),z.url()])}).strict();
+export const rfiSourceSchema=rfiSourceInputSchema.extend({id,contentHash:z.string(),version:z.number().int().positive()});
+export const rfiProposalSchema=z.object({id,documentId:id,questionId:id,answer:text,citations:z.array(z.object({sourceId:id,quote:z.string().min(12).max(4000)})).max(30),status:z.enum(['pending','applied','discarded']),version:z.number().int().positive()});
+export const rfiStateSchema=z.object({documents:z.array(rfiDocumentSchema),questions:z.array(rfiQuestionSchema),sources:z.array(rfiSourceSchema),proposals:z.array(rfiProposalSchema)});
+export const memoryPurposeSchema=z.enum(['work','career']);
+export const memoryEntrySchema=z.object({
+  id,purpose:memoryPurposeSchema,accountId:id.optional(),kind:z.enum(['fact','preference']),content:z.string().max(12_000),sourceType:z.string(),sourceId:id,
+  pinned:z.boolean(),expiresAt:z.string().optional(),version:z.number().int().positive(),updatedAt:z.string(),
+});
+export const workflowKeySchema=z.enum(['chat','research','career-draft','weekly-impact','call-prep','followup-extract','feedback-extract','rfi-answer']);
+export const customizationSchema=z.object({
+  modelTiers:z.object({fast:id.optional(),balanced:id.optional(),deep:id.optional()}).default({}),
+  prompts:z.partialRecord(workflowKeySchema,z.string().max(6000)).default({}),
+  maxToolCalls:z.number().int().min(1).max(48).default(12),
+  maxSteps:z.number().int().min(1).max(24).default(8),
+  runTimeoutSeconds:z.number().int().min(60).max(1800).default(600),
+  requestTimeoutSeconds:z.number().int().min(10).max(300).default(90),
+  memory:z.object({enabled:z.boolean().default(true),workRetentionDays:z.number().int().min(1).max(730).default(180),careerRetentionDays:z.number().int().min(1).max(1095).default(365)}).default({enabled:true,workRetentionDays:180,careerRetentionDays:365}),
+});
+const fieldEventFields=z.object({
+  id:id.optional(),title,kind:z.enum(['conference','onsite','workshop','executive-briefing','webinar','other']),
+  start:z.iso.date(),end:z.iso.date(),location:z.string().max(500),accountIds:z.array(id).max(100),attendees:z.number().int().min(0).max(1_000_000),
+  notes:text,outcomes:text,expectedVersion:z.number().int().positive().optional(),
+}).strict();
+export const fieldEventInputSchema=fieldEventFields.refine((value)=>value.start<=value.end,'The event end must not precede its start.');
+export const fieldEventSchema=fieldEventFields.omit({expectedVersion:true}).required({id:true}).extend({version:z.number().int().positive(),updatedAt:z.string()});
+export const analyticsSchema=z.object({
+  accounts:z.number().int().nonnegative(),atRisk:z.number().int().nonnegative(),calls:z.number().int().nonnegative(),callMinutes:z.number().nonnegative(),events:z.number().int().nonnegative(),
+  pipeline:z.array(z.object({currency:z.string(),open:z.number().nonnegative(),won:z.number().nonnegative(),lost:z.number().nonnegative()})),
+  monthlyCalls:z.array(z.object({month:z.string(),count:z.number().int().nonnegative()})),
+  followups:z.array(z.object({status:z.string(),count:z.number().int().nonnegative()})),
+  feedback:z.array(z.object({type:z.string(),count:z.number().int().nonnegative()})),
+  coverage:z.string(),
+});

@@ -12,3 +12,6 @@ playwright-report/
 *.sqlite-wal
 .DS_Store
 *.log
+.ofe-data/
+apps/*/dist/
+packages/*/dist/

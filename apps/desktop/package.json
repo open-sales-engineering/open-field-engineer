@@ -1,0 +1,10 @@
+{
+  "name": "@ofe/desktop",
+  "productName": "Open Field Engineer",
+  "description": "Thin desktop client for an Open Field Engineer server.",
+  "version": "0.2.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/main.cjs"
+}

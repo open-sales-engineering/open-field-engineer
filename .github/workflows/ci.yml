@@ -18,9 +18,27 @@ concurrency:
 
 jobs:
   verify:
-    name: Desktop verification
+    name: Client/server verification
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: ofe
+          POSTGRES_DB: ofe
+          POSTGRES_PASSWORD: synthetic-ci-database-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ofe -d ofe"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      MIGRATION_DATABASE_URL: postgres://ofe:synthetic-ci-database-only@127.0.0.1:5432/ofe
+      DATABASE_URL: postgres://ofe_app:0123456789abcdef0123456789abcdef@127.0.0.1:5432/ofe
+      OFE_RUNTIME_DB_PASSWORD: 0123456789abcdef0123456789abcdef
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -33,14 +51,17 @@ jobs:
         run: npm ci --no-fund
       - name: Audit dependencies
         run: npm audit --audit-level=low
+      - name: Prepare isolated PostgreSQL runtime role
+        run: npm run dev:config && npm run db:migrate
       - name: Lint, type check, test and build
         run: npm run check
       - name: Install desktop test libraries
         run: |
+          npx playwright install --with-deps chromium
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libgtk-3-0 libnss3 libasound2t64 xvfb
-      - name: Verify isolated desktop workflows
-        run: xvfb-run -a npm run test:desktop
+      - name: Verify isolated browser and desktop workflows
+        run: xvfb-run -a npm run test:clients
       - name: Package the built application
         run: npm run package:built
       - name: Upload failure evidence

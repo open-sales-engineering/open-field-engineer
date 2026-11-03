@@ -1,22 +1,30 @@
 # Open Field Engineer
 
-A provider-neutral desktop harness and workbench for pre-sales and post-sales
-engineering. Independently written with Electron, React, TypeScript and Vite.
+A provider-neutral harness and super app for pre-sales and post-sales work.
+An independent TypeScript monorepo with a shared Express/PostgreSQL backend,
+React web client and thin Electron desktop client.
 
-Manage accounts, opportunities, engagement notes and next steps. Use reusable
-discovery, demo, evaluation, follow-up, handoff, adoption, renewal and RFI
-playbooks. Keep conversations and reviewable drafts in a local SQLite workspace.
+Manage customers, career evidence, CRM enrichment, calls, transcripts, Markdown
+knowledge, follow-ups, feedback, releases, calendars, reminders and RFI/RFPs.
+Research across permitted MCP tools with durable tasks and scoped memory.
 
 Bring OpenAI, Anthropic, Gemini, or an OpenAI-compatible endpoint, including
 local model servers. No vendor sign-in or proprietary agent runtime is required.
-Optional MCP and issue connectors start disabled and require explicit tool
-permissions and per-call approval.
+Slack and GitHub have built-in MCP presets. Generic integrations require
+discovery, tool selection and exact per-call approval. Team login supports
+password accounts and registered OpenID Connect/SSO.
 
 ```sh
-# Node.js 26+
+# Node.js 26+ and Docker Compose
 npm ci
+npm run dev:config
+npm run dev:database
+npm run db:migrate
 npm run dev
 ```
+
+Open `http://127.0.0.1:5173`. Read the generated bootstrap login locally from
+the private `.env.local` file. See setup for container deployment and desktop use.
 
 - [Setup and provider keys](docs/setup.md)
 - [Using the workbench](docs/workflows.md)
@@ -24,5 +32,5 @@ npm run dev
 - [Development, checks and packaging](docs/development.md)
 - [Privacy and current limits](docs/privacy.md)
 
-Licensed under [MIT](LICENSE). This is an initial independent implementation,
-not a migration of another application's source, profiles or integration setup.
+Contributing: read [the contributor guide](AGENTS.md). Licensed under
+[MIT](LICENSE). No proprietary source or existing application profile is imported.

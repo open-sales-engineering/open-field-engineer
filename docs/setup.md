@@ -1,107 +1,177 @@
-# Setup and model providers
+# Setup
 
-## Run locally
+## Local development
 
-Install Node.js 26 or newer, then run:
+Use Node.js 26+, npm and Docker Compose with a working container runtime.
 
 ```sh
 npm ci
+npm run dev:config
+npm run dev:database
+npm run db:migrate
 npm run dev
 ```
 
-The development command builds Electron main/preload, starts Vite on
-`127.0.0.1:5173`, and starts the desktop app. Renderer changes use HMR; restart
-the command after changing `desktop/`. Closing the desktop app also stops its
-development server. The renderer cannot run independently as a web app.
+Open `http://127.0.0.1:5173`. The dev command runs Vite and Express separately;
+Vite proxies `/api` to the backend on port 4310. Its public OAuth origin is
+5173, so development callbacks must use that port.
 
-For a production build:
+`dev:config` creates `.env.local` with mode 0600, random database passwords, a
+32-byte encryption key and a bootstrap administrator password. Read those values
+locally; do not paste them into issues, prompts or commits. Existing generated
+credentials are preserved. The default bootstrap email is `admin@example.test`.
+
+The database binds to loopback port 55432. PostgreSQL uses a dedicated persistent
+volume; Note Vault files use `.ofe-data` in development. Normal tests create
+separate temporary databases and never clear the development database.
+
+## Container deployment
+
+Generate configuration as above, then:
 
 ```sh
-npm run check
-npm start
+docker compose --env-file .env.local -p open-field-engineer build --no-cache
+docker compose --env-file .env.local -p open-field-engineer up -d
 ```
 
-## Add a model provider
+The one-shot migration service waits for PostgreSQL, provisions the restricted
+runtime role and applies checksummed migrations before starting the server.
+The image includes the compiled server, document worker, migration CLI and web
+client. Electron is not needed on the server.
 
-Open **Settings > Add provider**. Choose a protocol, display name, API root,
-chat-capable model ID, and credential source. Saving a provider does not make
-a model request. **Test and list models** checks the model-list endpoint without
-sending account data or generating tokens. Some endpoints paginate their model
-lists or do not implement listing; model IDs can also be entered manually.
+The default published web port is loopback-only 4310. For a remote installation,
+use an HTTPS reverse proxy and set `OFE_PUBLIC_URL` to the externally visible
+origin. Set `OFE_TRUST_PROXY=1` only behind a single trusted reverse proxy.
+Configure its forwarded headers and preserve SSE streaming without buffering.
+Run `node apps/server/dist/index.js` for a built deployment or `npm start`
+from a development checkout after building.
 
-| Protocol | API root example | Authentication |
+Keep migration credentials out of the HTTP server environment. The runtime
+database role must be neither a superuser nor `BYPASSRLS`; startup rejects such
+a connection. The migration owner is trusted and requires `BYPASSRLS` (the
+Compose administrator has it) because narrowly scoped worker-routing and
+retention functions must operate across private rows. Those functions return
+only routing identifiers or a deletion count, not business content.
+
+## Login and workspaces
+
+An empty installation requires `OFE_BOOTSTRAP_EMAIL` and
+`OFE_BOOTSTRAP_PASSWORD`. Bootstrap runs once and does not reset existing users.
+Remove bootstrap values from a long-lived server after initial provisioning.
+Owners/admins invite members by email with a single-use, 72-hour invitation.
+Existing users sign in before accepting another workspace invitation.
+
+Roles are owner, admin, member and viewer. Shared business writes require a
+non-viewer role. Personal Career data, credentials, reminders, memory and
+conversations remain private even from workspace administrators.
+
+For SSO, configure:
+
+```dotenv
+OFE_OIDC_ISSUER=https://your-identity-provider.example
+OFE_OIDC_CLIENT_ID=your-registered-client
+OFE_OIDC_CLIENT_SECRET=
+```
+
+Register `${OFE_PUBLIC_URL}/api/v1/auth/oidc/callback`. OIDC uses issuer/signature
+verification, state, nonce and PKCE. Existing password accounts must explicitly
+link their SSO identity while signed in. Matching an email address alone does
+not link an account. New SSO users need an invitation.
+
+## Model providers and BYOK
+
+In Settings, add a provider protocol, API root, model ID and your own key.
+Saving a provider does not generate tokens. Model listing tests the configured
+endpoint without sending business records. IDs may also be entered manually.
+
+| Protocol | API root example | API |
 | --- | --- | --- |
-| OpenAI | `https://api.openai.com/v1` | Bearer API key |
-| OpenAI-compatible | Your server's `/v1` root | Bearer key, or no key |
-| Anthropic | `https://api.anthropic.com/v1` | `x-api-key` |
-| Google Gemini | `https://generativelanguage.googleapis.com/v1beta` | `x-goog-api-key` |
+| OpenAI | `https://api.openai.com/v1` | Chat Completions |
+| OpenAI-compatible | Your server's `/v1` root | Chat Completions |
+| Anthropic | `https://api.anthropic.com/v1` | Messages |
+| Gemini | `https://generativelanguage.googleapis.com/v1beta` | Generate Content |
 
-OpenAI and compatible providers use Chat Completions. Anthropic uses Messages;
-Gemini uses Generate Content. Native tool-use blocks, Gemini thought signatures,
-and compatible-provider reasoning content are retained within the current run.
-Arbitrary model IDs are supported, but the model must support the selected API.
-This does not imply support for every model exposed by a provider's list API.
+Saved keys are encrypted on the server, not stored in the browser or desktop
+shell. A blank key field preserves an existing key. Deleting the configuration
+removes its credential ciphertext. Keys never appear in prompts or API responses.
 
-Turn **Enable function calling** off for text-only models. In that mode,
-playbooks and supplied account excerpts still work, but external connectors are
-unavailable. The current output limit is 4,096 tokens per model request.
+Environment-based keys require a platform administrator and an explicit
+`OFE_ENVIRONMENT_KEY_ALLOWLIST`, containing standard provider-key names or
+`OFE_SHARED_PROVIDER_*`. Arbitrary server variables, database URLs and the master
+key cannot be selected as provider credentials. Never use `VITE_` for a secret.
 
-### Local model servers
+For local models, choose OpenAI-compatible and the backend-reachable endpoint,
+such as Ollama's `http://127.0.0.1:11434/v1` or LM Studio's
+`http://127.0.0.1:1234/v1`. Loopback means the **server host**, not the desktop
+client. A container needs an explicitly reachable model endpoint; its loopback
+address is not the host's. HTTPS is required off loopback. Keyless mode is
+available for compatible endpoints only.
 
-Choose **OpenAI-compatible** and use the endpoint actually configured by your
-model server, for example:
+Output-token limits and optional reasoning effort are per provider. The chosen
+model must implement that provider's reasoning/thinking API; unsupported
+settings fail explicitly. Anthropic thinking needs at least 1,536 output tokens.
+Context-only models can disable function calling. See AI customization for
+workflow instructions, model-tier mappings and bounded research budgets.
 
-- Ollama: `http://127.0.0.1:11434/v1`
-- LM Studio: `http://127.0.0.1:1234/v1`
-- Another compatible server: its Chat Completions API root
+## MCP ecosystem
 
-Select **No key** only when the server accepts unauthenticated requests.
-HTTPS is required for non-loopback endpoints. API roots cannot contain query
-parameters, fragments or embedded credentials. Redirects are not followed.
-Older Azure endpoints requiring query-string API versions or different
-authentication headers are not supported by the generic Bearer adapter.
+The app ships public Slack and GitHub MCP presets, not organization/repository
+defaults:
 
-## Credential sources
+| Preset | Streamable HTTP endpoint |
+| --- | --- |
+| Slack | `https://mcp.slack.com/mcp` |
+| GitHub | `https://api.githubcopilot.com/mcp/` |
 
-**Local key** encrypts the credential through Electron's OS credential service
-before writing ciphertext into SQLite. Saved values never return through IPC.
-Editing a provider with a blank key field preserves its saved key. Removing a
-provider removes its saved ciphertext; changing to environment/no-key mode also
-removes it.
+Add your own registered OAuth client or bearer token as appropriate. Slack
+requires an approved, registered Slack app; its MCP does not support Dynamic
+Client Registration. The app supports registered-client OAuth with a configured
+issuer, server-owned PKCE/state and encrypted tokens. Register
+`${OFE_PUBLIC_URL}/api/v1/mcp/oauth/callback`. Background runs never launch sign-in.
 
-**Environment variable** reads the named variable in main only. For development,
-copy `.env.example` to `.env.local` and fill the variables you need. The dev
-command loads `.env.local`; Git ignores it. Do not prefix credentials with
-`VITE_`, which is reserved for public frontend configuration.
+For each connection, discover live tools, select permitted names, then enable
+it. Research can use all enabled integrations or a selected subset. A searchable
+catalog keeps large tool sets out of every model request; schema inspection and
+execution remain separate. A changed tool schema, description or permission
+hint blocks execution until fresh discovery and explicit review. Rediscovery
+that changes a selected catalog disables the connection and clears the previous
+selection. Changing an endpoint/authentication target also requires a fresh
+disabled configuration and discovery, not carrying tool grants to a new server.
+Every external execution requires exact argument
+approval, including tools annotated read-only. Read-only/destructive annotations
+are hints, not authority. No sampling, roots or arbitrary local execution is
+offered to MCP servers.
 
-Common names are `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, and
-`OPENAI_COMPATIBLE_API_KEY`. Set environment variables before starting a
-packaged app; `.env.local` is a development convenience, not packaged storage.
+Transport limits: Streamable HTTP, at most 1,000 discovered tools per server,
+five discovery pages, 20 selected connections per run and 12 KB tool arguments.
+Stdio, legacy SSE and task-only MCP tools are not implemented. A separate
+one-repository issue-read adapter remains available; it is optional and exposes
+no writes or cross-repository search.
 
-If OS encryption is unavailable, local-key saving fails explicitly. Linux's
-plaintext `basic_text` backend is rejected; unlock/configure a secure OS keyring
-or use environment credentials. There is no plaintext-key fallback.
+## Google and Outlook calendars
 
-## Optional connectors
+Register server-side OAuth applications and configure the corresponding
+`OFE_GOOGLE_CLIENT_*` or `OFE_MICROSOFT_CLIENT_*` variables. Microsoft tenant
+defaults to `common`; use a tenant identifier when your installation requires it.
+Register `${OFE_PUBLIC_URL}/api/v1/calendars/oauth/callback` with each provider.
 
-No organization, repository, customer data, or external server is preconfigured.
+Each user connects their own calendar in Work Week. Read access is separate
+from optional event-creation scope. Tokens and cached events are private.
+Disconnect removes saved tokens, cached events and outstanding authorization
+state; revoke the app at the provider as well if you need to remove its grant.
+The app does not claim that deleting a local token revokes an external grant.
+Dispatches interrupted before their result was persisted become uncertain when
+you open action history after two minutes; they are not retried automatically.
 
-For a **Streamable HTTP MCP** server:
+## Desktop client
 
-1. Add its endpoint and optional Bearer token in Settings.
-2. Discover tools and select up to 20 allowed names. No tool is allowed by default.
-3. Enable the connector, then select it for an assistant run.
-4. Review and approve each requested tool's exact arguments before execution.
+Build first, then run `npm run desktop` with `OFE_SERVER_URL` set to your server.
+During web development use `OFE_SERVER_URL=http://127.0.0.1:5173`. A packaged
+client defaults to `http://127.0.0.1:4310`; remote servers require HTTPS.
+`OFE_CLIENT_PROFILE_DIR` can isolate a test client's Chromium profile.
 
-The protocol client has no sampling, roots, or elicitation capabilities enabled.
-Stdio, legacy SSE, OAuth, and task-only MCP tools are not supported in this
-version. A server's read-only annotation is descriptive, not an enforcement
-guarantee. Connect only trusted servers; an approved tool may change external
-state. Changing/removing a selected connector cancels its active run.
-
-For **GitHub Issues**, configure one repository in `owner/name` form and an
-optional token. The API root defaults to the public issue service; enterprise
-API roots can be entered manually. Only `GET` issue-list reads are exposed.
-Pull requests are excluded, no write API is available, and no cross-repository
-search occurs. Results cover the first 30 issue-list entries only; optional
-query matching is local and not exhaustive.
+The desktop shell has no business-data IPC, database, provider keys or backend.
+It uses the same cookie login and API as the browser. Closing it does not stop
+server tasks. HTTP(S) links open in the system browser; webviews and native
+permission requests are denied. A failed initial connection shows a retry page.
+Do not distribute server `.env` files with desktop packages.

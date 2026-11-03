@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { endpointSchema, type ProviderConfig } from '../../src/shared/contracts';
-import { requestCompletion, type ModelMessage, type ModelTool } from '../../desktop/providers';
-import type { ExposedTool } from '../../desktop/context';
+import { endpointSchema, type ProviderConfig } from '@ofe/contracts';
+import { requestCompletion, type ModelMessage, type ModelTool } from '../../apps/server/src/providers';
+import type { ExposedTool } from '../../apps/server/src/context';
 
 const provider: ProviderConfig = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -102,6 +102,13 @@ describe('provider adapters', () => {
     }));
     await expect(requestCompletion(provider, 'fixture-key', 'Fixture system', messages, [], AbortSignal.timeout(1000), http))
       .rejects.toThrow(/limit/i);
+  });
+  it('sends explicit token/reasoning controls only when configured',async()=>{
+    const http=vi.fn<typeof fetch>().mockResolvedValue(Response.json({choices:[{finish_reason:'stop',message:{content:'Synthetic answer.'}}]}));
+    await requestCompletion({...provider,maxOutputTokens:8192,reasoningEffort:'high'},'fixture-key','System',messages,[],AbortSignal.timeout(1000),http);
+    expect(JSON.parse(String(http.mock.calls[0]?.[1]?.body))).toMatchObject({max_completion_tokens:8192,reasoning_effort:'high'});
+    await expect(requestCompletion({...provider,kind:'anthropic',maxOutputTokens:512,reasoningEffort:'high'},'fixture-key','System',messages,[],AbortSignal.timeout(1000),http)).rejects.toThrow(/1,536/);
+    expect(http).toHaveBeenCalledOnce();
   });
 
   it('rejects oversized provider responses', async () => {

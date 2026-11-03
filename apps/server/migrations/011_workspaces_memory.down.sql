@@ -1,0 +1,1 @@
+DROP TABLE field_events,memory_suppressions,memory_entries,user_customization,rfi_proposals,rfi_sources,rfi_questions,rfi_documents;

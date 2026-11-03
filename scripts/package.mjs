@@ -1,9 +1,10 @@
 import { packager } from '@electron/packager';
-import { readFile } from 'node:fs/promises';
+import {readFile,copyFile} from 'node:fs/promises';
+import {join,resolve} from 'node:path';
 
 const { version } = JSON.parse(await readFile('node_modules/electron/package.json', 'utf8'));
 const paths = await packager({
-  dir: process.cwd(),
+  dir: 'apps/desktop',
   out: 'release',
   name: 'Open Field Engineer',
   executableName: 'open-field-engineer',
@@ -13,6 +14,7 @@ const paths = await packager({
   asar: true,
   overwrite: true,
   prune: true,
+  afterCopy:[async({buildPath})=>{await copyFile(resolve('LICENSE'),join(buildPath,'LICENSE'));}],
   ignore: (path) => path !== '' &&
     !/^\/(?:dist(?:\/|$)|node_modules(?:\/|$)|package\.json$|LICENSE$)/.test(path),
 });
