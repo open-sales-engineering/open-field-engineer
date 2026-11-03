@@ -78,6 +78,8 @@ test('groups every requested page, uses the sunflower and supports native keyboa
   await expect(page.locator('.brand-mark')).toHaveCount(0);
   expect(await page.locator('img.app-logo').evaluate((image)=>image instanceof HTMLImageElement&&image.complete&&image.naturalWidth>0)).toBe(true);
   const nav=page.getByRole('navigation',{name:'Main navigation'});
+  await expect(nav.locator(':scope > :nth-child(1)')).toHaveText('Overview');
+  await expect(nav.locator(':scope > :nth-child(2)')).toHaveText('Chat');
   for(const [section,names]of[
     ['Customers',['Accounts','Pipeline','Engagements','Follow-ups','RFI / RFP','Next steps','Drafts']],
     ['Product',['Product feedback','Release Radar']],
@@ -95,11 +97,21 @@ test('groups every requested page, uses the sunflower and supports native keyboa
     const group=nav.locator(`details[data-section="${section}"]`);
     await group.locator('summary').press('Enter');await expect(group).not.toHaveAttribute('open');
   }
-  for(const name of['Overview','Research assistant','Server tasks'])await expect(nav.getByRole('button',{name,exact:true})).toBeVisible();
+  for(const name of['Overview','Chat','Server tasks'])await expect(nav.getByRole('button',{name,exact:true})).toBeVisible();
+  await nav.getByRole('button',{name:'Chat',exact:true}).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading',{name:'Chat',exact:true})).toBeFocused();
+  await expect(page.getByRole('textbox',{name:'Assistant request',exact:true})).toBeVisible();
   await customers.locator('summary').press('Enter');
   await nav.getByRole('button',{name:'Accounts',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Accounts',exact:true})).toBeFocused();
   await expect(nav.locator('details[data-section="events"]')).not.toHaveAttribute('open');
+  await page.goto(`${backend.origin}/?view=assistant`);
+  await expect(page.getByRole('heading',{name:'Chat',exact:true})).toBeVisible();
+  await expect(page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Chat',exact:true})).toHaveAttribute('aria-current','page');
+  for(const group of await page.getByRole('navigation',{name:'Main navigation'}).locator('details').all())await group.locator('summary').click();
+  await page.mouse.move(1000,120);
+  await page.screenshot({path:'test-results/chat-navigation.png',animations:'disabled'});
 });
 test('keeps dark dialog/error contrast and captures the sunflower Settings UI',async({page,backend})=>{
   const errors:string[]=[];page.on('pageerror',(error)=>errors.push(error.message));

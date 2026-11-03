@@ -10,6 +10,7 @@ export const navigationGroups=[
 
 export const navigation=[
   {id:'overview',label:'Overview',icon:LayoutDashboard,description:'Evidence, progress, and the next decision.'},
+  {id:'assistant',label:'Chat',icon:MessageSquare,description:'Long-running research across permitted tools and dedicated workspaces.'},
   {id:'accounts',label:'Accounts',icon:Building2,section:'customers',description:'Customer goals and technical working context.'},
   {id:'pipeline',label:'Pipeline',icon:TrendingUp,section:'customers',description:'Track opportunities from discovery to decision.'},
   {id:'engagements',label:'Engagements',icon:MessageSquare,section:'customers',description:'Recorded conversations become reusable evidence.'},
@@ -26,7 +27,6 @@ export const navigation=[
   {id:'cfp',label:'CFP suggestions',icon:FileText,section:'events',description:'Private, source-backed calls for proposals and reviewable talk ideas.'},
   {id:'tasks',label:'Next steps',icon:ListChecks,section:'customers',description:'Keep the next action visible and owned.'},
   {id:'drafts',label:'Drafts',icon:FileText,section:'customers',description:'Saved playbook output, ready for human review.'},
-  {id:'assistant',label:'Research assistant',icon:ArrowRight,description:'Long-running research across permitted tools and dedicated workspaces.'},
   {id:'runs',label:'Server tasks',icon:ListChecks,description:'Durable tasks, progress, approvals and results.'},
   {id:'settings',label:'Settings',icon:Settings2,section:'meta',description:'Your model, your keys, your integration choices.'},
 ]as const;

@@ -24,6 +24,8 @@ and CFP suggestions. Meta contains Memory and Settings.
 Activate a section heading with Enter or Space to expand/collapse it; collapsed
 links leave the Tab order. Other workspaces remain available outside these
 groups. Groups start expanded and keep their current state while navigating.
+**Chat** is a top-level destination directly below **Overview**, outside all
+collapsible sections.
 
 ## CFP suggestions
 
@@ -51,14 +53,14 @@ also appear in your Drafts. Nothing is submitted and no organizer is contacted.
 A model provider plus suitable read-only research integration is required;
 there is no model-only or unconfigured-web-search fallback.
 
-## Integrations and research
+## Chat and integrations
 
 Slack and GitHub have built-in MCP endpoint presets. Any compatible Streamable
 HTTP MCP can be added, discovered and explicitly permitted. Tool selection is
 searchable and supports allowing all supported tools. Only enabled connections
 are available to research; each external call still requires exact approval.
 
-The Research assistant can work within a selected customer or the authorized
+Chat can work within a selected customer or the authorized
 shared business workspace. It can inspect customer records, shared Markdown,
 reviewed RFI answers, work memory and the current user's cached calendar.
 Private Career records are not accessible to general research.
