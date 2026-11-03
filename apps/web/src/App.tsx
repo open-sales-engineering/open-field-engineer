@@ -241,7 +241,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
   async function runAssistant() {
     if (active) return;
     if (!providerId || !prompt.trim()) { setNotice({ error: true, message: 'Choose a model provider and enter a request.' }); return; }
-    const chosen=state.providers.find((row)=>row.id===providerId)?.toolsEnabled===false?[]:allTools?state.connectors.filter((row)=>row.enabled&&(row.kind==='mcp'||row.kind==='issues')).map((row)=>row.id):connectorIds;
+    const chosen=state.providers.find((row)=>row.id===providerId)?.toolsEnabled===false?[]:allTools?state.connectors.filter((row)=>row.enabled&&(row.kind==='mcp'||row.kind==='api'||row.kind==='issues')).map((row)=>row.id):connectorIds;
     if(chosen.length>20){setNotice({error:true,message:'Select at most 20 integrations for one research run.'});return;}
     const request = {
       runId: crypto.randomUUID(), threadId: threadId ?? crypto.randomUUID(), accountId, providerId,

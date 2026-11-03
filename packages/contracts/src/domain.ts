@@ -59,6 +59,8 @@ export const crmProposalSchema=z.object({
   id:z.uuid(),accountId:z.uuid(),connectorId:z.uuid(),status:z.enum(['pending','applied','discarded']),
   candidates:z.array(crmCandidateSchema).max(30),createdAt:z.string(),
 });
+export const integrationExecutionSchema=z.object({transport:z.enum(['api','mcp']),connectorId:z.uuid(),operationName:z.string().min(1).max(200)});
+export type IntegrationExecution=z.infer<typeof integrationExecutionSchema>;
 const ticketFieldPath=z.string().max(500).refine(value=>!value||value.split('.').length<=20&&value.split('.').every(key=>/^(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+)$/.test(key)&&!['__proto__','prototype','constructor'].includes(key)),'Use dot-separated field names without prototype keys.');
 const zendeskId=z.string().regex(/^[1-9][0-9]{0,19}$/,'Use a positive Zendesk ID.');
 export const ticketSourceProfileSchema=z.object({
@@ -86,6 +88,7 @@ export const zendeskTicketSchema=z.object({
 });
 export const ticketSnapshotSchema=z.object({
   runId:id,fetchedAt:z.iso.datetime(),tickets:z.array(zendeskTicketSchema).max(500),coverage:z.string().max(1000),
+  execution:integrationExecutionSchema.optional(),
 });
 export const ticketSourceSchema=z.object({
   id,accountId:id,version:z.number().int().positive(),profile:ticketSourceProfileSchema,snapshot:ticketSnapshotSchema.nullable(),

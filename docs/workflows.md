@@ -55,6 +55,12 @@ there is no model-only or unconfigured-web-search fallback.
 
 ## Chat and integrations
 
+Native Slack/GitHub/Zendesk and custom JSON REST API connections coexist with
+MCP. For explicitly paired equivalent operations, API is preferred; API-only
+and MCP-only capabilities remain available. An API error never causes an MCP
+retry. Review the actual transport/request at approval. See
+[API setup and operation pairings](integrations.md).
+
 Slack and GitHub have built-in MCP endpoint presets. Any compatible Streamable
 HTTP MCP can be added, discovered and explicitly permitted. Tool selection is
 searchable and supports allowing all supported tools. Only enabled connections
@@ -112,12 +118,13 @@ opportunity synchronization and CRM account-team writes are not built in.
 ## Zendesk tickets
 
 Open **Customers > Tickets** and select a **Working account**. In Settings,
-add your existing trusted Zendesk **Streamable HTTP MCP** server, authenticate,
-discover its actual tools and explicitly allow a structured, declared read-only
-ticket lookup. The app does not guess a Zendesk MCP endpoint, tool name or
-authentication scheme, and does not use a native Zendesk API connection.
+add Zendesk API, a custom JSON REST definition, or your trusted Zendesk
+**Streamable HTTP MCP** server. Review and explicitly allow a structured,
+declared-read-only ticket lookup. Both connections can coexist; paired
+equivalent operations prefer API. The app does not guess an MCP endpoint,
+tool name, vendor tenant or authentication scheme.
 
-Save that customer's source mapping: the MCP connection/tool, HTTPS Zendesk site
+Save that customer's source mapping: the API/MCP connection/operation, HTTPS Zendesk site
 origin, numeric Zendesk organization ID, actual lookup argument name and its
 number/text format. Search tools can instead receive a Zendesk query built
 from an explicitly supplied exact organization name; the numeric ID is still
@@ -139,7 +146,7 @@ scope is used; additional JSON arguments cannot override its scope argument.
 Source mapping, customer or connection changes block stale work. Denial,
 failure or cancellation never replaces a good snapshot with an empty success.
 
-Each snapshot contains **one explicitly approved MCP response**, up to 500
+Each snapshot contains **one explicitly approved integration response**, up to 500
 tickets and 500 KB. It is not an exhaustive inventory: there is no automatic
 pagination or archive discovery. Supply documented page/cursor/limit arguments
 under **Response mapping and page arguments**, save, then fetch that page.

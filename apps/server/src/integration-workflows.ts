@@ -4,12 +4,13 @@ import {accountSchema,type RunRequest,type RunEvent} from '@ofe/contracts';
 import {WorkspaceRepository} from './repository.js';
 import {CredentialResolver} from './credentials.js';
 import {openExternalTools} from './connectors.js';
-import {boundedText,type ExposedTool} from './context.js';
+import {boundedText,resolveInvocation,type ExposedTool} from './context.js';
 import {OperationError} from './errors.js';
 import {requireWrite} from './database.js';
 import {crmCandidateSchema as candidateSchema,crmProposalSchema as integrationProposalSchema} from '@ofe/contracts/domain';
 import {sourceField as atPath} from './source-fields.js';
 import {TicketService} from './tickets.js';
+import type {IntegrationExecution} from '@ofe/contracts/domain';
 
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export class IntegrationWorkflowService{
@@ -19,7 +20,7 @@ export class IntegrationWorkflowService{
     requireWrite(this.repository.principal);
     if(!request.integration)throw new OperationError('OFE_INTEGRATION','Choose an MCP server and tool.');
     const config=await this.repository.getConnector(request.integration.connectorId);
-    if(!config||config.kind!=='mcp'||!config.enabled)throw new OperationError('OFE_INTEGRATION','The selected MCP server is unavailable or disabled.',409);
+    if(!config||!['mcp','api'].includes(config.kind)||!config.enabled)throw new OperationError('OFE_INTEGRATION','The selected MCP/API connection is unavailable or disabled.',409);
     if(!config.allowedTools.includes(request.integration.toolName))throw new OperationError('OFE_TOOL_PERMISSION','The selected tool has not been allowed for this connection.',403);
     if(request.workflow==='crm-enrich'){
       if(!request.accountId||!request.integration.lookupParameter||!request.integration.mapping)throw new OperationError('OFE_CRM_SCOPE','CRM enrichment requires a selected account, lookup parameter and observed field mapping.');
@@ -67,9 +68,9 @@ export class IntegrationWorkflowService{
       await client.query("INSERT INTO audit_events(workspace_id,user_id,action,target_id) VALUES($1,$2,$3,$4)",[this.repository.principal.workspaceId,this.repository.principal.user.id,decision.action==='apply'?'crm.enrichment.applied':'crm.enrichment.discarded',id]);
     },true);
   }
-  async saveResult(request:RunRequest,context:Awaited<ReturnType<IntegrationWorkflowService['prepare']>>,output:string){
+  async saveResult(request:RunRequest,context:Awaited<ReturnType<IntegrationWorkflowService['prepare']>>,output:string,execution?:IntegrationExecution){
     if('ticketSource'in context){
-      await new TicketService(this.repository).complete(request,context,output);return;
+      await new TicketService(this.repository).complete(request,context,output,execution);return;
     }
     let proposalId:string|undefined;
     await this.repository.transaction(async(client)=>{
@@ -99,7 +100,7 @@ export class IntegrationWorkflowService{
         proposalId=randomUUID();
         await client.query('INSERT INTO integration_proposals(workspace_id,user_id,id,account_id,connector_id,base_account_hash,body) VALUES($1,$2,$3,$4,$5,$6,$7)',[this.repository.principal.workspaceId,this.repository.principal.user.id,proposalId,context.account.id,context.config.id,digest(context.account),{candidates}]);
       }
-      await client.query("UPDATE jobs SET status='completed',result=$4,progress=$5,updated_at=now() WHERE workspace_id=$1 AND user_id=$2 AND id=$3",[this.repository.principal.workspaceId,this.repository.principal.user.id,request.runId,proposalId?{proposalId}:{toolOutput:boundedText(output)},proposalId?'CRM enrichment ready for review':'MCP tool completed']);
+      await client.query("UPDATE jobs SET status='completed',result=$4,progress=$5,updated_at=now() WHERE workspace_id=$1 AND user_id=$2 AND id=$3",[this.repository.principal.workspaceId,this.repository.principal.user.id,request.runId,proposalId?{proposalId,execution}:{toolOutput:boundedText(output),execution},proposalId?'CRM enrichment ready for review':'Integration operation completed']);
     },true);
   }
 }
@@ -113,25 +114,27 @@ export class IntegrationRunner{
   async run(request:RunRequest){
     const context=await this.service.prepare(request);
     const signal=AbortSignal.any([this.controller.signal,AbortSignal.timeout(300_000)]);
-    await this.emit({runId:request.runId,type:'progress',message:'Connecting the selected MCP lookup...'});
+    await this.emit({runId:request.runId,type:'progress',message:'Preparing the selected integration operation...'});
     const toolName='ticketSource'in context?context.ticketSource.profile.toolName:request.integration!.toolName;
     const session=await openExternalTools([{...context.config,allowedTools:[toolName]}],new CredentialResolver(this.service.repository),signal);
-    let output:string;
+    let output:string;let execution:IntegrationExecution|undefined;
     try{
-      const tool=session.tools[0];if(!tool)throw new OperationError('OFE_TOOL_PERMISSION','The selected MCP tool is unavailable.',409);
+      const selected=session.tools[0];if(!selected)throw new OperationError('OFE_TOOL_PERMISSION','The selected integration operation is unavailable.',409);
+      const {tool,argumentsValue}=await resolveInvocation(selected,context.args,signal);
+      execution={transport:tool.transport??'mcp',connectorId:tool.connectorId??context.config.id,operationName:tool.operationName??tool.displayName??tool.name};
       if(request.workflow==='zendesk-tickets'&&!tool.readOnlyHint)throw new OperationError('OFE_TICKET_READ_TOOL','Ticket fetching requires a live, declared read-only MCP tool.',403);
       if(Buffer.byteLength(JSON.stringify(context.args))>12_000)throw new OperationError('OFE_TOOL_ARGUMENTS','Tool arguments exceed the allowed budget.');
-      await this.approve(tool,context.args,signal);
+      await this.approve(tool,argumentsValue,signal);
       if('ticketSource'in context){
         const current=await this.service.prepare(request);
         if(current.account?.updatedAt!==context.account.updatedAt)throw new OperationError('OFE_TICKET_STALE','The customer changed while waiting for approval. Fetch again against its current record.',409);
       }
       signal.throwIfAborted();
       await this.emit({runId:request.runId,type:'progress',message:'Reading the explicitly approved source...'});
-      output=await tool.execute(context.args,signal);
+      output=await tool.execute(argumentsValue,signal);
       if(Buffer.byteLength(output)>500_000)throw new OperationError(request.workflow==='zendesk-tickets'?'OFE_TICKET_SIZE':'OFE_CRM_SIZE','The source response is too large. Narrow the lookup.',413);
     }finally{await session.close();}
     signal.throwIfAborted();
-    await this.service.saveResult(request,context,output);
+    await this.service.saveResult(request,context,output,execution);
   }
 }

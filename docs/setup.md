@@ -113,7 +113,14 @@ settings fail explicitly. Anthropic thinking needs at least 1,536 output tokens.
 Context-only models can disable function calling. See AI customization for
 workflow instructions, model-tier mappings and bounded research budgets.
 
-## MCP ecosystem
+## API and MCP ecosystem
+
+Settings supports native Slack/GitHub/Zendesk API connections and reviewed
+Generic JSON REST definitions alongside MCP. Add credentials, review/permit
+operations and enable. Explicitly paired equivalent operations choose API
+before approval; API failures never retry through MCP.
+See [integration setup, supported operations and routing](integrations.md).
+Google/Outlook APIs remain in their dedicated calendar flow below.
 
 The app ships public Slack and GitHub MCP presets, not organization/repository
 defaults:

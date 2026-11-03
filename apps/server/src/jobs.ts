@@ -165,7 +165,7 @@ export class JobService {
   }
   private async approve(repository:WorkspaceRepository,request:RunRequest,tool:ExposedTool,args:Record<string,unknown>,signal:AbortSignal){
     const callId=randomUUID();
-    await this.event(repository,{runId:request.runId,type:'approval',callId,tool:tool.displayName??tool.name,connector:tool.connectorLabel??'External MCP',arguments:JSON.stringify(args,null,2)});
+    await this.event(repository,{runId:request.runId,type:'approval',callId,tool:tool.displayName??tool.name,connector:tool.connectorLabel??'External integration',arguments:JSON.stringify(tool.preview?.(args)??args,null,2)});
     const deadline=Date.now()+60_000;
     while(Date.now()<deadline){
       signal.throwIfAborted();

@@ -16,6 +16,8 @@ See [architecture](docs/architecture.md) and [development](docs/development.md).
 - Core mutations are transactional and return a revisioned app snapshot; dedicated
   workspaces use typed, versioned responses with optimistic conflict checks.
 - External tool execution requires approval for that exact job and call.
+- Prefer API for explicitly paired equivalent operations; preserve MCP-only capabilities.
+  Never retry an API failure through MCP. See [integration routing](docs/integrations.md).
 - Jobs survive client navigation/disconnection and remain cancellable by their owner.
 - Run `npm run check` and the relevant browser/desktop tests before submitting code.
 - Tests use isolated PostgreSQL databases, temporary folders and synthetic fixtures.

@@ -1,9 +1,10 @@
 import {randomUUID} from 'node:crypto';
+import {isDeepStrictEqual} from 'node:util';
 import {z} from 'zod';
 import type {PoolClient} from 'pg';
 import {accountSchema,connectorConfigSchema,type RunRequest} from '@ofe/contracts';
 import {discoveredToolSchema} from '@ofe/contracts/runtime';
-import {ticketSourceProfileSchema,ticketSourceSchema,ticketSourceSaveSchema,ticketSnapshotSchema,zendeskTicketSchema,type TicketSourceProfile} from '@ofe/contracts/domain';
+import {ticketSourceProfileSchema,ticketSourceSchema,ticketSourceSaveSchema,ticketSnapshotSchema,zendeskTicketSchema,type TicketSourceProfile,type IntegrationExecution} from '@ofe/contracts/domain';
 import {WorkspaceRepository,sameConfigurationTarget} from './repository.js';
 import {requireWrite} from './database.js';
 import {OperationError} from './errors.js';
@@ -65,9 +66,9 @@ export class TicketService{
   }
   private async connection(client:PoolClient,id:string,toolName?:string){
     const rows=await client.query("SELECT body,discovered_tools FROM configurations WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND kind='connector'",[...this.scope(),id]);
-    if(!rows.rowCount)throw new OperationError('OFE_NOT_FOUND','Zendesk MCP connection not found for this user.',404);
+    if(!rows.rowCount)throw new OperationError('OFE_NOT_FOUND','Zendesk integration connection not found for this user.',404);
     const config=connectorConfigSchema.parse(rows.rows[0]?.body);
-    if(config.kind!=='mcp'||!config.enabled)throw new OperationError('OFE_TICKET_CONNECTION','Select an enabled MCP connection in Settings.',409);
+    if(!['mcp','api'].includes(config.kind)||!config.enabled)throw new OperationError('OFE_TICKET_CONNECTION','Select an enabled API or MCP connection in Settings.',409);
     const tools=z.array(discoveredToolSchema).parse(rows.rows[0]?.discovered_tools).filter(tool=>config.allowedTools.includes(tool.name)&&tool.readOnlyHint&&!tool.destructiveHint&&!tool.unsupportedReason);
     if(toolName&&!tools.some(tool=>tool.name===toolName))throw new OperationError('OFE_TICKET_READ_TOOL','Choose an explicitly allowed, declared read-only ticket lookup tool. Rediscover and review changed tools in Settings.',403);
     return{config,tools};
@@ -125,11 +126,11 @@ export class TicketService{
       return{config,account,args:ticketArguments(ticketSource.profile),ticketSource};
     });
   }
-  async complete(request:RunRequest,context:Awaited<ReturnType<TicketService['prepare']>>,output:string){
+  async complete(request:RunRequest,context:Awaited<ReturnType<TicketService['prepare']>>,output:string,execution?:IntegrationExecution){
     const tickets=readTickets(context.ticketSource.profile,output);
     const snapshot=ticketSnapshotSchema.parse({
-      runId:request.runId,fetchedAt:new Date().toISOString(),tickets,
-      coverage:'One explicitly approved MCP response; not an exhaustive Zendesk inventory. No automatic pagination. Archived or unreturned tickets may be missing.',
+      runId:request.runId,fetchedAt:new Date().toISOString(),tickets,execution,
+      coverage:'One explicitly approved integration response; not an exhaustive Zendesk inventory. No automatic pagination. Archived or unreturned tickets may be missing.',
     });
     await this.repository.transaction(async client=>{
       requireWrite(this.repository.principal);
@@ -138,7 +139,7 @@ export class TicketService{
       const account=await this.account(client,context.account.id);
       if(account.updatedAt!==context.account.updatedAt)throw new OperationError('OFE_TICKET_STALE','The customer changed during fetching. Fetch again against its current record.',409);
       const {config}=await this.connection(client,context.config.id,context.ticketSource.profile.toolName);
-      if(!sameConfigurationTarget(config,context.config))throw new OperationError('OFE_TICKET_STALE','The source connection changed during fetching. Review it before retrying.',409);
+      if(!sameConfigurationTarget(config,context.config)||!isDeepStrictEqual(config.apiAlternatives,context.config.apiAlternatives))throw new OperationError('OFE_TICKET_STALE','The source connection or API routing changed during fetching. Review it before retrying.',409);
       const result=await client.query(`
         UPDATE ticket_sources SET snapshot=$6,version=version+1,updated_at=now()
         WHERE workspace_id=$1 AND user_id=$2 AND account_id=$3 AND id=$4 AND version=$5 RETURNING id

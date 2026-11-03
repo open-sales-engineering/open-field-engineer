@@ -11,8 +11,9 @@ Research across permitted MCP tools with durable tasks and scoped memory.
 
 Bring OpenAI, Anthropic, Gemini, or an OpenAI-compatible endpoint, including
 local model servers. No vendor sign-in or proprietary agent runtime is required.
-Slack and GitHub have built-in MCP presets. Generic integrations require
-discovery, tool selection and exact per-call approval. Team login supports
+Slack, GitHub and Zendesk have native API operations; custom JSON REST and MCP
+connections coexist with API-first operation pairings and exact per-call approval.
+Slack and GitHub also have MCP presets. Team login supports
 password accounts and registered OpenID Connect/SSO.
 
 ```sh
@@ -29,6 +30,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 
 - [Setup and provider keys](docs/setup.md)
 - [Using the workbench](docs/workflows.md)
+- [API-first integrations and MCP](docs/integrations.md)
 - [Architecture and safety boundaries](docs/architecture.md)
 - [Development, checks and packaging](docs/development.md)
 - [Privacy and current limits](docs/privacy.md)

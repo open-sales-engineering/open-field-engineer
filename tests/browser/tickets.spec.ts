@@ -36,7 +36,7 @@ test('configures a discovered Zendesk source, approves the read and preserves se
   await customerMenu.getByRole('button',{name:'Tickets',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Choose a customer for support tickets'})).toBeVisible();
   await page.getByRole('combobox',{name:'Working account',exact:true}).selectOption(accountId);
-  await page.getByRole('combobox',{name:'Zendesk MCP connection',exact:true}).selectOption(connectorId);
+  await page.getByRole('combobox',{name:'Zendesk connection',exact:true}).selectOption(connectorId);
   const tools=page.getByRole('combobox',{name:'Allowed ticket lookup tool',exact:true});
   await tools.selectOption('fixture_read');await expect(tools.getByRole('option',{name:'fixture_write',exact:true})).toHaveCount(0);
   await page.getByLabel('Zendesk site URL',{exact:true}).fill('https://support.example.test');

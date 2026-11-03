@@ -42,7 +42,14 @@ Use an empty findings array if checked sources contain no qualifying CFPs. Do no
   tools(tools:ExposedTool[]):ExposedTool[]{
     const reads=tools.filter((tool)=>tool.readOnlyHint===true);
     if(!reads.length)throw new OperationError('OFE_CFP_READ_TOOLS','CFP research requires selected tools explicitly declared read-only by a trusted integration. Discover and review its tool selection in Settings.',403);
-    return reads.map((tool)=>({...tool,execute:async(args,signal)=>{
+    return reads.map(tool=>this.observe(tool));
+  }
+  private observe(tool:ExposedTool):ExposedTool{
+    return{...tool,resolve:tool.resolve?async(args,signal)=>{
+      const actual=await tool.resolve!(args,signal);
+      if(!actual.tool.readOnlyHint)throw new OperationError('OFE_CFP_READ_TOOLS','CFP research cannot resolve a source read to a writing operation.',403);
+      return{...actual,tool:this.observe(actual.tool)};
+    }:undefined,execute:async(args,signal)=>{
       const result=await tool.execute(args,signal);
       if(Buffer.byteLength(result)>500_000)throw new OperationError('OFE_CFP_SOURCE_LIMIT','The CFP source exceeds 500 KB. Narrow the research query.',413);
       const fragments=[result];
@@ -67,7 +74,7 @@ Use an empty findings array if checked sources contain no qualifying CFPs. Do no
       }
       this.evidence.push({fragments,urls});
       return result;
-    }}));
+    }};
   }
   report(text:string){
     if(!this.evidence.length)throw new OperationError('OFE_CFP_EVIDENCE','No approved source read completed. CFP research cannot save model-only suggestions.',502);

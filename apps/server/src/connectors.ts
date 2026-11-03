@@ -3,13 +3,17 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import {isDeepStrictEqual} from 'node:util';
-import type { ConnectorConfig, DiscoveredTool } from '@ofe/contracts';
+import {connectorConfigSchema,type ConnectorConfig,type DiscoveredTool} from '@ofe/contracts';
 import {discoveredToolSchema} from '@ofe/contracts/runtime';
 import type { ExposedTool } from './context.js';
 import { CredentialResolver } from './credentials.js';
 import { logFailure, OperationError } from './errors.js';
 import { requestJson } from './providers.js';
 import { McpOAuthProvider } from './mcp-oauth.js';
+import {apiToolMetadata,apiTools} from './api-tools.js';
+import {withApiAlternative} from './api-routing.js';
+import {requireWrite} from './database.js';
+import {sameConfigurationTarget} from './repository.js';
 
 export interface ToolSession {
   tools: ExposedTool[];
@@ -91,6 +95,7 @@ export async function discoverTools(
   credentials: CredentialResolver,
   signal: AbortSignal,
 ): Promise<DiscoveredTool[]> {
+  if(config.kind==='api')return apiToolMetadata(config);
   if (config.kind === 'issues') {
     return [{ name: 'read_issues', description: 'Read the first 30 issues in the configured repository. No writes or cross-repository search.', readOnlyHint: true }];
   }
@@ -121,15 +126,52 @@ export async function openExternalTools(
     for (const result of failed) if (result.status === 'rejected') logFailure('MCP session cleanup', result.reason);
     if (failed.length) throw new OperationError('OFE_MCP_CLEANUP', 'A connector could not be disconnected cleanly. Restart the app before retrying.');
   }
+  async function currentMcp(config:ConnectorConfig,name:string){
+    const row=(await credentials.repository.configurations()).find(item=>item.kind==='connector'&&item.id===config.id);
+    requireWrite(credentials.repository.principal);
+    const parsed=row?connectorConfigSchema.parse(row.body):undefined;
+    if(!parsed||!parsed.enabled||!parsed.allowedTools.includes(name)||!sameConfigurationTarget(parsed,config)||!isDeepStrictEqual(parsed.apiAlternatives,config.apiAlternatives))throw new OperationError('OFE_MCP_CHANGED','The MCP connection, permission or transport routing changed. Review it before retrying.',409);
+    const metadata=row?.discovered_tools.map(value=>discoveredToolSchema.parse(value)).find(value=>value.name===name);
+    if(!isDeepStrictEqual(metadata,reviewed.get(config.id)?.find(value=>value.name===name)))throw new OperationError('OFE_MCP_CHANGED','The reviewed MCP operation changed. Review it again before execution.',409);
+  }
+  function liveTool(config:ConnectorConfig,session:Awaited<ReturnType<typeof connectMcp>>,allowedName:string,index:number,toolIndex:number):ExposedTool{
+    const tool=session.tools.find(item=>item.name===allowedName);
+    if(!tool)throw new OperationError('OFE_MCP_PERMISSION','A previously allowed tool is no longer exposed by this MCP server. Review the tool list in Settings.');
+    const previous=reviewed.get(config.id)?.find(item=>item.name===allowedName);
+    if(!previous||!isDeepStrictEqual(previous,JSON.parse(JSON.stringify(toolMetadata(tool)))))throw new OperationError('OFE_MCP_CHANGED','A selected remote tool changed its schema, description or permission hints. Discover and explicitly review the connection again before running it.',409);
+    if(tool.execution?.taskSupport==='required')throw new OperationError('OFE_MCP_TASKS','A selected MCP tool requires task-based execution, which is not supported. Unselect that tool in Settings.');
+    return{
+      name:`mcp_${index}_${toolIndex}`,displayName:tool.name,operationName:tool.name,transport:'mcp',
+      description:`${config.label}: ${tool.name}. ${(tool.description??'').slice(0,1500)} Requires user approval.`,
+      parameters:tool.inputSchema,connectorId:config.id,connectorLabel:config.label,requiresApproval:true,
+      readOnlyHint:tool.annotations?.readOnlyHint===true&&tool.annotations?.destructiveHint!==true,
+      execute:async(args,callSignal)=>{
+        await currentMcp(config,allowedName);callSignal.throwIfAborted();
+        try{
+          const result=CallToolResultSchema.parse(await session.client.callTool({name:tool.name,arguments:args},CallToolResultSchema,{signal:callSignal,timeout:30_000}));
+          if(result.isError)throw new OperationError('OFE_MCP_TOOL','The MCP tool reported a failure. Inspect the server logs before retrying.');
+          if(result.structuredContent)return JSON.stringify(result.structuredContent);
+          const text=result.content.filter(block=>block.type==='text').map(block=>block.text).join('\n');
+          if(text)return text;
+          throw new OperationError('OFE_MCP_CONTENT','The MCP tool returned no supported text or structured content.');
+        }catch(error){if(callSignal.aborted)callSignal.throwIfAborted();if(error instanceof OperationError)throw error;throw connectorFailure(error);}
+      },
+    };
+  }
   try {
     for (const [index, config] of configs.entries()) {
       signal.throwIfAborted();
-      if(config.kind!=='mcp'&&config.kind!=='issues')throw new OperationError('OFE_CONNECTOR_KIND','Native calendar connections are available only through dedicated calendar workflows.',403);
+      if(config.kind!=='mcp'&&config.kind!=='issues'&&config.kind!=='api')throw new OperationError('OFE_CONNECTOR_KIND','Native calendar connections are available only through dedicated calendar workflows.',403);
       if (!config.enabled) throw new OperationError('OFE_CONNECTOR_DISABLED', 'A selected connector is disabled. Enable it in Settings or remove it from this run.');
-      const key = config.authMode === 'oauth' ? undefined : await credentials.providerKey(config);
+      if(config.kind==='api'){
+        const native=await apiTools(config,credentials);
+        tools.push(...native.map((tool,toolIndex)=>({...tool,name:`api_${index}_${toolIndex}`})));
+        continue;
+      }
       if (config.kind === 'issues') {
+        const key=config.authMode==='oauth'?undefined:await credentials.providerKey(config);
         tools.push({
-          name: `issues_${index}`, displayName: 'Read repository issues', description: `Read issues from ${config.repository}. Covers the first 30 issues; no writes.`,
+          name: `issues_${index}`,operationName:'read_issues',transport:'api', displayName: 'Read repository issues', description: `Read issues from ${config.repository}. Covers the first 30 issues; no writes.`,
           parameters: {
             type: 'object',
             properties: { state: { type: 'string', enum: ['open', 'closed', 'all'] }, query: { type: 'string', maxLength: 200 } },
@@ -157,38 +199,23 @@ export async function openExternalTools(
         continue;
       }
       if (!config.allowedTools.length) throw new OperationError('OFE_MCP_PERMISSION', 'No MCP tools have been allowed for this connector. Discover and select tools in Settings.');
-      const session = await connectMcp(config, credentials, signal);
-      sessions.push(session);
+      let connecting:Promise<Awaited<ReturnType<typeof connectMcp>>>|undefined;
+      const live=()=>{
+        connecting??=connectMcp(config,credentials,signal).then(session=>{sessions.push(session);return session;});
+        return connecting;
+      };
       for (const [toolIndex, allowedName] of config.allowedTools.entries()) {
-        const tool = session.tools.find((item) => item.name === allowedName);
-        if (!tool) throw new OperationError('OFE_MCP_PERMISSION', 'A previously allowed tool is no longer exposed by this MCP server. Review the tool list in Settings.');
-        const previous=reviewed.get(config.id)?.find((item)=>item.name===allowedName);
-        if(!previous||!isDeepStrictEqual(previous,JSON.parse(JSON.stringify(toolMetadata(tool)))))throw new OperationError('OFE_MCP_CHANGED','A selected remote tool changed its schema, description or permission hints. Discover and explicitly review the connection again before running it.',409);
-        if (tool.execution?.taskSupport === 'required') throw new OperationError('OFE_MCP_TASKS', 'A selected MCP tool requires task-based execution, which is not supported. Unselect that tool in Settings.');
-        tools.push({
-          name: `mcp_${index}_${toolIndex}`,
-          displayName: tool.name,
-          description: `${config.label}: ${tool.name}. ${(tool.description ?? '').slice(0, 1500)} Requires user approval.`,
-          parameters: tool.inputSchema,
-          connectorId: config.id, connectorLabel: config.label, requiresApproval: true,
-          readOnlyHint:tool.annotations?.readOnlyHint===true&&tool.annotations?.destructiveHint!==true,
-          execute: async (args, callSignal) => {
-            try {
-              const result = CallToolResultSchema.parse(await session.client.callTool(
-                { name: tool.name, arguments: args }, CallToolResultSchema, { signal: callSignal, timeout: 30_000 },
-              ));
-              if (result.isError) throw new OperationError('OFE_MCP_TOOL', 'The MCP tool reported a failure. Inspect the server logs before retrying.');
-              if (result.structuredContent) return JSON.stringify(result.structuredContent);
-              const text = result.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n');
-              if (text) return text;
-              throw new OperationError('OFE_MCP_CONTENT', 'The MCP tool returned no supported text or structured content.');
-            } catch (error) {
-              if (callSignal.aborted) callSignal.throwIfAborted();
-              if (error instanceof OperationError) throw error;
-              throw connectorFailure(error);
-            }
-          },
-        });
+        const previous=reviewed.get(config.id)?.find(item=>item.name===allowedName);
+        if(!previous?.inputSchema||previous.unsupportedReason)throw new OperationError('OFE_MCP_CHANGED','A selected MCP operation lacks a reviewed input schema. Discover and review it again.',409);
+        const logical:ExposedTool={
+          name:`mcp_${index}_${toolIndex}`,operationName:allowedName,displayName:allowedName,transport:'mcp',
+          description:`${config.label}: ${allowedName}. ${previous.description} Requires exact approval.`,
+          parameters:previous.inputSchema,connectorId:config.id,connectorLabel:config.label,requiresApproval:true,
+          readOnlyHint:previous.readOnlyHint&&!previous.destructiveHint,
+          resolve:async(args,callSignal)=>{callSignal.throwIfAborted();await currentMcp(config,allowedName);return{tool:liveTool(config,await live(),allowedName,index,toolIndex),argumentsValue:args};},
+          execute:()=>{throw new OperationError('OFE_API_ROUTE_REQUIRED','Resolve the selected transport before execution.',403);},
+        };
+        tools.push(withApiAlternative(logical,config,credentials));
       }
     }
     if (tools.length > 20_000) throw new OperationError('OFE_TOOL_LIMIT', 'The selected integration catalog exceeds 20,000 permitted tools. Narrow the configured integration scope.');

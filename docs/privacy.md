@@ -54,7 +54,13 @@ work is not replayed. Calendar writes have a separate confirmation/audit path
 and uncertain outcomes are explicit, with no automatic retry. Disconnecting
 deletes local tokens; external grants may need revocation at the provider.
 
-Zendesk ticket fetching uses your explicitly approved MCP read, without a model.
+Native/custom API and MCP connections coexist with per-operation API-first
+pairings. Approval shows the actual API URL/method/body without authentication
+headers. API errors never trigger a duplicate MCP attempt. Generic operation
+definitions require trusted endpoints and operator-controlled egress, not an
+assumption of a network sandbox.
+
+Zendesk ticket fetching uses your explicitly approved API/MCP read, without a model.
 Returned organization IDs must match the saved customer mapping. Snapshots are
 bounded single-response caches, not a live or exhaustive inventory. They remain
 private and are excluded from general Chat, automatic memory and core exports.

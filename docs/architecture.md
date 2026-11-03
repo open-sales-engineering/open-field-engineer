@@ -110,13 +110,21 @@ schemas, descriptions and annotations must match the reviewed catalog when a
 run connects. Rediscovery that changes the catalog clears old grants and
 disables the connection until reviewed; endpoint changes cannot carry old grants.
 
+Native and explicitly authored JSON REST operations use the same private
+credential, catalog-review, task and approval boundaries. Explicit MCP/API
+pairings resolve per operation before approval, pin the API target/catalog
+and preserve every argument. API-compatible variants prefer API without
+connecting MCP; genuinely unsupported/unconfigured API variants resolve a
+live-checked MCP call. API failures never trigger a second transport.
+See [integration contracts and limits](integrations.md).
+
 Calendar creation has a separate persisted preview/confirmation/audit path:
 fresh conflicts across connected calendars, no attendees, single-use dispatch,
 provider idempotency IDs, overlapping-write reservations and an explicit
 uncertain state. Uncertain actions are never automatically repeated; users can
 record a provider-verified outcome in action history.
 
-Zendesk ticket reads reuse direct MCP jobs without a model provider. A saved
+Zendesk ticket reads reuse direct integration jobs without a model provider. A saved
 owner/customer/connection binding supplies arguments and observed field paths.
 Only explicitly permitted, declared-read-only tools can be selected; the live
 catalog is still checked and each execution needs exact approval. Returned

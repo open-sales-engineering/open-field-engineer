@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import type {Workspace} from '@ofe/contracts';
-import {accountContext,boundedText,type ExposedTool} from './context.js';
+import {accountContext,boundedText,resolveInvocation,type ExposedTool} from './context.js';
 import {OperationError} from './errors.js';
 import {WorkspaceRepository} from './repository.js';
 import {MemoryService} from './memory.js';
@@ -80,7 +80,7 @@ export function toolCatalog(
 ):ExposedTool[]{
   const identity=z.object({connectorId:z.uuid(),toolName:z.string().min(1).max(200)}).strict();
   function selected(input:z.infer<typeof identity>){
-    const tool=external.find((row)=>row.connectorId===input.connectorId&&(row.displayName??row.name)===input.toolName);
+    const tool=external.find((row)=>row.connectorId===input.connectorId&&(row.operationName??row.displayName??row.name)===input.toolName);
     if(!tool)throw new OperationError('OFE_TOOL_PERMISSION','This tool is not in the live, explicitly permitted integration catalog.',403);
     return tool;
   }
@@ -92,20 +92,21 @@ export function toolCatalog(
       const data=z.object({query:z.string().max(200),offset:z.number().int().min(0).max(20000).default(0),limit:z.number().int().min(1).max(20).default(10)}).strict().parse(input);
       const terms=data.query.toLowerCase().split(/\W+/).filter(Boolean);
       const matches=external.filter((tool)=>!terms.length||terms.some((term)=>`${tool.displayName} ${tool.connectorLabel} ${tool.description}`.toLowerCase().includes(term)));
-      return JSON.stringify({total:matches.length,offset:data.offset,tools:matches.slice(data.offset,data.offset+data.limit).map((tool)=>({connectorId:tool.connectorId,connector:tool.connectorLabel,toolName:tool.displayName??tool.name,description:tool.description.slice(0,1000)}))});
+      return JSON.stringify({total:matches.length,offset:data.offset,tools:matches.slice(data.offset,data.offset+data.limit).map((tool)=>({connectorId:tool.connectorId,connector:tool.connectorLabel,toolName:tool.operationName??tool.displayName??tool.name,description:tool.description.slice(0,1000)}))});
     },
   },{
     name:'describe_connected_tool',description:'Read one permitted tool’s actual JSON input schema. Use the real connector UUID and remote tool name returned by search_connected_tools.',
     parameters:{type:'object',properties:identityFields,required:['connectorId','toolName'],additionalProperties:false},requiresApproval:false,
-    execute:(input)=>{const tool=selected(identity.parse(input));return JSON.stringify({connector:tool.connectorLabel,toolName:tool.displayName??tool.name,inputSchema:tool.parameters,requiresExactApproval:tool.requiresApproval});},
+    execute:(input)=>{const tool=selected(identity.parse(input));return JSON.stringify({connector:tool.connectorLabel,toolName:tool.operationName??tool.displayName??tool.name,inputSchema:tool.parameters,requiresExactApproval:tool.requiresApproval});},
   },{
     name:'execute_connected_tool',description:'Request one allowed external tool with exact arguments. Execution waits for explicit user approval of that real remote tool and argument object. Never implies permission for another call.',
     parameters:{type:'object',properties:{...identityFields,arguments:{type:'object',additionalProperties:true}},required:['connectorId','toolName','arguments'],additionalProperties:false},requiresApproval:false,
     execute:async(input,signal)=>{
       const data=identity.extend({arguments:z.record(z.string(),z.unknown())}).parse(input);
-      const tool=selected({connectorId:data.connectorId,toolName:data.toolName});
-      if(tool.requiresApproval)await approve(tool,data.arguments,signal);
-      signal.throwIfAborted();const result=await tool.execute(data.arguments,signal);used(tool);return result;
+      const chosen=selected({connectorId:data.connectorId,toolName:data.toolName});
+      const {tool,argumentsValue}=await resolveInvocation(chosen,data.arguments,signal);
+      if(tool.requiresApproval)await approve(tool,argumentsValue,signal);
+      signal.throwIfAborted();const result=await tool.execute(argumentsValue,signal);used(tool);return result;
     },
   }];
 }

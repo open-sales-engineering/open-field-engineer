@@ -9,8 +9,11 @@ import {
 import { Modal } from './Modal';
 import { Catalog } from './Catalog';
 import {AppearanceSettings} from './AppearanceSettings';
+import {CredentialFields} from './CredentialFields';
 const AiCustomization=lazy(()=>import('./AiCustomization'));
 const Operations=lazy(()=>import('./Operations'));
+const ApiIntegrationEditor=lazy(()=>import('./ApiIntegrationEditor'));
+const ApiRoutingEditor=lazy(()=>import('./ApiRoutingEditor'));
 
 export interface SettingsActions {
   saveProvider(input: ProviderSave): Promise<Result<AppState>>;
@@ -39,23 +42,6 @@ function keyDescription(config: ProviderSummary | ConnectorSummary): string {
   if (config.keyMode === 'none') return 'Keyless endpoint';
   if (!config.hasKey) return 'Key not available';
   return config.keyMode === 'stored' ? 'Server-encrypted key' : `Environment: ${config.keyEnv}`;
-}
-
-function CredentialFields({ mode, setMode, environment, setEnvironment, apiKey, setApiKey, stored, secure, busy, allowNone }: {
-  mode: ProviderConfig['keyMode']; setMode(mode: ProviderConfig['keyMode']): void;
-  environment: string; setEnvironment(value: string): void; apiKey: string; setApiKey(value: string): void;
-  stored: boolean; secure: boolean; busy: boolean; allowNone: boolean;
-}) {
-  return <>
-    <label>Credential source<select value={mode} disabled={busy} onChange={(event) => setMode(z.enum(['stored', 'environment', 'none']).parse(event.target.value))}>
-      <option value="stored" disabled={!secure}>Server-encrypted key</option><option value="environment">Server-allowlisted environment key (administrator only)</option>{allowNone && <option value="none">No key</option>}
-    </select></label>
-    {mode === 'stored' && <label>{stored ? 'Replace API key (leave blank to keep saved key)' : 'API key'}
-      <input type="password" autoComplete="new-password" spellCheck={false} value={apiKey} onChange={(event) => setApiKey(event.target.value)} required={!stored} disabled={busy} maxLength={4096} />
-    </label>}
-    {mode === 'environment' && <label>Environment variable name<input value={environment} onChange={(event) => setEnvironment(event.target.value)} pattern="[A-Z][A-Z0-9_]*" required maxLength={100} disabled={busy} /><span className="help">Set the variable before starting the app. Its value is never returned to the UI.</span></label>}
-    {!secure && <p className="help warning-text">Server credential encryption is unavailable. Contact the server administrator.</p>}
-  </>;
 }
 
 function ProviderEditor({ provider, secure, onSave, onClose }: {
@@ -220,6 +206,8 @@ function ToolSelection({ connector, tools, onSave, onClose }: {
 export function Settings({ state, actions }: { state: AppState; actions: SettingsActions }) {
   const [providerEditor, setProviderEditor] = useState<{ provider?: ProviderSummary }>();
   const [connectorEditor, setConnectorEditor] = useState<{ connector?: ConnectorSummary; preset?: 'slack' | 'github' }>();
+  const [apiEditor,setApiEditor]=useState<{connector?:ConnectorSummary;service?:NonNullable<ConnectorConfig['api']>['service']}>();
+  const [routing,setRouting]=useState<ConnectorSummary>();
   const [tools, setTools] = useState<{ connector: ConnectorSummary; tools: DiscoveredTool[] }>();
   const [models, setModels] = useState<{ provider: ProviderSummary; ids: string[] }>();
   const [pending, setPending] = useState('');
@@ -286,6 +274,10 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
     <section className="panel"><div className="panel-heading"><h3>Built-in MCP integrations</h3></div><div className="settings-content preset-grid">
       {mcpPresets.map((preset) => <article className="preset-card" key={preset.id}><h4>{preset.name}</h4><p>{preset.description}</p><code>{preset.url}</code><button className="button secondary" type="button" disabled={Boolean(pending)} onClick={() => setConnectorEditor({ preset: preset.id })}>Connect {preset.name} MCP</button></article>)}
     </div></section>
+    <section className="panel"><div className="panel-heading"><h3>API integrations / API-first routing</h3></div><div className="settings-content preset-grid">
+      {(['slack','github','zendesk','generic']as const).map(service=><article className="preset-card" key={service}><h4>{service==='generic'?'Custom JSON REST':`${service[0]!.toUpperCase()}${service.slice(1)} API`}</h4><p>{service==='generic'?'Declare reviewed REST operations for another service without an MCP server.':'Native operations with server-encrypted credentials and exact request approvals.'}</p><button className="button secondary" type="button" disabled={Boolean(pending)} onClick={()=>setApiEditor({service})}>{service==='generic'?'Add REST API':`Connect ${service==='github'?'GitHub':service==='zendesk'?'Zendesk':'Slack'} API`}</button></article>)}
+      <p className="help">Keep both connections. Use API-first pairings on an MCP connection for equivalent operations. Unsupported API variants remain MCP-only; API failures never trigger a second transport. Google/Outlook APIs remain in Work Week; release feeds already use HTTP directly.</p>
+    </div></section>
     <section className="panel"><div className="panel-heading"><div><span className="eyebrow">Bring your own model</span><h3>Model providers</h3></div><button className="button" type="button" disabled={Boolean(pending)} onClick={() => setProviderEditor({})}><Plus size={16} aria-hidden="true" />Add provider</button></div>
       <div className="settings-content">{state.providers.length ? state.providers.map((provider) => <article className="configuration-card" key={provider.id}>
         <span className="configuration-icon"><KeyRound size={21} aria-hidden="true" /></span><div className="configuration-body"><h4>{provider.label}<span className="tag">{presets[provider.kind].label}</span></h4><p>{provider.model}</p><code>{provider.baseUrl}</code><small>{keyDescription(provider)} / {provider.toolsEnabled === false ? 'Context-only mode' : 'Function calling enabled'}</small></div>
@@ -293,17 +285,19 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
       </article>) : <p className="settings-empty">Add OpenAI, Anthropic, Gemini, or an OpenAI-compatible endpoint. Local Ollama and LM Studio endpoints can run without a key.</p>}</div>
     </section>
     <section className="panel"><div className="panel-heading"><div><span className="eyebrow">Optional and explicitly scoped</span><h3>External connectors</h3></div><button className="button secondary" type="button" disabled={Boolean(pending)} onClick={() => setConnectorEditor({})}><Plus size={16} aria-hidden="true" />Add connector</button></div>
-      <div className="settings-content">{state.connectors.filter((row)=>row.kind==='mcp'||row.kind==='issues').length ? state.connectors.filter((row)=>row.kind==='mcp'||row.kind==='issues').map((connector) => <article className="configuration-card" key={connector.id}>
-        <span className="configuration-icon"><Plug size={21} aria-hidden="true" /></span><div className="configuration-body"><h4>{connector.label}<span className="tag">{connector.kind === 'mcp' ? 'MCP' : 'Issues'}</span></h4><code>{connector.url}</code><small>{keyDescription(connector)}{connector.repository ? ` / ${connector.repository}` : ` / ${connector.allowedTools.length} allowed tools`}</small>
-          <label className="check-label"><input type="checkbox" checked={pendingToggle?.id === connector.id ? pendingToggle.enabled : connector.enabled} disabled={Boolean(pending) || (connector.kind === 'mcp' && !connector.allowedTools.length)} onChange={() => { void toggleConnector(connector); }} />Enable for assistant selection</label>{pendingToggle?.id === connector.id && <small role="status">Saving connector selection...</small>}</div>
+      <div className="settings-content">{state.connectors.filter((row)=>row.kind==='mcp'||row.kind==='api'||row.kind==='issues').length ? state.connectors.filter((row)=>row.kind==='mcp'||row.kind==='api'||row.kind==='issues').map((connector) => <article className="configuration-card" key={connector.id}>
+        <span className="configuration-icon"><Plug size={21} aria-hidden="true" /></span><div className="configuration-body"><h4>{connector.label}<span className="tag">{connector.kind === 'mcp' ? 'MCP' : 'API'}</span></h4><code>{connector.url}</code><small>{keyDescription(connector)}{connector.repository ? ` / ${connector.repository}` : ` / ${connector.allowedTools.length} allowed tools`}{connector.kind==='mcp'?` / ${Object.keys(connector.apiAlternatives??{}).length} API-first pairings`:''}</small>
+          <label className="check-label"><input type="checkbox" checked={pendingToggle?.id === connector.id ? pendingToggle.enabled : connector.enabled} disabled={Boolean(pending) || ((connector.kind === 'mcp'||connector.kind==='api') && !connector.allowedTools.length)} onChange={() => { void toggleConnector(connector); }} />Enable for assistant selection</label>{pendingToggle?.id === connector.id && <small role="status">Saving connector selection...</small>}</div>
         <div className="configuration-actions">
           {connector.authMode === 'oauth' && <><button className="button secondary small" type="button" onClick={() => actions.authorizeConnector(connector.id)}>Sign in</button><button className="text-button" type="button" onClick={() => actions.disconnectConnector(connector.id)}>Disconnect</button></>}
-          {connector.kind === 'mcp' && <button className="button secondary small" type="button" disabled={Boolean(pending)} onClick={() => { void toolList(connector); }}>{pendingToggle?.id === connector.id ? 'Saving...' : pending === connector.id ? 'Discovering...' : 'Discover and allow tools'}</button>}<button className="icon-button" type="button" disabled={Boolean(pending)} aria-label={`Edit ${connector.label}`} onClick={() => setConnectorEditor({ connector })}><Pencil size={16} aria-hidden="true" /></button><button className="icon-button" type="button" disabled={Boolean(pending)} aria-label={`Delete ${connector.label}`} onClick={() => actions.removeConnector(connector.id)}><Trash2 size={16} aria-hidden="true" /></button></div>
+          {(connector.kind === 'mcp'||connector.kind==='api') && <button className="button secondary small" type="button" disabled={Boolean(pending)} onClick={() => { void toolList(connector); }}>{pendingToggle?.id === connector.id ? 'Saving...' : pending === connector.id ? 'Checking...' : connector.kind==='api'?'Review API operations':'Discover and allow tools'}</button>}{connector.kind==='mcp'&&connector.allowedTools.length>0&&<button className="button secondary small" type="button" disabled={Boolean(pending)} onClick={()=>setRouting(connector)}>API-first pairings</button>}<button className="icon-button" type="button" disabled={Boolean(pending)} aria-label={`Edit ${connector.label}`} onClick={() => connector.kind==='api'?setApiEditor({connector}):setConnectorEditor({ connector })}><Pencil size={16} aria-hidden="true" /></button><button className="icon-button" type="button" disabled={Boolean(pending)} aria-label={`Delete ${connector.label}`} onClick={() => actions.removeConnector(connector.id)}><Trash2 size={16} aria-hidden="true" /></button></div>
       </article>) : <p className="settings-empty">No external systems are connected. Add a trusted Streamable HTTP MCP server or one issue repository. No internal organization or repository is preconfigured.</p>}</div>
     </section>
     <section className="panel"><div className="panel-heading"><h3>Core workspace export</h3><span className="tag">Version {state.version}</span></div><div className="settings-content backup-row"><div><h4>Export core business records</h4><p>Includes accounts, notes, opportunities, next steps, your conversations and shared drafts. This is not a full server backup: dedicated Career, RFI, calendar, Vault and other workflow tables are excluded. Credentials and provider configuration are excluded. Use a protected PostgreSQL backup plus the Vault and master key for complete recovery.</p></div><button className="button secondary" type="button" onClick={actions.exportWorkspace}>Export core workspace</button></div></section>
     {providerEditor && <ProviderEditor provider={providerEditor.provider} secure={state.secureStorage} onSave={actions.saveProvider} onClose={() => setProviderEditor(undefined)} />}
     {connectorEditor && <ConnectorEditor connector={connectorEditor.connector} preset={connectorEditor.preset} secure={state.secureStorage} onSave={actions.saveConnector} onClose={() => setConnectorEditor(undefined)} />}
+    {apiEditor&&<Suspense fallback={<p role="status">Loading API editor...</p>}><ApiIntegrationEditor connector={apiEditor.connector} service={apiEditor.service} secure={state.secureStorage} onSave={actions.saveConnector} onClose={()=>setApiEditor(undefined)}/></Suspense>}
+    {routing&&<Suspense fallback={<p role="status">Loading API routing...</p>}><ApiRoutingEditor connector={routing} connectors={state.connectors} onSave={actions.saveConnector} onClose={()=>setRouting(undefined)}/></Suspense>}
     {tools && <ToolSelection connector={tools.connector} tools={tools.tools} onSave={actions.saveConnector} onClose={() => setTools(undefined)} />}
     {models && <Modal title={`Available models: ${models.provider.label}`} onClose={() => setModels(undefined)} busy={Boolean(pending)}>
       <div className="form-stack"><p className="help">Models returned by this endpoint. Some providers paginate model lists; you can also enter a model ID manually.</p>{error && <p role="alert" className="form-error">{error}</p>}<div className="model-list">{models.ids.map((id) => <button className="model-choice" type="button" key={id} disabled={Boolean(pending)} onClick={() => { void chooseModel(models.provider, id); }}><code>{id}</code>{id === models.provider.model ? <Check size={17} aria-label="Selected model" /> : <span>Use model</span>}</button>)}</div>{!models.ids.length && <p>No models were returned. Enter a model ID manually if your endpoint does not list it.</p>}</div>

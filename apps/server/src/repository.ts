@@ -20,6 +20,7 @@ const configRowSchema = z.object({
 const secretSchema = z.object({ ciphertext: z.string() });
 const configurationTargetSchema=z.object({
   kind:z.string(),url:z.string().optional(),baseUrl:z.string().optional(),authMode:z.string().optional(),oauth:z.unknown().optional(),
+  api:z.unknown().optional(),
 });
 export function sameConfigurationTarget(left:ProviderConfig|ConnectorConfig,right:ProviderConfig|ConnectorConfig){
   return isDeepStrictEqual(configurationTargetSchema.parse(left),configurationTargetSchema.parse(right));
@@ -246,7 +247,7 @@ export class WorkspaceRepository {
       const current=connectorConfigSchema.parse(rows.rows[0]?.body);
       if(!sameConfigurationTarget(current,target))throw new OperationError('OFE_MCP_STALE','This connection changed during discovery. Discover its current endpoint before selecting tools.',409);
       const changed=rows.rows[0]?.discovery_fingerprint!==fingerprint&&current.allowedTools.length>0;
-      await client.query('UPDATE configurations SET discovered_tools=$4,discovery_fingerprint=$5,body=$6,updated_at=now() WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.principal.workspaceId,this.principal.user.id,id,JSON.stringify(tools),fingerprint,changed?{...current,enabled:false,allowedTools:[]}:current]);
+      await client.query('UPDATE configurations SET discovered_tools=$4,discovery_fingerprint=$5,body=$6,updated_at=now() WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.principal.workspaceId,this.principal.user.id,id,JSON.stringify(tools),fingerprint,changed?{...current,enabled:false,allowedTools:[],apiAlternatives:undefined}:current]);
     }, true);
   }
 

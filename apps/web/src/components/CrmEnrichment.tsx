@@ -42,10 +42,10 @@ export function CrmEnrichment({account,state,onChange,onClose}:{account:Account;
   }
   return<Modal title={`Enrich ${account.name} from CRM`} onClose={onClose} busy={busy} wide>
     <div className="form-stack">
-      <p className="help">Choose a structured account-lookup MCP tool and map its observed JSON fields. The lookup value comes from this saved account, never notes or transcripts. Tool execution needs a separate exact-argument approval; applying changes is a second explicit action.</p>
+      <p className="help">Choose a structured account-lookup API or MCP operation and map its observed JSON fields. Paired equivalent operations prefer API. The lookup value comes from this saved account, never notes or transcripts. Execution needs exact approval; applying changes is a second explicit action.</p>
       {error&&<p className="form-error" role="alert">{error}</p>}
       <form className="form-stack" onSubmit={(event)=>{void submit(event);}}>
-        <label>CRM MCP connection<select value={connectorId} required disabled={busy} onChange={(event)=>{setConnectorId(event.target.value);setToolName('');}}><option value="">Choose a connected MCP</option>{state.connectors.filter((row)=>row.kind==='mcp'&&row.enabled).map((row)=><option key={row.id} value={row.id}>{row.label}</option>)}</select></label>
+        <label>CRM connection<select value={connectorId} required disabled={busy} onChange={(event)=>{setConnectorId(event.target.value);setToolName('');}}><option value="">Choose an API or MCP connection</option>{state.connectors.filter((row)=>(row.kind==='mcp'||row.kind==='api')&&row.enabled).map((row)=><option key={row.id} value={row.id}>{row.label} / {row.kind.toUpperCase()}</option>)}</select></label>
         <label>Allowed account lookup tool<select value={toolName} required disabled={busy} onChange={(event)=>setToolName(event.target.value)}><option value="">Choose a tool</option>{connector?.allowedTools.map((name)=><option key={name} value={name}>{name}</option>)}</select></label>
         <label>Lookup parameter name<input name="parameter" required pattern="[A-Za-z_][A-Za-z0-9_]*" placeholder="accountName" disabled={busy}/><span className="help">Value: {account.crm?.connectorId===connectorId?account.crm.accountId:account.name}. Query/SQL templates are not generated.</span></label>
         <details><summary>Map the tool's JSON response</summary><div className="form-stack">

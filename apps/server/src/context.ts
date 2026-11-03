@@ -7,9 +7,19 @@ export interface ExposedTool extends ModelTool {
   displayName?: string;
   connectorId?: string;
   connectorLabel?: string;
+  operationName?:string;
+  transport?:'api'|'mcp';
   requiresApproval: boolean;
   readOnlyHint?:boolean;
+  accepts?(argumentsValue:Record<string,unknown>):boolean;
+  resolve?(argumentsValue:Record<string,unknown>,signal:AbortSignal):Promise<ToolInvocation>;
+  preview?(argumentsValue:Record<string,unknown>):Record<string,unknown>;
   execute(argumentsValue: Record<string, unknown>, signal: AbortSignal): Promise<string> | string;
+}
+export interface ToolInvocation {tool:ExposedTool;argumentsValue:Record<string,unknown>}
+export async function resolveInvocation(tool:ExposedTool,argumentsValue:Record<string,unknown>,signal:AbortSignal):Promise<ToolInvocation>{
+  signal.throwIfAborted();
+  return tool.resolve?tool.resolve(argumentsValue,signal):{tool,argumentsValue};
 }
 
 export function boundedText(text: string, limit = 16_384): string {

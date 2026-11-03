@@ -24,7 +24,7 @@ export function Assistant({
   const threads = state.workspace.threads.filter((thread) => thread.accountId === accountId);
   const thread = threads.find((item) => item.id === threadId);
   const provider = state.providers.find((item) => item.id === providerId);
-  const enabledConnectors = state.connectors.filter((connector) => connector.enabled&&(connector.kind==='mcp'||connector.kind==='issues'));
+  const enabledConnectors = state.connectors.filter((connector) => connector.enabled&&(connector.kind==='mcp'||connector.kind==='api'||connector.kind==='issues'));
   const selectedIds=allTools?enabledConnectors.map((connector)=>connector.id):connectorIds;
   const chosenPlaybook = playbooks.find((playbook) => playbook.id === playbookId);
   return <div className="assistant-grid">

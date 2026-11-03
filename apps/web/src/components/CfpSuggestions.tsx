@@ -15,7 +15,7 @@ export default function CfpSuggestions({state,onChange,onOpenLink,onSettings}:{
   const [jobs,setJobs]=useState<JobSummary[]>(()=>cfpJobs(state));
   const [reports,setReports]=useState<Artifact[]>(()=>cfpReports(state));
   const [providerId,setProviderId]=useState(()=>cfpJobs(state)[0]?.request.providerId??'');
-  const [connectorIds,setConnectorIds]=useState<string[]>(()=>state.connectors.filter((row)=>row.enabled&&(row.kind==='mcp'||row.kind==='issues')).map((row)=>row.id));
+  const [connectorIds,setConnectorIds]=useState<string[]>(()=>state.connectors.filter((row)=>row.enabled&&(row.kind==='mcp'||row.kind==='api'||row.kind==='issues')).map((row)=>row.id));
   const previous=cfpJobs(state)[0]?.request.cfp;
   const [topics,setTopics]=useState(previous?.topics??'');
   const [background,setBackground]=useState(previous?.background??'');
@@ -23,7 +23,7 @@ export default function CfpSuggestions({state,onChange,onOpenLink,onSettings}:{
   const [formats,setFormats]=useState(previous?.formats??'Talks, workshops or panels');
   const [busy,setBusy]=useState(false);const [error,setError]=useState('');
   const working=jobs.some(active);
-  const connectors=state.connectors.filter((row)=>row.enabled&&(row.kind==='mcp'||row.kind==='issues'));
+  const connectors=state.connectors.filter((row)=>row.enabled&&(row.kind==='mcp'||row.kind==='api'||row.kind==='issues'));
 
   useEffect(()=>{
     let alive=true;

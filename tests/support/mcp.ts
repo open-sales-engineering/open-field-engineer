@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 export async function mcpFixture(options:{includeCrm?:boolean}={}) {
   let executions = 0;
+  let transportRequests=0;let unavailable=false;
   let delay = 0;
   let modelReply:string|undefined;
   let readDescription='Read synthetic evidence.';
@@ -25,7 +26,7 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
           messages:z.array(z.object({role:z.string()}).passthrough()),
           tools:z.array(z.object({function:z.object({name:z.string()})})).optional(),
         }).parse(body);
-        const external = parsed.tools?.find((tool) => tool.function.name.startsWith('mcp_'));
+        const external = parsed.tools?.find((tool) => tool.function.name.startsWith('mcp_')||tool.function.name.startsWith('api_'));
         const send = () => response.end(JSON.stringify({choices:[{
           finish_reason:external && !parsed.messages.some((message) => message.role==='tool') ? 'tool_calls':'stop',
           message:external && !parsed.messages.some((message) => message.role==='tool') ? {
@@ -36,6 +37,8 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
         return;
       }
       if (request.url === '/mcp') {
+        transportRequests++;
+        if(unavailable){response.statusCode=503;response.end(JSON.stringify({error:'Synthetic MCP unavailable'}));return;}
         const rpc = z.object({id:z.union([z.number(),z.string()]).optional(),method:z.string(),params:z.record(z.string(),z.unknown()).optional()}).parse(body);
         if (rpc.id === undefined) { response.statusCode=204; response.end(); return; }
         let result: unknown;
@@ -65,6 +68,8 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
   return {
     url:`http://127.0.0.1:${address.port}`,
     get executions(){return executions;},
+    get transportRequests(){return transportRequests;},
+    setUnavailable(value:boolean){unavailable=value;},
     modelRequests,
     toolRequests,
     setDelay(value:number){delay=value;},

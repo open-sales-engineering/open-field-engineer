@@ -157,10 +157,43 @@ export const providerSaveSchema = z.object({
 });
 export type ProviderSave = z.infer<typeof providerSaveSchema>;
 
+const apiField=z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,99}$/).refine(value=>!['__proto__','prototype','constructor'].includes(value));
+export const apiOperationSchema=z.object({
+  name:z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/),
+  description:z.string().trim().min(1).max(2000),
+  method:z.enum(['GET','POST','PUT','PATCH','DELETE']),
+  path:z.string().min(1).max(1500).regex(/^\/(?!\/)[^?#\s\\]*$/),
+  readOnly:z.boolean(),
+  inputSchema:z.record(z.string(),z.unknown()),
+  bindings:z.array(z.object({argument:apiField,location:z.enum(['path','query','body']),key:z.string().max(500)}).strict()).max(100),
+  body:z.unknown().optional(),
+}).strict().refine(value=>!value.readOnly||value.method==='GET'||value.method==='POST','Only GET or an explicitly declared read-only POST can be read-only.');
+export type ApiOperation=z.infer<typeof apiOperationSchema>;
+export const apiSettingsSchema=z.object({
+  service:z.enum(['generic','slack','github','zendesk']),
+  authentication:z.enum(['none','bearer','basic','header']),
+  username:z.string().max(500).optional(),
+  headerName:z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,99}$/).optional(),
+  operations:z.array(apiOperationSchema).max(100).optional(),
+}).strict().superRefine((value,context)=>{
+  if(value.authentication==='basic'&&!value.username)context.addIssue({code:'custom',path:['username'],message:'Basic authentication requires a username. Zendesk API tokens use email/token.'});
+  if(value.authentication==='header'&&(!value.headerName||/^(?:authorization|host|cookie|origin|content-length|content-type|connection|transfer-encoding|proxy-authorization|accept)$/i.test(value.headerName)))context.addIssue({code:'custom',path:['headerName'],message:'Choose a dedicated API-key header, not a reserved HTTP header.'});
+  if(value.service==='generic'&&!value.operations?.length)context.addIssue({code:'custom',path:['operations'],message:'Define at least one reviewed JSON REST operation.'});
+  if(value.operations&&new Set(value.operations.map(operation=>operation.name)).size!==value.operations.length)context.addIssue({code:'custom',path:['operations'],message:'Give each API operation a unique name.'});
+  if(value.service!=='generic'&&value.operations?.length)context.addIssue({code:'custom',path:['operations'],message:'Built-in services use their native operation catalog. Choose Generic REST for custom definitions.'});
+});
+export const apiAlternativeSchema=z.object({
+  connectorId:idSchema,toolName:z.string().min(1).max(200),
+  argumentMap:z.record(apiField,apiField).default({}),
+  responseMap:z.record(apiField,z.string().max(500)).optional(),
+  targetFingerprint:z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  conditions:z.record(apiField,z.union([z.string().max(2000),z.number().finite(),z.boolean(),z.null()])).default({}),
+}).strict().refine(value=>!Object.keys(value.conditions).some(key=>Object.hasOwn(value.argumentMap,key)),'A routing selector cannot also be an argument rename.');
+export type ApiAlternative=z.infer<typeof apiAlternativeSchema>;
 export const connectorConfigSchema = z.object({
   id: idSchema,
   label: shortText,
-  kind: z.enum(['mcp', 'issues','calendar-google','calendar-outlook']),
+  kind: z.enum(['mcp', 'api', 'issues','calendar-google','calendar-outlook']),
   preset: z.enum(['slack', 'github']).optional(),
   authMode: z.enum(['token', 'oauth', 'none']).optional(),
   oauth: z.object({
@@ -172,6 +205,8 @@ export const connectorConfigSchema = z.object({
   repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).optional(),
   enabled: z.boolean(),
   allowedTools: z.array(z.string().min(1).max(200)).max(1000).refine((tools) => new Set(tools).size === tools.length, 'Choose each allowed tool once.'),
+  api:apiSettingsSchema.optional(),
+  apiAlternatives:z.record(z.string().min(1).max(200),z.union([z.array(apiAlternativeSchema).min(1).max(20),apiAlternativeSchema]).transform(value=>Array.isArray(value)?value:[value])).optional(),
   ...credentialFields,
 }).superRefine((value, context) => {
   if (value.keyMode === 'environment' && !value.keyEnv) {
@@ -180,6 +215,13 @@ export const connectorConfigSchema = z.object({
   if (value.kind === 'issues' && !value.repository) {
     context.addIssue({ code: 'custom', path: ['repository'], message: 'Choose one repository in owner/name form.' });
   }
+  if(value.kind==='api'&&!value.api)context.addIssue({code:'custom',path:['api'],message:'Choose an API service and authentication mode.'});
+  if(value.kind==='api'&&value.api?.service==='github'&&!value.repository)context.addIssue({code:'custom',path:['repository'],message:'Choose the one repository this GitHub API connection can access.'});
+  if(value.kind==='api'&&value.authMode==='oauth')context.addIssue({code:'custom',path:['authMode'],message:'Use a server-encrypted API/OAuth access token here. Registered calendar OAuth remains in Work Week; MCP OAuth remains on MCP connections.'});
+  if(value.kind==='api'&&value.api?.authentication!=='none'&&value.keyMode==='none')context.addIssue({code:'custom',path:['keyMode'],message:'This API authentication mode requires a stored or administrator-allowlisted credential.'});
+  if(value.kind!=='api'&&value.api)context.addIssue({code:'custom',path:['api'],message:'API definitions belong to API connections.'});
+  if(value.kind!=='mcp'&&Object.keys(value.apiAlternatives??{}).length)context.addIssue({code:'custom',path:['apiAlternatives'],message:'Map API alternatives on an MCP connection.'});
+  if(Object.values(value.apiAlternatives??{}).some(routes=>routes.some(alternative=>alternative.connectorId===value.id)))context.addIssue({code:'custom',path:['apiAlternatives'],message:'An API alternative must be a separate connection.'});
 });
 export type ConnectorConfig = z.infer<typeof connectorConfigSchema>;
 export type ConnectorSummary = ConnectorConfig & { hasKey: boolean };

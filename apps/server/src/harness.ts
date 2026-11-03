@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { runRequestSchema, type Artifact, type RunEvent, type RunRequest } from '@ofe/contracts';
 import { playbooks } from '@ofe/contracts/playbooks';
-import { accountContext, boundedText, type ExposedTool } from './context.js';
+import { accountContext, boundedText,resolveInvocation, type ExposedTool } from './context.js';
 import { openExternalTools, type ToolSession } from './connectors.js';
 import { CredentialResolver } from './credentials.js';
 import { logFailure, OperationError } from './errors.js';
@@ -22,6 +22,7 @@ Local tools enforce the selected customer scope, or the explicitly selected shar
 Use find_feature_workspace to link specialized requests to the right app screen. A navigation link is not a completed workflow or write.
 A tool does not authorize other tools or broader scope.
 External tools need explicit approval for each call. You cannot send communications or update external systems without that approval.
+Explicitly paired equivalent operations resolve API-first before approval. Do not execute both the API and MCP copies of one requested action. An API error is not permission to retry through MCP.
 Never request credentials, reveal secrets, run shell commands or claim an action you did not take.
 Write clear Markdown. Customer-facing drafts must be reviewed before sending.`;
 
@@ -148,15 +149,16 @@ export class FieldHarness {
           ids.add(call.id);
           if (++calls > settings.maxToolCalls) throw new OperationError('OFE_TOOL_LIMIT', `The run exceeded ${settings.maxToolCalls} tool calls. Narrow the request or adjust the explicit budget.`);
           if (Buffer.byteLength(JSON.stringify(call.arguments)) > 12_000) throw new OperationError('OFE_TOOL_ARGUMENTS', 'The requested tool arguments are too large.');
-          const tool = tools.find((item) => item.name === call.name);
-          if (!tool) throw new OperationError('OFE_TOOL_PERMISSION', 'The model requested a tool that is not allowed in this run.');
+          const selected = tools.find((item) => item.name === call.name);
+          if (!selected) throw new OperationError('OFE_TOOL_PERMISSION', 'The model requested a tool that is not allowed in this run.');
+          const {tool,argumentsValue}=await resolveInvocation(selected,call.arguments,run.signal);
           if (tool.requiresApproval) {
             if(!this.dependencies.approve)throw new OperationError('OFE_APPROVAL_POLICY','An external tool requires the server approval coordinator.',403);
-            await this.dependencies.approve(tool,call.arguments,run.signal);
+            await this.dependencies.approve(tool,argumentsValue,run.signal);
           }
           run.signal.throwIfAborted();
           await this.emit({ runId: request.runId, type: 'progress', message: `Using ${tool.connectorLabel ?? 'account context'} with ${tool.displayName ?? tool.name}...` });
-          const result = boundedText(await tool.execute(call.arguments, run.signal));
+          const result = boundedText(await tool.execute(argumentsValue, run.signal));
           run.signal.throwIfAborted();
           if (tool.connectorId) sourceIds.push(`connector:${tool.connectorId}:${tool.name}`);
           messages.push({ role: 'tool', text: result, callId: call.id, name: call.name, nativeId: call.nativeId });

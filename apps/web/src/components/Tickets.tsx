@@ -30,7 +30,7 @@ export default function Tickets({account,state,onSettings,onOpenLink}:{
   const [search,setSearch]=useState('');const [status,setStatus]=useState('');
   const [jobs,setJobs]=useState<JobSummary[]>(()=>state.jobs.filter(job=>job.kind==='zendesk-tickets'&&job.request.accountId===account?.id));
   const working=jobs.some(active);const readOnly=state.role==='viewer';
-  const connectors=state.connectors.filter(row=>row.kind==='mcp'&&row.enabled);
+  const connectors=state.connectors.filter(row=>row.enabled&&(row.kind==='mcp'||row.kind==='api'&&(row.api?.service==='zendesk'||row.api?.service==='generic')));
   const selectedTool=tools.find(tool=>tool.name===profile.toolName);
   const path=account?`/accounts/${account.id}`:'';
 
@@ -115,13 +115,13 @@ export default function Tickets({account,state,onSettings,onOpenLink}:{
   if(!account)return<section className="panel empty-state"><h3>Choose a customer for support tickets</h3><p>Select a Working account above, then connect its Zendesk organization to an approved MCP ticket tool. Tickets are never mixed across customers.</p></section>;
   if(!loaded)return<div className="settings-stack">{error?<p className="form-error" role="alert">{error}</p>:<p role="status">Loading this customer's private ticket workspace...</p>}</div>;
   return<div className="settings-stack">
-    <section className="privacy-strip"><div><strong>Zendesk support / {account.name}</strong><p>Fetch structured ticket evidence through your existing MCP connection. Each call needs exact approval. Mappings and snapshots are private to your user; no model provider, ticket updates or customer messages are involved.</p></div></section>
+    <section className="privacy-strip"><div><strong>Zendesk support / {account.name}</strong><p>Fetch structured ticket evidence through native/custom API or MCP connections. Paired equivalent operations prefer API, with exact approval showing the actual request. Mappings and snapshots stay private; no model provider, ticket updates or customer messages are involved.</p></div></section>
     {error&&!clearing&&<p className="form-error" role="alert">{error}</p>}
-    <section className="panel"><div className="panel-heading"><h3>Zendesk source</h3><button className="text-button" type="button" onClick={onSettings}>Manage MCP connections</button></div>
+    <section className="panel"><div className="panel-heading"><h3>Zendesk source</h3><button className="text-button" type="button" onClick={onSettings}>Manage integrations</button></div>
       <details className="ticket-source" open={!source||dirty}><summary>{source?`Organization ${source.profile.organizationId} / ${source.profile.toolName}`:"Set up this customer's ticket source"}</summary>
         <form className="form-stack" onSubmit={event=>{void save(event);}}>
           <fieldset className="ticket-fields" disabled={busy||working||readOnly}><legend className="sr-only">Customer Zendesk lookup settings</legend>
-            <label>Zendesk MCP connection<select value={profile.connectorId} required onChange={event=>{change('connectorId',event.target.value);change('toolName','');setTools([]);}}><option value="">Choose an enabled MCP connection</option>{connectors.map(row=><option key={row.id} value={row.id}>{row.label}</option>)}</select></label>
+            <label>Zendesk connection<select value={profile.connectorId} required onChange={event=>{change('connectorId',event.target.value);change('toolName','');setTools([]);}}><option value="">Choose an enabled API or MCP connection</option>{connectors.map(row=><option key={row.id} value={row.id}>{row.label} / {row.kind.toUpperCase()}</option>)}</select></label>
             <label>Allowed ticket lookup tool<select value={profile.toolName} required onChange={event=>change('toolName',event.target.value)}><option value="">Choose a declared read-only tool</option>{tools.map(tool=><option key={tool.name} value={tool.name}>{tool.name}</option>)}</select></label>
             <p className="help">Only supported, explicitly permitted tools declared read-only by your trusted server appear. An annotation is not a security guarantee. Discover and allow tools in Settings first.</p>
             <div className="form-row"><label>Zendesk site URL<input type="url" required value={profile.zendeskUrl} onChange={event=>change('zendeskUrl',event.target.value)} placeholder="https://your-team.zendesk.com"/></label><label>Zendesk organization ID<input required value={profile.organizationId} onChange={event=>change('organizationId',event.target.value)} inputMode="numeric" pattern="[1-9][0-9]{0,19}" maxLength={20}/></label></div>
@@ -130,7 +130,7 @@ export default function Tickets({account,state,onSettings,onOpenLink}:{
             <details><summary>Response mapping and page arguments</summary><div className="ticket-fields">
               <p className="help">Use the actual structured response from your server. Dot-separated paths are relative to each ticket, except the array path. Optional blank paths omit that field.</p>
               <div className="form-row">{mappingFields.map(([key,label])=><label key={key}>{label}<input required={!['recordsPath','priorityPath','assigneePath','updatedAtPath'].includes(key)} value={profile.mapping[key]??''} maxLength={500} onChange={event=>{setProfile(current=>({...current,mapping:{...current.mapping,[key]:event.target.value}}));setDirty(true);}}/></label>)}</div>
-              <label>Additional MCP arguments (JSON)<textarea value={argumentsText} rows={4} maxLength={12000} onChange={event=>{setArgumentsText(event.target.value);setDirty(true);}}/></label>
+              <label>Additional lookup arguments (JSON)<textarea value={argumentsText} rows={4} maxLength={12000} onChange={event=>{setArgumentsText(event.target.value);setDirty(true);}}/></label>
               <p className="help">Use these for documented page/cursor/limit arguments. The saved customer lookup always overrides the scope argument. One response replaces your cached snapshot; pagination is not automatic. Never put credentials here.</p>
             </div></details>
             {selectedTool?.inputSchema&&<details><summary>Reviewed tool input schema</summary><pre className="approval-arguments">{JSON.stringify(selectedTool.inputSchema,null,2)}</pre></details>}
@@ -140,13 +140,13 @@ export default function Tickets({account,state,onSettings,onOpenLink}:{
           {source&&<button className="text-button" type="button" disabled={busy||working||readOnly} onClick={()=>setClearing(true)}>Clear mapping and cached tickets</button>}
         </form>
       </details>
-      {!connectors.length&&<p className="panel-padding muted">Add your existing Zendesk Streamable HTTP MCP server in Settings, discover its tools and explicitly enable a read-only ticket lookup.</p>}
+      {!connectors.length&&<p className="panel-padding muted">Add Zendesk API or your existing Zendesk MCP in Settings, review its operations and explicitly enable a read-only ticket lookup.</p>}
     </section>
     <div className="section-tools"><p className="help">Saved results remain available after reload. Fetching continues on the server if you navigate away.</p><button className="button" type="button" disabled={busy||working||readOnly||!source||dirty} onClick={()=>{void fetchTickets();}}>{working?'Fetching on the server...':'Fetch Zendesk tickets'}</button></div>
     {jobs.slice(0,1).filter(job=>job.status!=='completed').map(job=><section className="panel panel-padding" aria-label="Zendesk ticket fetch" key={job.id}><div className="section-tools"><div><strong>{job.status.replaceAll('_',' ')}</strong><p className="help">{job.progress}</p>{job.error&&<p className="form-error" role="alert">{job.error.message}</p>}</div>{active(job)&&<button className="button secondary small" type="button" onClick={()=>{void cancel(job);}}>Cancel ticket fetch</button>}</div></section>)}
     <section className="panel"><div className="panel-heading"><h3>Fetched tickets</h3><span className="tag">{snapshot?.tickets.length??0} fetched</span></div>
-      {!snapshot?<p className="panel-padding muted">Save the customer's organization mapping, then fetch and approve the Zendesk MCP read. No tickets have been fetched for this source.</p>:<>
-        <div className="form-stack"><p className="help">Organization {source.profile.organizationId} / fetched {new Date(snapshot.fetchedAt).toLocaleString()}. {snapshot.coverage}</p>
+      {!snapshot?<p className="panel-padding muted">Save the customer's organization mapping, then fetch and approve the Zendesk API/MCP read. No tickets have been fetched for this source.</p>:<>
+        <div className="form-stack"><p className="help">Organization {source.profile.organizationId} / fetched {new Date(snapshot.fetchedAt).toLocaleString()}{snapshot.execution?` / ${snapshot.execution.transport.toUpperCase()} / ${snapshot.execution.operationName}`:''}. {snapshot.coverage}</p>
           <div className="form-row"><label>Search fetched tickets<input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Ticket ID, subject or assignee"/></label><label>Ticket status<select value={status} onChange={event=>setStatus(event.target.value)}><option value="">All fetched statuses</option>{statuses.map(value=><option key={value} value={value}>{value}</option>)}</select></label></div>
           <p className="help" role="status">{filtered.length} of {snapshot.tickets.length} fetched tickets shown.</p>
         </div>
@@ -156,6 +156,6 @@ export default function Tickets({account,state,onSettings,onOpenLink}:{
         </tbody></table></div>
       </>}
     </section>
-    {clearing&&source&&<Modal title="Clear Zendesk ticket source?" onClose={()=>setClearing(false)} busy={busy}><div className="form-stack"><p>Delete your mapping and cached tickets for {account.name}? This does not change Zendesk tickets or delete the MCP connection.</p>{error&&<p className="form-error" role="alert">{error}</p>}<div className="modal-footer"><button className="button secondary" type="button" disabled={busy} onClick={()=>setClearing(false)}>Keep tickets</button><button className="button danger" type="button" disabled={busy} onClick={()=>{void clear();}}>Clear ticket source</button></div></div></Modal>}
+    {clearing&&source&&<Modal title="Clear Zendesk ticket source?" onClose={()=>setClearing(false)} busy={busy}><div className="form-stack"><p>Delete your mapping and cached tickets for {account.name}? This does not change Zendesk tickets or delete the integration connection.</p>{error&&<p className="form-error" role="alert">{error}</p>}<div className="modal-footer"><button className="button secondary" type="button" disabled={busy} onClick={()=>setClearing(false)}>Keep tickets</button><button className="button danger" type="button" disabled={busy} onClick={()=>{void clear();}}>Clear ticket source</button></div></div></Modal>}
   </div>;
 }
