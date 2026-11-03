@@ -4,6 +4,22 @@ The app starts without customer records, internal repositories or live
 integration credentials. Configure your own providers and trusted integrations
 in Settings. Business workspaces are shared; personal work remains private.
 
+## Appearance and navigation
+
+Use **Appearance** on the sign-in screen or at the top of the sidebar to choose
+System, Light or Dark. System follows changes to the OS color scheme; an
+explicit choice overrides it. The preference is saved for this browser/desktop
+profile and server origin, survives sign-in and reloads, and syncs across tabs.
+If browser storage is unavailable, the selected appearance still applies to
+the current window and the app reports that it could not be saved.
+
+The sidebar has three keyboard-accessible collapsible sections. Customers
+contains Accounts, Pipeline and Engagements. Product contains Product feedback
+and Release Radar. My work contains Reminders, Work Week, Career and Note Vault.
+Activate a section heading with Enter or Space to expand/collapse it; collapsed
+links leave the Tab order. Other workspaces remain available outside these
+groups. Groups start expanded and keep their current state while navigating.
+
 ## Integrations and research
 
 Slack and GitHub have built-in MCP endpoint presets. Any compatible Streamable

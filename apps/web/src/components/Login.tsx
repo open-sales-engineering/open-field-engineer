@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { AuthSession } from '@ofe/contracts';
 import { client } from '../api';
+import {AppearancePicker} from './AppearancePicker';
 
 export function Login({ onLogin }: { onLogin(session: AuthSession): void }) {
   const [invitation] = useState(() => new URLSearchParams(location.search).get('invite') ?? '');
@@ -48,6 +49,7 @@ export function Login({ onLogin }: { onLogin(session: AuthSession): void }) {
         {sso && <button className="button secondary" type="button" disabled={busy} onClick={() => { void loginSso(); }}>Continue with SSO</button>}
       </form>
       <p className="help">Account creation is invitation-only. Ask a workspace administrator for access.</p>
+      <AppearancePicker/>
     </section>
   </main>;
 }

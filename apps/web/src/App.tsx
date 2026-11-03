@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ArrowRight, Building2, FileText, HardDrive, LayoutDashboard, ListChecks, MessageSquare, Settings2, ShieldCheck, TrendingUp, X } from 'lucide-react';
+import {HardDrive,ShieldCheck,X} from 'lucide-react';
 import { clientRequest } from './lib';
 import type { Account,AppState, AuthSession, ConnectorSave, FieldClient, Entity,Engagement, Mutation, ProviderSave, Result,RunEvent } from '@ofe/contracts';
 import {jobSummarySchema} from '@ofe/contracts/runtime';
@@ -13,29 +13,9 @@ import { Modal } from './components/Modal';
 import { RecordEditor, type RecordDraft } from './components/RecordEditor';
 import { Settings } from './components/Settings';
 import { AccountsView, Dashboard, DraftsView, EngagementsView, PipelineView, TasksView, type ViewActions } from './components/WorkspaceViews';
-
-const navigation = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard, description: 'Evidence, progress, and the next decision.' },
-  { id: 'career', label: 'Career', icon: FileText, description: 'Private reflections, evidence-backed impact and promotion goals.' },
-  { id: 'accounts', label: 'Accounts', icon: Building2, description: 'Customer goals and technical working context.' },
-  { id: 'pipeline', label: 'Pipeline', icon: TrendingUp, description: 'Track opportunities from discovery to decision.' },
-  { id: 'engagements', label: 'Engagements', icon: MessageSquare, description: 'Recorded conversations become reusable evidence.' },
-  {id:'vault',label:'Note Vault',icon:FileText,description:'Workspace Markdown knowledge, call notes and preparation documents.'},
-  {id:'followups',label:'Follow-ups',icon:ArrowRight,description:'Source-quoted transcript drafts, checklists and response lifecycle.'},
-  {id:'feedback',label:'Feedback',icon:MessageSquare,description:'Customer product feedback grounded in original transcript quotes.'},
-  {id:'releases',label:'Release Radar',icon:TrendingUp,description:'Configurable product feeds, release stages and favorites.'},
-  {id:'week',label:'Work Week',icon:LayoutDashboard,description:'Private Google and Outlook calendars, focus gaps and confirmed self-only blocks.'},
-  {id:'reminders',label:'Reminders',icon:ListChecks,description:'Private prioritized work, snoozes and server-owned workflow schedules.'},
-  {id:'rfi',label:'RFI / RFP',icon:FileText,description:'Questionnaires, knowledge sources and reviewed evidence-backed answers.'},
-  {id:'memory',label:'Memory',icon:HardDrive,description:'Private committed-source facts, explicit preferences and forgetting controls.'},
-  {id:'events',label:'Events & analytics',icon:TrendingUp,description:'Customer field events and period-aware recorded-work metrics.'},
-  { id: 'tasks', label: 'Next steps', icon: ListChecks, description: 'Keep the next action visible and owned.' },
-  { id: 'drafts', label: 'Drafts', icon: FileText, description: 'Saved playbook output, ready for human review.' },
-  { id: 'assistant', label: 'Research assistant', icon: ArrowRight, description: 'Long-running research across permitted tools and dedicated workspaces.' },
-  {id:'runs',label:'Server tasks',icon:ListChecks,description:'Durable tasks, progress, approvals and results.'},
-  { id: 'settings', label: 'Settings', icon: Settings2, description: 'Your model, your keys, your integration choices.' },
-] as const;
-type Page = typeof navigation[number]['id'];
+import {navigation,type Page} from './navigation';
+import {SidebarNavigation} from './components/SidebarNavigation';
+import {AppearancePicker} from './components/AppearancePicker';
 const initialPage=():Page=>navigation.find((item)=>item.id===new URL(location.href).searchParams.get('view'))?.id??'overview';
 const Career=lazy(()=>import('./components/Career'));
 const NoteVault=lazy(()=>import('./components/NoteVault'));
@@ -305,7 +285,8 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
     <a href="#main-content" className="skip-link">Skip to main content</a>
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark">ofe</span><div><strong>Open Field Engineer</strong><span>Pre-sales / post-sales</span></div></div>
-      <nav aria-label="Main navigation">{navigation.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={page === id ? 'nav-item active' : 'nav-item'} aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}><Icon size={19} aria-hidden="true" />{label}</button>)}</nav>
+      <AppearancePicker/>
+      <SidebarNavigation page={page} onNavigate={setPage}/>
       <div className="sidebar-bottom"><div className="local-status"><HardDrive size={17} aria-hidden="true" /><span>{state.workspaceName}</span></div><p>{session.user.displayName} / {state.role}</p><p>{active ? 'Server task continues while you navigate.' : 'Provider keys and records stay on your server.'}</p><button className="button secondary small" type="button" onClick={signOut}>Sign out</button><small>Open Field Engineer {state.version}</small></div>
     </aside>
     <div className="workspace-shell">

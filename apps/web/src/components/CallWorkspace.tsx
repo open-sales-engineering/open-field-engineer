@@ -36,7 +36,7 @@ export function CallWorkspace({call,state,onChange,onClose}:{call:Engagement;sta
       prompt:workflow==='call-prep'?'Prepare this customer call from saved CRM context and call evidence.':workflow==='followup-extract'?'Extract concrete follow-ups and checklists from the selected transcript.':'Extract evidence-backed product feedback from this transcript.',
       connectorIds:[],workflow,call:{callId:call.id,transcriptId:selectedId||undefined},
     });
-    setRunning(false);if(result.ok){onChange(result.value);setMessage(workflow==='call-prep'?'Briefing saved in Note Vault and linked to this call.':workflow==='followup-extract'?'Source-quoted drafts are available in Follow-ups.':'Source-quoted drafts are available in Feedback.');}else setError(result.error.message);
+    setRunning(false);if(result.ok){onChange(result.value);setMessage(workflow==='call-prep'?'Briefing saved in Note Vault and linked to this call.':workflow==='followup-extract'?'Source-quoted drafts are available in Follow-ups.':'Source-quoted drafts are available in Product feedback.');}else setError(result.error.message);
   }
   const selected=transcripts.find((row)=>row.id===selectedId);
   return<Modal title={`Call workspace: ${call.title}`} onClose={onClose} busy={saving} wide>

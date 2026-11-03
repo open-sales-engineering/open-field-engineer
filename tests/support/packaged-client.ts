@@ -31,16 +31,27 @@ async function waitForDocument(endpoint:string,expectedUrl:string){
     socket.addEventListener('message',(event)=>{
       try{
         const reply=z.object({id:z.number().optional(),result:z.unknown().optional(),error:z.unknown().optional()}).parse(JSON.parse(String(event.data)));
-        if(reply.error)throw new Error('The packaged browser rejected its document readiness probe.');
+        if(reply.error){
+          const error=z.object({code:z.number(),message:z.string()}).parse(reply.error);
+          if(reply.id===2&&error.code===-32000&&error.message==='Cannot find default execution context'){
+            timer=setTimeout(frame,25);
+            return;
+          }
+          throw new Error(`Packaged document readiness failed (${error.code}): ${error.message}`);
+        }
         if(reply.id===1){
           frameUrl=z.object({frameTree:z.object({frame:z.object({url:z.string()})})}).parse(reply.result).frameTree.frame.url;
+          if(!frameUrl||!z.url().safeParse(frameUrl).success||new URL(frameUrl).origin!==origin){
+            timer=setTimeout(frame,25);
+            return;
+          }
           socket.send(JSON.stringify({id:2,method:'Runtime.evaluate',params:{expression:'document.readyState',returnByValue:true}}));
         }else if(reply.id===2){
           const value=z.object({result:z.object({value:z.string().optional()})}).parse(reply.result).result.value;
           if(frameUrl&&new URL(frameUrl).origin===origin&&value==='complete')finish();
           else timer=setTimeout(frame,25);
         }
-      }catch{finish(new Error('The packaged browser returned an invalid readiness response.'));}
+      }catch(error){finish(new Error('The packaged browser returned an invalid readiness response.',{cause:error}));}
     });
     signal.addEventListener('abort',onAbort,{once:true});
     if(signal.aborted)onAbort();

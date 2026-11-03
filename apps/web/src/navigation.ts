@@ -1,0 +1,31 @@
+import {ArrowRight,Building2,FileText,HardDrive,LayoutDashboard,ListChecks,MessageSquare,Settings2,TrendingUp} from 'lucide-react';
+
+export const navigationGroups=[
+  {id:'customers',label:'Customers'},
+  {id:'product',label:'Product'},
+  {id:'my-work',label:'My work'},
+]as const;
+
+export const navigation=[
+  {id:'overview',label:'Overview',icon:LayoutDashboard,description:'Evidence, progress, and the next decision.'},
+  {id:'accounts',label:'Accounts',icon:Building2,section:'customers',description:'Customer goals and technical working context.'},
+  {id:'pipeline',label:'Pipeline',icon:TrendingUp,section:'customers',description:'Track opportunities from discovery to decision.'},
+  {id:'engagements',label:'Engagements',icon:MessageSquare,section:'customers',description:'Recorded conversations become reusable evidence.'},
+  {id:'feedback',label:'Product feedback',icon:MessageSquare,section:'product',description:'Customer product feedback grounded in original transcript quotes.'},
+  {id:'releases',label:'Release Radar',icon:TrendingUp,section:'product',description:'Configurable product feeds, release stages and favorites.'},
+  {id:'reminders',label:'Reminders',icon:ListChecks,section:'my-work',description:'Private prioritized work, snoozes and server-owned workflow schedules.'},
+  {id:'week',label:'Work Week',icon:LayoutDashboard,section:'my-work',description:'Private Google and Outlook calendars, focus gaps and confirmed self-only blocks.'},
+  {id:'career',label:'Career',icon:FileText,section:'my-work',description:'Private reflections, evidence-backed impact and promotion goals.'},
+  {id:'vault',label:'Note Vault',icon:FileText,section:'my-work',description:'Workspace Markdown knowledge, call notes and preparation documents.'},
+  {id:'followups',label:'Follow-ups',icon:ArrowRight,description:'Source-quoted transcript drafts, checklists and response lifecycle.'},
+  {id:'rfi',label:'RFI / RFP',icon:FileText,description:'Questionnaires, knowledge sources and reviewed evidence-backed answers.'},
+  {id:'memory',label:'Memory',icon:HardDrive,description:'Private committed-source facts, explicit preferences and forgetting controls.'},
+  {id:'events',label:'Events & analytics',icon:TrendingUp,description:'Customer field events and period-aware recorded-work metrics.'},
+  {id:'tasks',label:'Next steps',icon:ListChecks,description:'Keep the next action visible and owned.'},
+  {id:'drafts',label:'Drafts',icon:FileText,description:'Saved playbook output, ready for human review.'},
+  {id:'assistant',label:'Research assistant',icon:ArrowRight,description:'Long-running research across permitted tools and dedicated workspaces.'},
+  {id:'runs',label:'Server tasks',icon:ListChecks,description:'Durable tasks, progress, approvals and results.'},
+  {id:'settings',label:'Settings',icon:Settings2,description:'Your model, your keys, your integration choices.'},
+]as const;
+
+export type Page=typeof navigation[number]['id'];

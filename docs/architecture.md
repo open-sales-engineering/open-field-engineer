@@ -34,6 +34,11 @@ off, context isolation and sandboxing on, and no webviews/native permission
 grants. API responses use no-store caching, and the server applies a restrictive
 content-security policy. Markdown is rendered without executable HTML.
 
+Appearance is a non-sensitive, client-local preference. A small same-origin
+classic script applies the saved/system theme before React starts; runtime
+changes use the shared appearance store and semantic CSS tokens. No inline
+script or weaker content-security policy is required.
+
 ## Identity and isolation
 
 Opaque session tokens are HttpOnly cookies; HTTPS uses a `__Host-` cookie.
