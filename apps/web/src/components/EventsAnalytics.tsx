@@ -45,13 +45,30 @@ export default function EventsAnalytics({state}:{state:AppState}){
         <div className="form-row"><label>From<input type="date" value={start} onChange={(event)=>{setStart(event.target.value);setReport(undefined);}}/></label><label>Through<input type="date" value={end} onChange={(event)=>{setEnd(event.target.value);setReport(undefined);}}/></label></div><button className="button" type="button" disabled={busy} onClick={()=>{void load();}}>{busy?'Calculating...':'Calculate recorded-work metrics'}</button>
       </div></section>
       {report&&<>
-        <div className="metric-grid"><section className="panel metric"><span>Customers / at risk</span><strong>{report.accounts} / {report.atRisk}</strong></section><section className="panel metric"><span>Recorded calls</span><strong>{report.calls}</strong></section><section className="panel metric"><span>Call minutes</span><strong>{report.callMinutes}</strong></section><section className="panel metric"><span>Field events</span><strong>{report.events}</strong></section></div>
-        <section className="panel"><div className="panel-heading"><h3>Pipeline by currency</h3></div><div className="table-scroll"><table><thead><tr><th>Currency</th><th>Open</th><th>Won</th><th>Lost</th></tr></thead><tbody>{report.pipeline.map((row)=><tr key={row.currency}><td>{row.currency}</td><td>{money(row.open,row.currency)}</td><td>{money(row.won,row.currency)}</td><td>{money(row.lost,row.currency)}</td></tr>)}</tbody></table></div></section>
+        <section className="metrics" aria-label="Recorded-work summary">
+          <article className="metric"><span>Customers / at risk</span><strong>{report.accounts} / {report.atRisk}</strong></article>
+          <article className="metric"><span>Recorded calls</span><strong>{report.calls}</strong></article>
+          <article className="metric"><span>Call minutes</span><strong>{report.callMinutes}</strong></article>
+          <article className="metric"><span>Field events</span><strong>{report.events}</strong></article>
+        </section>
+        <section className="panel">
+          <div className="panel-heading"><h3>Pipeline by currency</h3></div>
+          <div className="table-scroll">
+            <table className="data-table">
+              <caption className="sr-only">Recorded opportunity amounts, kept in their original currency</caption>
+              <thead><tr><th scope="col">Currency</th><th scope="col">Open</th><th scope="col">Won</th><th scope="col">Lost</th></tr></thead>
+              <tbody>
+                {report.pipeline.map((row)=><tr key={row.currency}><th scope="row">{row.currency}</th><td>{money(row.open,row.currency)}</td><td>{money(row.won,row.currency)}</td><td>{money(row.lost,row.currency)}</td></tr>)}
+                {!report.pipeline.length&&<tr><td colSpan={4} className="muted">No opportunities recorded in this scope.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </section>
         <section className="panel"><div className="panel-heading"><h3>Calls by month</h3></div><div className="panel-padding">
-          <svg className="activity-chart" viewBox={`0 0 640 ${Math.max(1,report.monthlyCalls.length)*36}`} aria-hidden="true">{report.monthlyCalls.map((row,index)=><g key={row.month}><text x={0} y={index*36+22}>{row.month}</text><rect x={100} y={index*36+6} width={row.count/chartMax*490} height={22}/><text x={600} y={index*36+22}>{row.count}</text></g>)}</svg>
-          <table><thead><tr><th>Month</th><th>Recorded calls</th></tr></thead><tbody>{report.monthlyCalls.map((row)=><tr key={row.month}><td>{row.month}</td><td>{row.count}</td></tr>)}</tbody></table>
+          {report.monthlyCalls.length>0?<svg className="activity-chart" viewBox={`0 0 640 ${report.monthlyCalls.length*36}`} aria-hidden="true">{report.monthlyCalls.map((row,index)=><g key={row.month}><text x={0} y={index*36+22}>{row.month}</text><rect x={100} y={index*36+6} width={row.count/chartMax*490} height={22}/><text x={600} y={index*36+22}>{row.count}</text></g>)}</svg>:<p className="muted">No calls recorded in this scope.</p>}
+          {report.monthlyCalls.length>0&&<div className="table-scroll"><table className="data-table"><caption className="sr-only">Recorded calls by month</caption><thead><tr><th scope="col">Month</th><th scope="col">Recorded calls</th></tr></thead><tbody>{report.monthlyCalls.map((row)=><tr key={row.month}><th scope="row">{row.month}</th><td>{row.count}</td></tr>)}</tbody></table></div>}
         </div></section>
-        <div className="two-panels"><section className="panel panel-padding"><h3>Follow-up lifecycle</h3>{report.followups.map((row)=><p key={row.status}>{row.status}: {row.count}</p>)}</section><section className="panel panel-padding"><h3>Customer feedback</h3>{report.feedback.map((row)=><p key={row.type}>{row.type}: {row.count}</p>)}</section></div>
+        <div className="dashboard-grid"><section className="panel panel-padding"><h3>Follow-up lifecycle</h3>{report.followups.map((row)=><p key={row.status}>{row.status}: {row.count}</p>)}{!report.followups.length&&<p className="muted">No transcript follow-ups in this scope.</p>}</section><section className="panel panel-padding"><h3>Customer feedback</h3>{report.feedback.map((row)=><p key={row.type}>{row.type}: {row.count}</p>)}{!report.feedback.length&&<p className="muted">No product feedback in this scope.</p>}</section></div>
         <p className="help">{report.coverage}</p><button className="button secondary" type="button" onClick={()=>client.download('recorded-work-analytics.json',JSON.stringify({scope:{start,end,accountId},...report},null,2),'application/json')}>Export this report</button>
       </>}
     </>}

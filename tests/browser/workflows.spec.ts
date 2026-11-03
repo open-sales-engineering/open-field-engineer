@@ -76,6 +76,14 @@ test('reminders, RFI sources, private memory and field-event reporting persist a
   await page.getByRole('button',{name:'Release Radar',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Release Radar',exact:true})).toBeVisible();
   const owner=new TestClient(backend.origin);await owner.login();const repo=await testRepository(backend,owner);
+  const customer=(await repo.snapshot()).accounts.find((row)=>row.name==='Synthetic workflow customer');
+  if(!customer)throw new Error('Synthetic reporting customer not found.');
+  for(const [currency,amount,stage]of[['EUR',24900,'evaluation'],['USD',12000,'won']]as const){
+    expect((await owner.request('/api/v1/workspace/mutations','POST',{type:'save-opportunity',accountId:customer.id,name:`Synthetic ${currency} opportunity`,currency,amount,stage,closeDate:'2026-04-15',nextStep:'Review synthetic evaluation evidence.'})).status).toBe(200);
+  }
+  for(const date of['2026-03-24','2026-04-02']){
+    expect((await owner.request('/api/v1/workspace/mutations','POST',{type:'save-engagement',accountId:customer.id,title:'Synthetic technical discovery',kind:'discovery',date,durationMinutes:45,notes:'Synthetic workshop preparation.'})).status).toBe(200);
+  }
   const calendarId=randomUUID();
   await repo.saveConfig('connector',{id:calendarId,label:'Synthetic cached calendar',kind:'calendar-google',url:'https://www.googleapis.com',keyMode:'none',authMode:'oauth',allowedTools:[],enabled:true});
   await repo.transaction(async(connection)=>{
@@ -97,6 +105,13 @@ test('reminders, RFI sources, private memory and field-event reporting persist a
   await page.getByRole('button',{name:'Recorded-work analytics'}).click();
   await page.getByRole('button',{name:'Calculate recorded-work metrics'}).click();
   await expect(page.getByRole('heading',{name:'Pipeline by currency'})).toBeVisible();
+  const metrics=page.getByRole('region',{name:'Recorded-work summary'});
+  const cards=metrics.locator('.metric');
+  await expect(cards).toHaveCount(4);
+  const positions=await cards.evaluateAll((elements)=>elements.map((element)=>({top:element.getBoundingClientRect().top,left:element.getBoundingClientRect().left})));
+  expect(new Set(positions.map((position)=>Math.round(position.top))).size).toBe(1);
+  expect(positions[1]!.left).toBeGreaterThan(positions[0]!.left);
+  await expect(page.getByRole('table',{name:'Recorded opportunity amounts, kept in their original currency'}).getByRole('row')).toHaveCount(3);
   await page.screenshot({path:'test-results/workflow-expansion.png',fullPage:true});
   expect(errors).toEqual([]);
 });
