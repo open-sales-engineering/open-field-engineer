@@ -10,6 +10,7 @@ const metadata = { id: idSchema, createdAt: timestamp, updatedAt: timestamp };
 
 export const stageSchema = z.enum(['discovery', 'evaluation', 'proposal', 'won', 'lost']);
 export const engagementKindSchema = z.enum(['discovery', 'demo', 'evaluation', 'handoff', 'adoption', 'renewal']);
+export const engagementStatusSchema=z.enum(['draft','scheduled','completed']);
 export const entitySchema = z.enum(['account', 'opportunity', 'engagement', 'task', 'artifact', 'thread']);
 export type Entity = z.infer<typeof entitySchema>;
 export const accountStatusSchema=z.enum(['draft','in-progress','won','lost','upsell','renewal','at-risk']);
@@ -52,7 +53,8 @@ export const engagementFields = z.object({
   accountId: idSchema,
   title: shortText,
   kind: engagementKindSchema,
-  date,
+  date:z.union([z.literal(''),date]),
+  status:engagementStatusSchema.optional(),
   notes,
   durationMinutes:z.number().int().min(0).max(1440).optional(),
   topic:z.string().max(200).optional(),
@@ -60,9 +62,10 @@ export const engagementFields = z.object({
   meetingUrl:z.url().optional(),
   notesDocumentId:idSchema.optional(),
   prepDocumentId:idSchema.optional(),
-});
-export const engagementSchema = engagementFields.extend(metadata);
+}).refine(value=>value.status==='draft'||Boolean(value.date),'A scheduled or completed call requires a date.');
+export const engagementSchema = engagementFields.safeExtend(metadata);
 export type Engagement = z.infer<typeof engagementSchema>;
+export const isCompletedEngagement=(value:Pick<Engagement,'status'>)=>!value.status||value.status==='completed';
 
 export const taskFields = z.object({
   accountId: idSchema.optional(),
@@ -101,7 +104,7 @@ export type Thread = z.infer<typeof threadSchema>;
 export const mutationSchema = z.discriminatedUnion('type', [
   accountFields.extend({ type: z.literal('save-account'), id: idSchema.optional() }),
   opportunityFields.extend({ type: z.literal('save-opportunity'), id: idSchema.optional() }),
-  engagementFields.extend({ type: z.literal('save-engagement'), id: idSchema.optional() }),
+  engagementFields.safeExtend({ type: z.literal('save-engagement'), id: idSchema.optional() }),
   taskFields.extend({ type: z.literal('save-task'), id: idSchema.optional() }),
   artifactFields.extend({ type: z.literal('save-artifact'), id: idSchema.optional() }),
   z.object({ type: z.literal('delete'), entity: entitySchema, id: idSchema }),

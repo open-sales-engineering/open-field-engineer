@@ -15,6 +15,7 @@ export function today(): string {
 }
 
 export function dateLabel(value: string): string {
+  if(!value)return'Not scheduled';
   return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${value.slice(0, 10)}T12:00:00`));
 }
 

@@ -26,7 +26,7 @@ export class CareerService {
       const candidates=await client.query(`
         SELECT e.id,e.kind,e.body FROM entries e
         WHERE e.workspace_id=$1 AND e.created_by=$2 AND
-          (e.kind='engagement' OR (e.kind='task' AND e.body->>'status'='done'))
+          ((e.kind='engagement' AND COALESCE(e.body->>'status','completed')='completed') OR (e.kind='task' AND e.body->>'status'='done'))
         ORDER BY e.updated_at DESC,e.id LIMIT 100
       `,[this.repository.principal.workspaceId,this.repository.principal.user.id]);
       for(const row of candidates.rows){

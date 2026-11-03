@@ -17,7 +17,7 @@ saved values. Ordinary users cannot select arbitrary server environment
 variables. The desktop has no business database or privileged business-data
 IPC, but its Chromium profile still holds normal login/browser state.
 
-Shared customer, call, Vault, RFI, release and event records are visible to
+Shared customer, call, manual demo, Vault, RFI, release and event records are visible to
 authorized workspace members. Career records, conversations, integration
 credentials, calendars, reminders, schedules, Zendesk ticket mappings/snapshots,
 CFP criteria/reports and memory are private to their owner.
@@ -88,6 +88,13 @@ Core workspace JSON exports contain accounts, opportunities, calls/notes,
 next steps, shared drafts and the current user's conversations. They exclude
 credentials/configuration and dedicated workflow tables. Career, RFI, notes and
 analytics have their own explicit exports.
+
+Demo names, environment labels, reference links and notes are shared manual
+business records, not environment credentials or verified deployment status.
+No environment is contacted by creating/editing/deleting a demo. Missing
+customer/call drafts are internal records only, not calendar invitations or
+proof that a call occurred. Demo records require the full PostgreSQL backup;
+they are not included in the core JSON export.
 
 For a complete backup, preserve PostgreSQL, the server Note Vault and the master
 key using protected backup tooling. Store the key separately from the database.

@@ -28,6 +28,7 @@ const Memory=lazy(()=>import('./components/Memory'));
 const EventsAnalytics=lazy(()=>import('./components/EventsAnalytics'));
 const CfpSuggestions=lazy(()=>import('./components/CfpSuggestions'));
 const Tickets=lazy(()=>import('./components/Tickets'));
+const Demos=lazy(()=>import('./components/Demos'));
 type Confirmation =
   | { kind: 'record'; entity: Entity; id: string; label: string }
   | { kind: 'provider' | 'connector'; id: string; label: string };
@@ -86,6 +87,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
   const [state, setState] = useState(initial);
   const [page, setPage] = useState<Page>(initialPage);
   const [accountId, setAccountId] = useState<string|undefined>(()=>initial.workspace.accounts.find((row)=>row.id===new URL(location.href).searchParams.get('account'))?.id);
+  const [demoCallId,setDemoCallId]=useState<string|undefined>(()=>initial.workspace.engagements.find(call=>call.id===new URL(location.href).searchParams.get('call'))?.id);
   const [providerId, setProviderId] = useState('');
   const [threadId, setThreadId] = useState<string>();
   const [playbookId, setPlaybookId] = useState('');
@@ -158,11 +160,12 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
       if (mutation.type === 'save-account' && !mutation.id) {
         const previousIds = new Set(workspace.accounts.map((account) => account.id));
         const created = result.value.workspace.accounts.find((account) => !previousIds.has(account.id));
-        if (created) { setAccountId(created.id); setThreadId(undefined); }
+        if (created) { setAccountId(created.id); setThreadId(undefined);setDemoCallId(undefined); }
       }
       if (mutation.type === 'delete' && mutation.entity === 'account' && mutation.id === accountId) {
-        setAccountId(undefined); setThreadId(undefined);
+        setAccountId(undefined); setThreadId(undefined);setDemoCallId(undefined);
       }
+      if(mutation.type==='delete'&&mutation.entity==='engagement'&&mutation.id===demoCallId)setDemoCallId(undefined);
       setNotice({ error: false, message: mutation.type === 'delete' ? 'Record deleted.' : 'Changes saved.' });
     }
     return result;
@@ -187,6 +190,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
     if (active) return;
     setAccountId(id || undefined);
     setThreadId(undefined);
+    setDemoCallId(undefined);
   }
   const actions: ViewActions = {
     edit: (draft) => {
@@ -210,6 +214,13 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
       if(destination.origin===location.origin&&destination.pathname==='/'&&feature){
         const customer=destination.searchParams.get('account');
         if(customer&&!workspace.accounts.some((row)=>row.id===customer)){setNotice({error:true,message:'This linked customer is no longer available in the workspace.'});return;}
+        if(feature.id==='demos'){
+          const callId=destination.searchParams.get('call');const call=callId?workspace.engagements.find(row=>row.id===callId):undefined;
+          if(callId&&(!call||customer&&call.accountId!==customer)){setNotice({error:true,message:'This linked demo call is unavailable for the selected customer.'});return;}
+          const customerId=customer??call?.accountId;
+          if(customerId)actions.demos(customerId,call?.id);else{setDemoCallId(undefined);setPage('demos');}
+          return;
+        }
         if(customer&&customer!==accountId){if(active){setNotice({error:true,message:'Finish or cancel the current research before changing its customer scope.'});return;}selectAccount(customer);}
         setPage(feature.id);return;
       }
@@ -217,6 +228,11 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
     },
     enrich:(account)=>setEnrichment(account),
     callWorkspace:(call)=>setCallWorkspace(call),
+    demos:(customerId,callId)=>{
+      if(active&&customerId!==accountId){setNotice({error:true,message:'Finish or cancel the current research before changing its customer scope.'});return;}
+      if(customerId!==accountId)selectAccount(customerId);
+      setDemoCallId(callId);setCallWorkspace(undefined);setPage('demos');
+    },
   };
 
   async function confirmDelete() {
@@ -302,6 +318,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
         {page === 'accounts' && <AccountsView accounts={workspace.accounts} catalog={state.catalog} selectedId={accountId} actions={actions} />}
         {page === 'pipeline' && <PipelineView opportunities={scope(workspace.opportunities)} accounts={workspace.accounts} actions={actions} />}
         {page === 'engagements' && <EngagementsView engagements={scope(workspace.engagements)} accounts={workspace.accounts} actions={actions} />}
+        {page==='demos'&&<Suspense fallback={<p role="status">Loading demo registry...</p>}><Demos key={`${accountId??'all'}:${demoCallId??'all'}`} state={state} accountId={accountId} callId={demoCallId} onChange={applyState} onCustomer={id=>{if(active&&id!==accountId){setNotice({error:true,message:'Finish or cancel research before changing its customer scope.'});return;}selectAccount(id);setPage('accounts');}} onCall={actions.callWorkspace} onOpenLink={actions.openLink} onClearCall={()=>setDemoCallId(undefined)}/></Suspense>}
         {page==='tickets'&&<Suspense fallback={<p role="status">Loading customer tickets...</p>}><Tickets key={accountId??'none'} account={workspace.accounts.find(account=>account.id===accountId)} state={state} onSettings={()=>setPage('settings')} onOpenLink={actions.openLink}/></Suspense>}
         {page==='vault'&&<Suspense fallback={<p role="status">Loading workspace vault...</p>}><NoteVault state={state} onOpenLink={actions.openLink}/></Suspense>}
         {page==='followups'&&<Followups state={state} onOpenLink={actions.openLink}/>}
@@ -343,9 +360,9 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
     </div>
     {editor && <RecordEditor draft={editor} accounts={workspace.accounts} catalog={state.catalog} accountId={accountId} onSave={mutate} onClose={() => setEditor(undefined)} />}
     {enrichment&&<CrmEnrichment account={enrichment} state={state} onChange={applyState} onClose={()=>setEnrichment(undefined)}/>}
-    {callWorkspace&&<CallWorkspace call={callWorkspace} state={state} onChange={applyState} onClose={()=>setCallWorkspace(undefined)}/>}
+    {callWorkspace&&<CallWorkspace call={callWorkspace} state={state} onChange={applyState} onClose={()=>setCallWorkspace(undefined)} onDemos={()=>actions.demos(callWorkspace.accountId,callWorkspace.id)}/>}
     {confirmation && <Modal title={`Delete ${confirmation.label}?`} onClose={() => setConfirmation(undefined)} busy={confirmBusy}>
-      <div className="form-stack"><p>{confirmation.kind === 'record' && confirmation.entity === 'account' ? 'This deletes the account and linked calls, transcripts, follow-ups, feedback, ticket mappings/snapshots, RFI workspaces, database notes, opportunities, tasks, drafts, conversations and source-backed memory. Vault files remain suppressed from re-import. This cannot be undone.' : confirmation.kind === 'record' ? 'This permanently deletes the selected server record. This cannot be undone.' : 'This deletes the configuration, its saved credential and linked ticket mappings/snapshots, and cancels any run using it. Environment variables are not changed.'}</p>
+      <div className="form-stack"><p>{confirmation.kind === 'record' && confirmation.entity === 'account' ? 'This deletes the account and linked demo registry records, calls, transcripts, follow-ups, feedback, ticket mappings/snapshots, RFI workspaces, database notes, opportunities, tasks, drafts, conversations and source-backed memory. External demo environments are not changed. Vault files remain suppressed from re-import. This cannot be undone.' : confirmation.kind === 'record' ? 'This permanently deletes the selected server record. This cannot be undone.' : 'This deletes the configuration, its saved credential and linked ticket mappings/snapshots, and cancels any run using it. Environment variables are not changed.'}</p>
         {confirmError && <p role="alert" className="form-error">{confirmError}</p>}
         <footer className="modal-footer"><button className="button secondary" type="button" disabled={confirmBusy} onClick={() => setConfirmation(undefined)}>Cancel</button><button className="button danger" type="button" disabled={confirmBusy} onClick={() => { void confirmDelete(); }}>{confirmBusy ? 'Deleting...' : 'Delete permanently'}</button></footer>
       </div>

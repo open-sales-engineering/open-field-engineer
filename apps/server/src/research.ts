@@ -11,6 +11,7 @@ const featureDescriptions=[
   {id:'accounts',label:'Customer records, CRM identity, risks and account assignments'},
   {id:'tickets',label:'Customer Zendesk support tickets, organization mappings and approved MCP fetches'},
   {id:'engagements',label:'Recorded customer calls, transcripts and call preparation'},
+  {id:'demos',label:'Manual demo registry across environment labels, linked to customers and calls; no provisioning or environment integrations'},
   {id:'followups',label:'Transcript-extracted customer follow-ups and checklists'},
   {id:'feedback',label:'Source-quoted customer product feedback'},
   {id:'rfi',label:'RFI/RFP questions, sources and reviewed answers'},

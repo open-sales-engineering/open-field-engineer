@@ -5,7 +5,7 @@ import {transcriptSchema} from '@ofe/contracts/domain';
 import {client} from '../api';
 import {Modal} from './Modal';
 
-export function CallWorkspace({call,state,onChange,onClose}:{call:Engagement;state:AppState;onChange(state:AppState):void;onClose():void}){
+export function CallWorkspace({call,state,onChange,onClose,onDemos}:{call:Engagement;state:AppState;onChange(state:AppState):void;onClose():void;onDemos():void}){
   const [transcripts,setTranscripts]=useState<z.infer<typeof transcriptSchema>[]>([]);
   const [selectedId,setSelectedId]=useState('');
   const [content,setContent]=useState('');
@@ -43,6 +43,7 @@ export function CallWorkspace({call,state,onChange,onClose}:{call:Engagement;sta
     <div className="form-stack">
       {error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="help" role="status">{message}</p>}
       <p className="help">Transcripts are bound to this call and account. Generation is tool-free, and extracted follow-ups/feedback require exact quotes from the selected transcript. No email or message is sent.</p>
+      <div className="section-tools"><p className="help">Call state: {call.status??'completed'} / {call.date||'Not scheduled'}</p><button className="button secondary" type="button" disabled={saving} onClick={onDemos}>Manage linked demos</button></div>
       <label>Saved transcript<select value={selectedId} onChange={(event)=>setSelectedId(event.target.value)}><option value="">No transcript selected</option>{transcripts.map((row)=><option key={row.id} value={row.id}>{row.sourceType} / {new Date(row.createdAt).toLocaleString()} / {row.content.length} characters</option>)}</select></label>
       {selected&&<details><summary>Inspect original transcript</summary><pre className="transcript-preview">{selected.content}</pre></details>}
       <details><summary>Add or upload a transcript</summary><div className="form-stack"><label>Transcript file<input type="file" accept=".txt,.md,.vtt,.srt" onChange={(event)=>{void upload(event);}}/></label><label>Verbatim transcript<textarea rows={10} value={content} maxLength={250_000} onChange={(event)=>setContent(event.target.value)}/></label><button className="button secondary" type="button" disabled={saving||!content.trim()} onClick={()=>{void save();}}>Save transcript</button></div></details>

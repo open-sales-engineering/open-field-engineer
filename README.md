@@ -5,8 +5,8 @@ An independent TypeScript monorepo with a shared Express/PostgreSQL backend,
 React web client and thin Electron desktop client.
 
 Manage customers, Zendesk tickets, career evidence, CRM enrichment, calls,
-transcripts, Markdown knowledge, follow-ups, feedback, releases, calendars,
-reminders, RFI/RFPs and source-backed CFP research.
+manual demo records, transcripts, Markdown knowledge, follow-ups, feedback,
+releases, calendars, reminders, RFI/RFPs and source-backed CFP research.
 Research across permitted MCP tools with durable tasks and scoped memory.
 
 Bring OpenAI, Anthropic, Gemini, or an OpenAI-compatible endpoint, including

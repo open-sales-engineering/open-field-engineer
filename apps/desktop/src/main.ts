@@ -3,6 +3,8 @@ import {join} from 'node:path';
 
 app.setName('Open Field Engineer');
 if (process.env.OFE_CLIENT_PROFILE_DIR) app.setPath('userData', process.env.OFE_CLIENT_PROFILE_DIR);
+const automation=process.env.OFE_CLIENT_AUTOMATION==='1';
+if(automation&&!process.env.OFE_CLIENT_PROFILE_DIR)throw new Error('Automated clients require an explicit isolated OFE_CLIENT_PROFILE_DIR.');
 const target = new URL(process.env.OFE_SERVER_URL ?? 'http://127.0.0.1:4310');
 if (target.username || target.password || (target.protocol !== 'https:' &&
   !(target.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(target.hostname)))) {
@@ -13,10 +15,11 @@ async function openWindow() {
   const icon=join(app.getAppPath(),'assets','sunflower.png');
   if(process.platform==='darwin')app.dock?.setIcon(icon);
   window = new BrowserWindow({
+    show:!automation,focusable:!automation,
     width: 1440, height: 960, minWidth: 920, minHeight: 640,
     title: 'Open Field Engineer', backgroundColor: '#f3f6f8',
     icon,
-    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true },
+    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true,backgroundThrottling:!automation },
   });
   window.webContents.setWindowOpenHandler(({url})=>{
     let destination:URL;try{destination=new URL(url);}catch{return{action:'deny'};}

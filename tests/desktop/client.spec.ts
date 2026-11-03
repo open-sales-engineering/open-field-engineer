@@ -13,7 +13,7 @@ test('thin Electron shell connects to the same authenticated server as the brows
   let artifact:Awaited<ReturnType<typeof launchPackagedClient>>|undefined;
   try{
     const args=process.platform==='linux'&&process.env.CI?['--no-sandbox']:[];
-    const env={PATH:process.env.PATH??'',HOME:process.env.HOME??'',DISPLAY:process.env.DISPLAY??'',OFE_SERVER_URL:backend.origin,OFE_CLIENT_PROFILE_DIR:folder};
+    const env={PATH:process.env.PATH??'',HOME:process.env.HOME??'',DISPLAY:process.env.DISPLAY??'',OFE_SERVER_URL:backend.origin,OFE_CLIENT_PROFILE_DIR:folder,OFE_CLIENT_AUTOMATION:'1'};
     let page:Page;
     if(packaged){
       artifact=await launchPackagedClient(packaged,args,env);
@@ -21,6 +21,7 @@ test('thin Electron shell connects to the same authenticated server as the brows
     }else{
       app=await _electron.launch({args:[...args,resolve('apps/desktop')],env});
       page=await app.firstWindow();
+      expect(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().map(window=>({visible:window.isVisible(),focusable:window.isFocusable()})))).toEqual([{visible:false,focusable:false}]);
     }
     await page.getByLabel('Email',{exact:true}).fill('owner@example.test');
     await expect(page.getByLabel('Email',{exact:true})).toHaveValue('owner@example.test');
@@ -30,6 +31,8 @@ test('thin Electron shell connects to the same authenticated server as the brows
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
     expect((await login).postDataJSON()).toEqual({email:'owner@example.test',password:backend.ownerPassword});
     await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Demo',exact:true}).click();
+    await expect(page.getByText('Demo registry / manual placeholders',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Tickets',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Choose a customer for support tickets'})).toBeVisible();
     expect(await page.evaluate(()=>typeof Reflect.get(window,'fieldEngineer'))).toBe('undefined');

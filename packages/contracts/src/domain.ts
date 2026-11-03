@@ -3,6 +3,27 @@ import { z } from 'zod';
 const id = z.uuid();
 const title = z.string().trim().min(1).max(200);
 const text = z.string().max(40_000);
+export const normalizeCustomerName=(value:string)=>value.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+export const demoStatusSchema=z.enum(['draft','ready','archived']);
+const demoFields={
+  name:title,environment:z.string().trim().max(200),status:demoStatusSchema,
+  url:z.union([z.literal(''),z.url().refine(value=>{const url=URL.parse(value);return Boolean(url&&['http:','https:'].includes(url.protocol)&&!url.username&&!url.password);},'Use an HTTP(S) reference link without embedded credentials.')]),
+  notes:text,
+};
+export const demoInputSchema=z.object({
+  id,expectedVersion:z.number().int().nonnegative(),...demoFields,
+  customer:z.discriminatedUnion('type',[z.object({type:z.literal('existing'),id}).strict(),z.object({type:z.literal('name'),name:title}).strict()]),
+  callId:id.optional(),
+}).strict();
+export type DemoInput=z.infer<typeof demoInputSchema>;
+export const demoSchema=z.object({
+  id,accountId:id,callId:id,...demoFields,version:z.number().int().positive(),
+  customerName:title,callTitle:title,callDate:z.string(),callStatus:z.enum(['draft','scheduled','completed']),
+  createdAt:z.iso.datetime(),updatedAt:z.iso.datetime(),
+});
+export type Demo=z.infer<typeof demoSchema>;
+export const demoListSchema=z.object({records:z.array(demoSchema).max(50),total:z.number().int().nonnegative(),page:z.number().int().positive(),pageSize:z.literal(50)});
+export const demoSaveResultSchema=z.object({demo:demoSchema,created:z.object({customer:z.boolean(),call:z.boolean()})});
 export const careerKindSchema = z.enum(['period','question','source','answer','proposal','brag','goal','contribution','weekly']);
 export type CareerKind = z.infer<typeof careerKindSchema>;
 export const careerFields = {

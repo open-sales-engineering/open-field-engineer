@@ -80,6 +80,7 @@ export class WorkspaceRepository {
     const mutation = mutationSchema.parse(input);
     await this.transaction(async (client) => {
       if (mutation.type === 'delete') {
+        if(mutation.entity==='engagement'&&(await client.query('SELECT 1 FROM demo_records WHERE workspace_id=$1 AND call_id=$2 LIMIT 1',[this.principal.workspaceId,mutation.id])).rowCount)throw new OperationError('OFE_DEMO_CALL_LINK','This call has linked demos. Reassign or delete those demo records before deleting the call.',409);
         if(mutation.entity==='account')await client.query('INSERT INTO vault_tombstones(workspace_id,path) SELECT workspace_id,path FROM workspace_documents WHERE workspace_id=$1 AND account_id=$2 ON CONFLICT DO NOTHING',[this.principal.workspaceId,mutation.id]);
         const result = mutation.entity === 'account'
           ? await client.query('DELETE FROM accounts WHERE workspace_id=$1 AND id=$2', [this.principal.workspaceId, mutation.id])
@@ -127,6 +128,7 @@ export class WorkspaceRepository {
           if(previous.rowCount&&typeof previousBody.accountId==='string'&&previousBody.accountId!==call.accountId){
             const linked=await client.query('SELECT 1 FROM call_transcripts WHERE workspace_id=$1 AND call_id=$2 LIMIT 1',[this.principal.workspaceId,id]);
             if(linked.rowCount)throw new OperationError('OFE_CALL_BINDING','This call has transcripts and cannot be reassigned without reviewing its linked source records.',409);
+            if((await client.query('SELECT 1 FROM demo_records WHERE workspace_id=$1 AND call_id=$2 LIMIT 1',[this.principal.workspaceId,id])).rowCount)throw new OperationError('OFE_DEMO_CALL_LINK','This call has linked demos. Reassign those demo records before changing its customer.',409);
           }
           for(const documentId of[call.notesDocumentId,call.prepDocumentId].filter((value):value is string=>Boolean(value))){
             const doc=await client.query('SELECT 1 FROM workspace_documents WHERE workspace_id=$1 AND id=$2 AND (account_id=$3 OR account_id IS NULL)',[this.principal.workspaceId,documentId,call.accountId]);

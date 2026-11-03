@@ -17,7 +17,7 @@ The sunflower identifies the app in its sidebar, startup/sign-in screens,
 browser favicon and native desktop icons.
 
 The sidebar has five keyboard-accessible collapsible sections. Customers
-contains Accounts, Pipeline, Engagements, Tickets, Follow-ups, RFI/RFP, Next steps and
+contains Accounts, Pipeline, Engagements, Demo, Tickets, Follow-ups, RFI/RFP, Next steps and
 Drafts. Product contains Product feedback and Release Radar. My work contains
 Reminders, Work Week, Career and Note Vault. Events contains Events & analytics
 and CFP suggestions. Meta contains Memory and Settings.
@@ -170,6 +170,12 @@ metadata. Open its call workspace and add a transcript manually or as an
 uploaded text source. Content is deduplicated and stays bound to its call and
 customer; a transcribed call cannot be silently reassigned.
 
+Calls can be draft, scheduled or completed. Existing calls without an explicit
+state retain their recorded/completed behavior. Draft calls may have no date;
+scheduled/completed calls require one. Draft/scheduled calls are not counted
+as completed call activity or automatically captured as Career evidence/work
+memory. Review the call state and date explicitly when completing a draft.
+
 Note Vault stores Markdown under the authorized server workspace folder.
 PostgreSQL holds the saved version. Add/edit, search, preview, export and
 explicitly sync external Markdown edits. Traversal, hidden paths, symlinks,
@@ -184,6 +190,41 @@ unattached draft in Vault rather than silently losing generated work.
 
 Vault synchronization is manual. Background filesystem watching, archive/rename
 flows and automatic call/transcript discovery are not included.
+
+## Demo
+
+Open **Customers > Demo** for the manual registry. Record a demo name,
+environment label, notes, optional reference URL and manually assigned
+draft/ready/archived state. No environment provider, API, MCP, provisioning,
+health check, deployment, calendar event or AI workflow is connected.
+Reference links are stored only and open only when explicitly clicked.
+Readiness is a user-entered label, not a verified environment state.
+
+Every demo links to a customer and call. Choose an existing customer, or
+enter its name. An exact normalized name match reuses the saved customer
+without changing it. Otherwise a name-only **draft** customer is created,
+with blank industry/website/notes and no fabricated revenue. Ambiguous
+duplicate customer names require choosing an existing record explicitly.
+
+An explicitly selected call is reused unchanged. If the customer has exactly
+one call, it is reused; if there are several, choose the intended call.
+Only when no call exists is an **undated draft demo call** created.
+The demo and any missing references commit atomically; failed scope checks
+leave no blank customer/call behind. Retrying the same create identifier/input
+does not duplicate records.
+
+Manage demos from the customer detail, engagement row or call workspace.
+Demo rows link back to the real customer and call; call/customer filters,
+search, manual state filters and paging remain scoped to this workspace.
+Edits/deletes use version checks. Readers can inspect shared demo records
+but cannot change them.
+
+Deleting only a demo leaves its customer, call and external environments
+untouched. A linked call cannot be deleted or moved to another customer
+until its demos are reassigned or removed. Deleting a customer explicitly
+cascades its registry records, but never changes external environments.
+Demo records live in a dedicated server table and are excluded from the core
+JSON export; include PostgreSQL in full backups.
 
 ## Transcript follow-ups and feedback
 

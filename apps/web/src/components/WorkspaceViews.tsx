@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, Building2, Check, Circle, FileText, Pencil, Plus, Trash2 } from 'lucide-react';
 import { dateLabel, money, today } from '../lib';
 import { playbooks } from '@ofe/contracts/playbooks';
-import { stageSchema, type Account, type Artifact, type CatalogRecord, type Engagement, type Entity, type Opportunity, type Task, type Workspace } from '@ofe/contracts';
+import {isCompletedEngagement, stageSchema, type Account, type Artifact, type CatalogRecord, type Engagement, type Entity, type Opportunity, type Task, type Workspace } from '@ofe/contracts';
 import type { RecordDraft } from './RecordEditor';
 import { Markdown } from './Markdown';
 
@@ -17,6 +17,7 @@ export interface ViewActions {
   openLink(url: string): void;
   enrich(account:Account):void;
   callWorkspace(call:Engagement):void;
+  demos(accountId:string,callId?:string):void;
 }
 
 export function EmptyState({ title, description, action, onAction }: { title: string; description: string; action?: string; onAction?(): void }) {
@@ -36,7 +37,7 @@ export function Dashboard({ workspace, accountId, actions }: { workspace: Worksp
   const scoped = <T extends { accountId?: string }>(records: T[]) => accountId ? records.filter((item) => item.accountId === accountId) : records;
   const opportunities = scoped(workspace.opportunities).filter((item) => item.stage !== 'won' && item.stage !== 'lost');
   const tasks = scoped(workspace.tasks).filter((item) => item.status === 'open').sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'));
-  const engagements = scoped(workspace.engagements).toSorted((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
+  const engagements = scoped(workspace.engagements).filter(isCompletedEngagement).toSorted((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
   const pipeline = new Map<string, number>();
   opportunities.forEach((item) => pipeline.set(item.currency, (pipeline.get(item.currency) ?? 0) + item.amount));
   return <>
@@ -94,7 +95,7 @@ export function AccountsView({ accounts,catalog, selectedId, actions }: { accoun
           {!!selected.redFlags?.length&&<p className="note-text warning-text">Risks: {selected.redFlags.join('; ')}</p>}
           {!!selected.topics?.length&&<p className="note-text">Topics: {selected.topics.join(', ')}</p>}
           {selected.crm&&<p className="help">CRM account: {selected.crm.accountId} / {selected.crm.verifiedAt?'Observed source applied after review':'Unverified link'}</p>}
-          <div className="detail-footer"><button className="button secondary" type="button" onClick={() => actions.edit({ kind: 'engagement' })}>Add engagement notes</button><button className="button secondary" type="button" onClick={()=>actions.enrich(selected)}>Enrich from CRM</button><button className="button" type="button" onClick={() => actions.usePlaybook('discovery')}>Prepare discovery<ArrowRight size={16} aria-hidden="true" /></button></div>
+          <div className="detail-footer"><button className="button secondary" type="button" onClick={() => actions.edit({ kind: 'engagement' })}>Add engagement notes</button><button className="button secondary" type="button" onClick={()=>actions.demos(selected.id)}>Manage demos</button><button className="button secondary" type="button" onClick={()=>actions.enrich(selected)}>Enrich from CRM</button><button className="button" type="button" onClick={() => actions.usePlaybook('discovery')}>Prepare discovery<ArrowRight size={16} aria-hidden="true" /></button></div>
         </div>
       </> : <EmptyState title="Choose an account" description="Select an account to view its recorded goals and set the assistant's working context." />}</section>
     </div>}
@@ -118,8 +119,8 @@ export function EngagementsView({ engagements, accounts, actions }: { engagement
   return <>
     <div className="section-tools"><p className="muted">Only notes you record become local evidence for the assistant.</p><button className="button" type="button" onClick={() => actions.edit({ kind: 'engagement' })}><Plus size={16} aria-hidden="true" />Add engagement</button></div>
     {engagements.length ? <div className="engagement-list">{engagements.toSorted((a, b) => b.date.localeCompare(a.date)).map((item) => <article className="panel" key={item.id}>
-      <div className="panel-heading"><div><span className="eyebrow">{accounts.find((account) => account.id === item.accountId)?.name} / {dateLabel(item.date)}</span><h3>{item.title}</h3></div><div className="inline"><span className="tag">{item.kind}</span><RecordButtons label={item.title} onEdit={() => actions.edit({ kind: 'engagement', record: item })} onDelete={() => actions.remove('engagement', item.id, item.title)} /></div></div>
-      <div className="panel-padding"><p className="note-text">{item.notes || 'No notes recorded.'}</p><div className="detail-meta"><span className="tag">{item.durationMinutes??0} min</span>{item.topic&&<span className="muted">{item.topic}</span>}</div><div className="detail-footer"><button className="button secondary" type="button" onClick={()=>actions.callWorkspace(item)}>Transcripts, prep and extraction</button><button className="text-button" type="button" onClick={() => { actions.selectAccount(item.accountId); actions.usePlaybook('follow-up'); }}>Draft a follow-up<ArrowRight size={16} aria-hidden="true" /></button></div></div>
+      <div className="panel-heading"><div><span className="eyebrow">{accounts.find((account) => account.id === item.accountId)?.name} / {dateLabel(item.date)}</span><h3>{item.title}</h3></div><div className="inline"><span className="tag">{item.kind}</span><span className="tag">{item.status??'completed'}</span><RecordButtons label={item.title} onEdit={() => actions.edit({ kind: 'engagement', record: item })} onDelete={() => actions.remove('engagement', item.id, item.title)} /></div></div>
+      <div className="panel-padding"><p className="note-text">{item.notes || 'No notes recorded.'}</p><div className="detail-meta"><span className="tag">{item.durationMinutes??0} min</span>{item.topic&&<span className="muted">{item.topic}</span>}</div><div className="detail-footer"><button className="button secondary" type="button" onClick={()=>actions.callWorkspace(item)}>Transcripts, prep and extraction</button><button className="button secondary" type="button" onClick={()=>actions.demos(item.accountId,item.id)}>Manage demos</button><button className="text-button" type="button" onClick={() => { actions.selectAccount(item.accountId); actions.usePlaybook('follow-up'); }}>Draft a follow-up<ArrowRight size={16} aria-hidden="true" /></button></div></div>
     </article>)}</div> : <EmptyState title="Capture your first engagement" description="Record discovery, demos, evaluations, handoffs, adoption reviews and renewal conversations." action="Add engagement" onAction={() => actions.edit({ kind: 'engagement' })} />}
   </>;
 }

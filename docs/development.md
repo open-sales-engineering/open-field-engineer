@@ -36,6 +36,12 @@ On Linux, use Xvfb for Electron. The isolated CI test launcher may use
 `--no-sandbox`; production never adds that flag. Browser testing does not need
 control of an existing desktop session.
 
+Isolated desktop tests set `OFE_CLIENT_AUTOMATION=1` together with their fresh
+`OFE_CLIENT_PROFILE_DIR`. Their native windows remain hidden/non-focusable and
+render without background throttling, so they cannot steal focus or receive
+physical keystrokes while the user works. The normal client stays visible;
+automation mode refuses to start without an explicit isolated profile.
+
 The combined command uses two workers and no automatic test retries. Development
 Electron tests use Playwright's default startup loader; an explicit executable
 path is reserved for packaged artifacts. After packaging, set

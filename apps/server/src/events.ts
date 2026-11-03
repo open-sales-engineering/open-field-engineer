@@ -4,6 +4,7 @@ import {fieldEventInputSchema,fieldEventSchema} from '@ofe/contracts/domain';
 import {WorkspaceRepository} from './repository.js';
 import {requireWrite} from './database.js';
 import {OperationError} from './errors.js';
+import {isCompletedEngagement} from '@ofe/contracts';
 
 export class EventService{
   constructor(readonly repository:WorkspaceRepository){}
@@ -32,7 +33,7 @@ export class EventService{
     if(data.accountId&&!workspace.accounts.some((row)=>row.id===data.accountId))throw new OperationError('OFE_NOT_FOUND','Reporting customer not found.',404);
     const dateMatches=(date:string)=>(!data.start||date>=data.start)&&(!data.end||date<=data.end);
     const selected=workspace.accounts.filter((row)=>!data.accountId||row.id===data.accountId);const ids=new Set(selected.map((row)=>row.id));
-    const calls=workspace.engagements.filter((row)=>ids.has(row.accountId)&&dateMatches(row.date));
+    const calls=workspace.engagements.filter((row)=>isCompletedEngagement(row)&&ids.has(row.accountId)&&dateMatches(row.date));
     const pipeline=workspace.opportunities.filter((row)=>ids.has(row.accountId)&&dateMatches(row.closeDate??row.createdAt.slice(0,10)));
     const money=new Map<string,{currency:string;open:number;won:number;lost:number}>();
     for(const row of pipeline){

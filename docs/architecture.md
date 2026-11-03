@@ -57,6 +57,13 @@ Zendesk ticket mappings/snapshots are also owner-scoped and bound by composite
 foreign keys to the shared customer and that owner's MCP connection.
 Background workers reconstruct a principal and use the same boundaries.
 
+The manual Demo registry is shared workspace data. Composite foreign keys
+bind a demo to a real engagement and the same customer. Missing references are
+created atomically as name-only draft customers and undated draft calls;
+workspace serialization prevents duplicate auto-created references.
+Draft call plans are excluded from completed-activity capture. There are no
+environment adapters or automatic URL requests in this registry.
+
 The HTTP database role cannot be superuser or bypass RLS. A distinct trusted
 migration owner owns narrowly scoped security-definer functions for routing
 pending work and expiring private memory. No endpoint exposes raw SQL or those

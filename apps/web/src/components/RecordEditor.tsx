@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { engagementKindSchema, stageSchema, type Account, type AppState, type Artifact, type CatalogRecord, type Engagement, type Mutation, type Opportunity, type Result, type Task } from '@ofe/contracts';
+import {engagementStatusSchema, engagementKindSchema, stageSchema, type Account, type AppState, type Artifact, type CatalogRecord, type Engagement, type Mutation, type Opportunity, type Result, type Task } from '@ofe/contracts';
 import { formText, today } from '../lib';
 import { Modal } from './Modal';
 import {accountStatusSchema as AccountStatus} from '@ofe/contracts';
@@ -19,6 +19,7 @@ export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onCl
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [callStatus,setCallStatus]=useState(draft.kind==='engagement'?draft.record?.status??'completed':'completed');
   const title = `${draft.record ? 'Edit' : 'Add'} ${names[draft.kind]}`;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -55,6 +56,7 @@ export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onCl
         mutation = {
           type: 'save-engagement', id: draft.record?.id, accountId: value('accountId'), title: value('title'),
           kind: engagementKindSchema.parse(value('kind')), date: value('date'), notes: value('notes'),
+          status:engagementStatusSchema.parse(callStatus),
           durationMinutes:Number(value('durationMinutes')||0),topic:value('topic'),
           meetingUrl:value('meetingUrl')||undefined,
           notesDocumentId:draft.record?.notesDocumentId,prepDocumentId:draft.record?.prepDocumentId,
@@ -127,8 +129,9 @@ export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onCl
           <label>Engagement title<input name="title" required maxLength={200} defaultValue={draft.record?.title} disabled={busy} /></label>
           <div className="form-row">
             <label>Engagement type<select name="kind" defaultValue={draft.record?.kind ?? 'discovery'} disabled={busy}>{engagementKindSchema.options.map((kind) => <option key={kind} value={kind}>{kind[0]?.toUpperCase()}{kind.slice(1)}</option>)}</select></label>
-            <label>Date<input name="date" type="date" required defaultValue={draft.record?.date ?? today()} disabled={busy} /></label>
+            <label>Date<input name="date" type="date" required={callStatus!=='draft'} defaultValue={draft.record?.date ?? today()} disabled={busy} /></label>
           </div>
+          <label>Call state<select value={callStatus} onChange={event=>setCallStatus(engagementStatusSchema.parse(event.target.value))} disabled={busy}>{engagementStatusSchema.options.map(status=><option value={status} key={status}>{status}</option>)}</select><span className="help">Draft calls may be undated. Draft and scheduled calls are not counted as completed activity or captured as Career evidence.</span></label>
           <label>Notes<textarea name="notes" rows={10} maxLength={40_000} defaultValue={draft.record?.notes} disabled={busy} placeholder="Record what was discussed, what was agreed, and what still needs verification." /></label>
           <div className="form-row"><label>Duration (minutes)<input name="durationMinutes" type="number" min={0} max={1440} defaultValue={draft.record?.durationMinutes??0}/></label><label>Topic<input name="topic" maxLength={200} defaultValue={draft.record?.topic}/></label></div>
           <label>Meeting URL<input name="meetingUrl" type="url" defaultValue={draft.record?.meetingUrl}/></label>
