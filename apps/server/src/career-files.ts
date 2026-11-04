@@ -9,12 +9,13 @@ import type {WorkspaceRepository} from './repository.js';
 import {OperationError,logFailure} from './errors.js';
 
 const digest=(content:string)=>createHash('sha256').update(content).digest('hex');
-const pathSchema=z.string().regex(/^(?:impact-ledger\.md|weekly\/\d{4}-\d{2}-\d{2}\.md)$/).refine(path=>path==='impact-ledger.md'||z.iso.date().safeParse(path.slice(7,-3)).success);
+const pathSchema=z.string().regex(/^(?:(?:impact|evidence)-ledger\.md|weekly\/\d{4}-\d{2}-\d{2}\.md)$/).refine(path=>path==='impact-ledger.md'||path==='evidence-ledger.md'||z.iso.date().safeParse(path.slice(7,-3)).success);
 const missing=(error:unknown)=>Boolean(error&&typeof error==='object'&&'code'in error&&error.code==='ENOENT');
 const exists=(error:unknown)=>Boolean(error&&typeof error==='object'&&'code'in error&&error.code==='EEXIST');
 function projections(records:Pick<CareerState['records'][number],'kind'|'data'>[]){
-  const ledger=`# Private impact ledger\n\nCommitted records only. Review attribution and claims before sharing.\n\n${records.filter(record=>record.kind==='brag').map(record=>{const brag=careerFields.brag.parse(record.data);return`## ${brag.date}: ${brag.title}\n\n${brag.description}\n\nEvidence: ${brag.evidenceLabel}\nSource: ${brag.sourceType}:${brag.sourceId}\n${brag.evidenceUrl?`Link: ${brag.evidenceUrl}\n`:''}`;}).join('\n')}`;
-  return[{path:'impact-ledger.md',content:ledger},...records.filter(record=>record.kind==='weekly').map(record=>{const weekly=careerFields.weekly.parse(record.data);return{path:`weekly/${weekly.weekOf}.md`,content:`# ${weekly.title}\n\nWeek ${weekly.weekOf} / ${weekly.timezone??'UTC'}\nDraft: review before sharing.\n\n${weekly.bullets.map(bullet=>`- ${bullet.text}\n  Evidence: ${bullet.sourceIds.join(', ')}`).join('\n')}`};})];
+  const ledger=`# Private impact ledger\n\nCommitted records only. Review attribution and claims before sharing.\n\n${records.filter(record=>record.kind==='brag').map(record=>{const brag=careerFields.brag.parse(record.data);return`## ${brag.date}: ${brag.title}\n\n${brag.description}\n\nEvidence: ${brag.evidenceLabel}\nSource: ${brag.sourceType}:${brag.sourceId}\n${brag.sourceDetached?'Original source unavailable; retained manual fact, not current source-backed evidence.\n':''}${brag.evidenceUrl?`Link: ${brag.evidenceUrl}\n`:''}`;}).join('\n')}`;
+  const evidence=`# Private reflection evidence ledger\n\nSelected saved evidence only. Calendar invitations and incoming requests are context, never proof of attendance, ownership, completion or impact.\n\n${records.filter(record=>record.kind==='source').map(record=>{const source=careerFields.source.parse(record.data);return`## ${source.title}\n\nDate: ${source.occurredAt??'Not observed'}\n${source.provenance?`Source: ${source.provenance.sourceLabel}\nLimitations: ${source.provenance.limitations}\n`:''}\n${source.content}\n`;}).join('\n')}`;
+  return[{path:'impact-ledger.md',content:ledger},{path:'evidence-ledger.md',content:evidence},...records.filter(record=>record.kind==='weekly').map(record=>{const weekly=careerFields.weekly.parse(record.data);return{path:`weekly/${weekly.weekOf}.md`,content:`# ${weekly.title}\n\nWeek ${weekly.weekOf} / ${weekly.timezone??'UTC'}\nDraft: review before sharing.\n\n${weekly.bullets.map(bullet=>`- ${bullet.text}\n  Evidence: ${bullet.sourceIds.join(', ')}`).join('\n')}`};})];
 }
 export class CareerFileService{
   constructor(readonly repository:WorkspaceRepository){}
@@ -117,8 +118,8 @@ export class CareerFileService{
       const disk=await this.disk(data.path);if((disk===undefined?null:digest(disk))!==data.expectedDiskHash)throw new OperationError('OFE_CAREER_FILE_STALE','The external Markdown changed after review. Reload its history before recovery.',409);
       let content=z.string().parse(file.desired_content);
       if(data.action==='project-records'){
-        const current=await client.query("SELECT kind,body FROM career_records WHERE workspace_id=$1 AND user_id=$2 AND kind IN ('brag','weekly') ORDER BY created_at,id",this.scope());
-        const records=z.array(z.object({kind:z.enum(['brag','weekly']),body:z.record(z.string(),z.unknown())})).parse(current.rows).map(row=>({kind:row.kind,data:row.body}));
+        const current=await client.query("SELECT kind,body FROM career_records WHERE workspace_id=$1 AND user_id=$2 AND kind IN ('brag','weekly','source') ORDER BY created_at,id",this.scope());
+        const records=z.array(z.object({kind:z.enum(['brag','weekly','source']),body:z.record(z.string(),z.unknown())})).parse(current.rows).map(row=>({kind:row.kind,data:row.body}));
         const desired=projections(records).find(file=>file.path===data.path);
         if(!desired||digest(desired.content)!==file.desired_hash)throw new OperationError('OFE_CAREER_FILE_STALE','Saved records changed or the weekly artifact was removed. Project current Career records and reload before recovery.',409);
       }

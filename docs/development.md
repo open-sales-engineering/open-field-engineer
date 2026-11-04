@@ -32,6 +32,10 @@ records, existing desktop profiles or live customer systems. PostgreSQL fixture
 creation is refused off loopback. Temporary database names are generated and
 only those exact databases are removed.
 
+The production web build caches shared validated contracts/Zod separately from
+the application UI. Feature panels and Markdown remain lazy boundaries; chunk
+warnings are fixed at these real ownership boundaries, not by raising limits.
+
 On Linux, use Xvfb for Electron. The isolated CI test launcher may use
 `--no-sandbox`; production never adds that flag. Browser testing does not need
 control of an existing desktop session.

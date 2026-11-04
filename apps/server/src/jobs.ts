@@ -27,6 +27,7 @@ import {NativeWorkflowService,NativeWorkflowRunner} from './native-workflows.js'
 import {MailboxService,MailboxRunner} from './mailboxes.js';
 import {CalendarAnalysisService,CalendarAnalysisRunner} from './calendar-analysis.js';
 import {AlternateCalendarService,AlternateCalendarRunner} from './alternate-calendars.js';
+import {CareerEvidenceService,CareerEvidenceRunner} from './career-evidence.js';
 
 const jobRowSchema = z.object({
   id: z.uuid(), kind: z.string(), status: jobStatusSchema,
@@ -87,12 +88,13 @@ export class JobService {
         if(existing?.purpose==='work')request.threadId=request.runId;
       }
     }
-    const direct=request.workflow==='crm-enrich'||request.workflow==='mcp-tool'||request.workflow==='zendesk-tickets'||request.workflow==='source-discover'||request.workflow==='meeting-inventory'||request.workflow==='release-refresh'||request.workflow==='vault-sync'||request.workflow==='daily-brief'||request.workflow==='native-source'||request.workflow==='native-action'||request.workflow==='mailbox-scan'||request.workflow==='week-analysis'||request.workflow==='calendar-alternate';
+    const direct=request.workflow==='crm-enrich'||request.workflow==='mcp-tool'||request.workflow==='zendesk-tickets'||request.workflow==='source-discover'||request.workflow==='meeting-inventory'||request.workflow==='release-refresh'||request.workflow==='vault-sync'||request.workflow==='daily-brief'||request.workflow==='native-source'||request.workflow==='native-action'||request.workflow==='mailbox-scan'||request.workflow==='week-analysis'||request.workflow==='calendar-alternate'||request.workflow==='career-gather';
     if(request.playbookId==='cfp-suggestions'&&request.workflow!=='cfp-research')throw new OperationError('OFE_CFP_SCOPE','Start CFP research from the CFP suggestions workspace.',403);
     if(request.workflow==='cfp-research'){validateCfpRequest(request);request.playbookId='cfp-suggestions';}
     if(request.workflow==='career-chat'&&(request.accountId||request.connectorIds.length||request.playbookId))throw new OperationError('OFE_CAREER_SCOPE','Private Career chat must use a separate purpose, without customer scope, playbooks or external tools.',403);
     if(!request.providerId&&!direct)request.providerId=(await new CustomizationService(repository).get()).settings.modelTiers[request.modelTier??'balanced'];
     if(request.workflow==='career-draft')await new CareerService(repository).draftContext(request);
+    else if(request.workflow==='career-gather'){const context=await new CareerEvidenceService(repository).prepare(request);request.connectorIds=[...new Set(context.profiles.map(profile=>profile.context.config.id))];}
     else if(request.workflow==='weekly-impact')await new CareerService(repository).weeklyContext(request);
     else if(request.workflow==='rfi-answer'){requireWrite(repository.principal);await new RfiService(repository).context(request);}
     else if(request.workflow==='followup-refine'||request.workflow==='style-analyze')await new WritingService(repository).context(request);
@@ -182,6 +184,7 @@ export class JobService {
       case 'source-discover':return new DiscoveryRunner(new DiscoveryService(repository),request,emit,approve);
       case 'meeting-inventory':return new MeetingRunner(new MeetingService(repository),emit);
       case 'career-draft':case 'weekly-impact':return new CareerRunner(new CareerService(repository),request,emit);
+      case 'career-gather':return new CareerEvidenceRunner(new CareerEvidenceService(repository),request,emit,approve);
       case 'crm-enrich':case 'mcp-tool':case 'zendesk-tickets':return new IntegrationRunner(new IntegrationWorkflowService(repository),request,emit,approve);
       case 'call-prep':case 'followup-extract':case 'feedback-extract':return new CallRunner(new CallService(repository),request,emit);
       case 'rfi-answer':return new RfiRunner(new RfiService(repository),request,emit);

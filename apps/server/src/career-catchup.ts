@@ -20,7 +20,7 @@ export class CareerCatchUpService{
     if(from.dayOfWeek!==1)throw new OperationError('OFE_CAREER_WEEK','Catch-up starts on a Monday.');
     if(!await this.repository.getProvider(data.providerId))throw new OperationError('OFE_NOT_FOUND','The private catch-up provider is unavailable.',404);
     const state=await new CareerService(this.repository).list(),existingWeeks=new Set(state.records.filter(record=>record.kind==='weekly').map(record=>String(record.data.weekOf)));
-    const dates=state.records.filter(record=>record.kind==='brag').map(record=>careerFields.brag.parse(record.data).date);
+    const dates=state.records.filter(record=>record.kind==='brag'&&!record.data.sourceDetached).map(record=>careerFields.brag.parse(record.data).date);
     const weeks=[...new Set(dates.map(date=>{const day=Temporal.PlainDate.from(date);return day.subtract({days:day.dayOfWeek-1}).toString();}))].filter(week=>week>=from.toString()&&!existingWeeks.has(week)&&Temporal.PlainDate.compare(Temporal.PlainDate.from(week).add({days:6}),today)<0).sort();
     const queued:string[]=[];
     const blocked:string[]=[];

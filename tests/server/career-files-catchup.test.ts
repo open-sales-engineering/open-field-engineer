@@ -19,12 +19,12 @@ describe('private Career file history and bounded weekly catch-up',()=>{
     expect(await readFile(path,'utf8')).toContain('Committed synthetic outcome.');
     await writeFile(path,'Distinct synthetic external ledger content.','utf8');
     const changed=await client.request('/api/v1/career/records','POST',{id:record.id,kind:'brag',expectedVersion:record.version,data:{...record.data,description:'Newer committed synthetic impact.'}});
-    expect(changed.status).toBe(201);expect((await changed.json()).value.files[0].status).toBe('conflict');
+    expect(changed.status).toBe(201);expect((await changed.json()).value.files.find((file:{path:string})=>file.path==='impact-ledger.md').status).toBe('conflict');
     const history=(await(await client.request('/api/v1/career/file-history')).json()).value;expect(history.some((version:{content:string})=>version.content==='Distinct synthetic external ledger content.')).toBe(true);
-    let file=(await(await client.request('/api/v1/career/files')).json()).value[0];
+    let file=(await(await client.request('/api/v1/career/files')).json()).value.find((file:{path:string})=>file.path==='impact-ledger.md');
     const priorHash=file.diskHash;await writeFile(path,'Newer distinct synthetic external write.','utf8');
     expect((await client.request('/api/v1/career/file-recovery','POST',{path:file.path,expectedVersion:file.version,expectedDiskHash:priorHash,action:'project-records'})).status).toBe(409);
-    file=(await(await client.request('/api/v1/career/files')).json()).value[0];
+    file=(await(await client.request('/api/v1/career/files')).json()).value.find((file:{path:string})=>file.path==='impact-ledger.md');
     expect(file.diskHash).toBe(createHash('sha256').update('Newer distinct synthetic external write.').digest('hex'));
     expect((await client.request('/api/v1/career/file-recovery','POST',{path:file.path,expectedVersion:file.version,expectedDiskHash:file.diskHash,action:'project-records'})).status).toBe(200);
     expect(await readFile(path,'utf8')).toContain('Newer committed synthetic impact.');

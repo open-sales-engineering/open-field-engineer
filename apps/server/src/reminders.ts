@@ -139,7 +139,8 @@ export class ScheduleService{
       await this.repository.transaction((client)=>client.query("UPDATE task_schedules SET last_job_id=$4::uuid,last_error=NULL,pending_request=NULL,attempts=attempts+1,is_enabled=CASE WHEN run_once THEN false ELSE is_enabled END,next_run_at=now()+make_interval(mins=>interval_minutes) WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND pending_request->>'runId'=$4::text",[this.repository.principal.workspaceId,this.repository.principal.user.id,id,job.id]));
       return job;
     }catch(error){
-      await this.repository.transaction((client)=>client.query('UPDATE task_schedules SET last_error=$4,pending_request=NULL,next_run_at=now()+make_interval(mins=>interval_minutes) WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,appError(error).message]));
+      const noEvidence=error instanceof OperationError&&error.code==='OFE_CAREER_EVIDENCE'&&request.workflow==='weekly-impact'&&request.career?.catchUp===true;
+      await this.repository.transaction((client)=>client.query('UPDATE task_schedules SET last_error=$4,pending_request=NULL,is_enabled=CASE WHEN $5 THEN false ELSE is_enabled END,next_run_at=now()+make_interval(mins=>interval_minutes) WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,appError(error).message,noEvidence]));
       throw error;
     }
   }

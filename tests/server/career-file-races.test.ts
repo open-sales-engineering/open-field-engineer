@@ -27,7 +27,7 @@ describe('private Markdown displacement and rollback',()=>{
   it('does not overwrite an external file installed between displacement and projection',async()=>{
     const {service,path}=await setup();const original=await readFile(path,'utf8');
     await writeFile(path,'Reviewed synthetic external version.');
-    const file=(await service.observed())[0]!;
+    const file=(await service.observed()).find(file=>file.path==='impact-ledger.md')!;
     hooks.beforeInstall=target=>writeFile(target,'Late synthetic external version.');
     await expect(service.resolve({path:file.path,expectedVersion:file.version,expectedDiskHash:file.diskHash,action:'project-records'})).rejects.toMatchObject({code:'OFE_CAREER_FILE_STALE'});
     expect(await readFile(path,'utf8')).toBe('Late synthetic external version.');

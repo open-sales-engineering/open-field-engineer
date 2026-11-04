@@ -54,6 +54,39 @@ exhausted weeks require an explicit retry. The UI lists unbatched/blocked weeks
 and provider errors. Catch-up uses committed private Brag evidence, not external
 tools or customer context. The regular weekly scheduler remains separate.
 
+## Original-source detachment and native private evidence
+
+When an original call/task/artifact/event/feedback/follow-up disappears, the
+owner's next Career access reconciles only their private associations. Saved
+impact text remains an explicitly labelled retained manual fact. Linked goal
+contributions detach without losing their recorded points, source/goal audit
+events append once, and the private Markdown ledger refreshes. Detached facts
+cannot silently become live evidence or automatic weekly/catch-up inputs.
+Original deletion is checked again before committing generated weekly output.
+
+The Evidence/Weekly tabs provide a separate dated private acquisition workflow:
+connected native calendar records, explicitly selected original native mailbox
+cache, and reviewed private Career source profiles. Generic source reads retain
+exact call approval/API-first routing; native reads retain their domain OAuth
+grants. A 31-date window, 80-item/512 KB preview and private thirty-minute
+review lifetime bound acquisition. Partial sources require an explicit opt-in
+and display individual failures, never an empty success.
+
+Acquired items are private proposals until individually reviewed into the
+evidence library. Calendar invitations and incoming requests are labelled
+context, never attendance, ownership, completion or impact proof. Dated reviewed
+sources can be explicitly selected for completed-week generation in the chosen
+IANA timezone; insufficient evidence fails rather than inventing five bullets.
+No acquired context automatically creates a Brag/impact fact.
+
+Existing private sources are version-bound, require explicit replacement and
+preserve user edits against stale application. Native owner epochs/profile
+targets are rechecked. Previously removed sources require explicit recapture.
+Ordinary edits retain provenance and are labelled user-edited, not unchanged
+native text. Source edits/imports project `evidence-ledger.md` under the same
+owner-private Career root, with the same external-write history/recovery
+protections as the impact/weekly files. This is never the shared Note Vault.
+
 ## Memory policy
 
 Settings supports purpose retention and per-source retention/caps. Blank

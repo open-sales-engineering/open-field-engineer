@@ -52,6 +52,7 @@ import {CalendarResponseService} from './calendar-responses.js';
 import {CalendarAnalysisService} from './calendar-analysis.js';
 import {AlternateCalendarService} from './alternate-calendars.js';
 import {PortabilityService} from './portability.js';
+import {CareerEvidenceService} from './career-evidence.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -212,6 +213,9 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('get','/api/v1/customers/exports',async(request,response)=>json(response,await new CustomerDataService(await repository(request)).export(z.enum(['csv','xlsx']).parse(request.query.format))));
   route('get','/api/v1/career/exports/answers',async(request,response)=>json(response,await new CareerService(await repository(request)).exportAnswers(request.query.periodId?z.uuid().parse(request.query.periodId):undefined)));
   route('get','/api/v1/career/attribution',async(request,response)=>json(response,await new CareerService(await repository(request)).attribution()));
+  route('get','/api/v1/career/evidence-batches',async(request,response)=>json(response,await new CareerEvidenceService(await repository(request)).list()));
+  route('post','/api/v1/career/evidence-batches/:id/reviews',async(request,response)=>json(response,await new CareerEvidenceService(await repository(request,true)).review(idSchema.parse(request.params.id),request.body)));
+  route('delete','/api/v1/career/evidence-batches/:id',async(request,response)=>json(response,await new CareerEvidenceService(await repository(request,true)).remove(idSchema.parse(request.params.id),z.object({expectedVersion:z.number().int().positive()}).strict().parse(request.body).expectedVersion)));
   route('get','/api/v1/discovery',async(request,response)=>json(response,await new DiscoveryService(await repository(request)).list()));
   route('get','/api/v1/native-actions',async(request,response)=>json(response,await new NativeWorkflowService(await repository(request)).actions(request.query.accountId?z.uuid().parse(request.query.accountId):undefined)));
   route('get','/api/v1/accounts/:id/issue-plan',async(request,response)=>json(response,await new NativeWorkflowService(await repository(request)).plan(idSchema.parse(request.params.id))));

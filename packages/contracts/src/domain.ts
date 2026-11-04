@@ -9,6 +9,7 @@ export * from './native.js';
 export * from './mailbox.js';
 export * from './calendar-extensions.js';
 export * from './portability.js';
+export * from './career-evidence.js';
 
 const id = z.uuid();
 const title = z.string().trim().min(1).max(200);
@@ -42,6 +43,7 @@ export const careerFields = {
   source: z.object({
     title,content:text,sourceType:z.enum(['manual','engagement','artifact','brag','external']),sourceId:id.optional(),
     url:z.union([z.literal(''),z.url()]).optional(),occurredAt:z.iso.date().optional(),
+    provenance:z.object({sourceKey:z.string(),sourceLabel:z.string(),capturedAt:z.iso.datetime(),limitations:z.string(),userEdited:z.boolean().default(false)}).strict().optional(),
   }),
   answer: z.object({periodId:id,questionId:id,content:text,sourceIds:z.array(id).max(30)}),
   proposal: z.object({
@@ -50,7 +52,7 @@ export const careerFields = {
   }),
   brag: z.object({
     title,description:text,date:z.iso.date(),sourceType:z.enum(['manual','engagement','artifact','task','feedback','event','followup']),
-    sourceId:id,evidenceUrl:z.union([z.literal(''),z.url()]),evidenceLabel:z.string().max(300),
+    sourceId:id,evidenceUrl:z.union([z.literal(''),z.url()]),evidenceLabel:z.string().max(300),sourceDetached:z.boolean().default(false),
   }),
   goal: z.object({title,description:text,targetDate:z.iso.date().optional(),manualProgress:z.number().min(0).max(100).optional(),status:z.enum(['active','achieved','archived'])}),
   contribution: z.object({goalId:id,bragId:id.optional(),description:z.string().min(1).max(4000),points:z.number().min(0).max(100),sourceDetached:z.boolean().default(false)}),
