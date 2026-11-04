@@ -54,6 +54,7 @@ import {AlternateCalendarService} from './alternate-calendars.js';
 import {PortabilityService} from './portability.js';
 import {CareerEvidenceService} from './career-evidence.js';
 import {NoteIngestionService} from './note-ingestion.js';
+import {GitHubWorkService} from './github-work.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -387,6 +388,13 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('patch','/api/v1/follow-ups/:id',async(request,response)=>json(response,await new CallService(await repository(request,true)).saveFollowup(idSchema.parse(request.params.id),request.body)));
   route('get','/api/v1/feedback',async(request,response)=>json(response,await new CallService(await repository(request)).feedback()));
   route('get','/api/v1/feedback/trends',async(request,response)=>json(response,await new CallService(await repository(request)).feedbackTrends()));
+  route('get','/api/v1/github-work/sources',async(request,response)=>json(response,await new GitHubWorkService(await repository(request)).sources()));
+  route('post','/api/v1/github-work/sources',async(request,response)=>json(response,await new GitHubWorkService(await repository(request,true)).save(request.body),201));
+  route('delete','/api/v1/github-work/sources/:id',async(request,response)=>json(response,await new GitHubWorkService(await repository(request,true)).remove(idSchema.parse(request.params.id),z.object({expectedVersion:z.number().int().positive()}).strict().parse(request.body).expectedVersion)));
+  route('get','/api/v1/github-work/items',async(request,response)=>json(response,await new GitHubWorkService(await repository(request)).items()));
+  route('get','/api/v1/github-work/feedback-checks',async(request,response)=>json(response,await new GitHubWorkService(await repository(request)).checks()));
+  route('post','/api/v1/github-work/items/:id/decisions',async(request,response)=>json(response,await new GitHubWorkService(await repository(request,true)).decide(idSchema.parse(request.params.id),request.body)));
+  route('post','/api/v1/github-work/feedback-checks/:id/reviews',async(request,response)=>json(response,await new GitHubWorkService(await repository(request,true)).reviewCheck(idSchema.parse(request.params.id),request.body)));
   route('patch','/api/v1/feedback/:id',async(request,response)=>json(response,await new CallService(await repository(request,true)).saveFeedback(idSchema.parse(request.params.id),request.body)));
   route('get','/api/v1/documents',async(request,response)=>json(response,await new VaultService(await repository(request)).list()));
   route('get','/api/v1/documents/:id',async(request,response)=>json(response,await new VaultService(await repository(request)).get(idSchema.parse(request.params.id))));

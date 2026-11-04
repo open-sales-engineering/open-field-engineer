@@ -12,6 +12,7 @@ import {VaultService} from './vault.js';
 import {requireWrite} from './database.js';
 import {OperationError} from './errors.js';
 import {authoredMailText} from './mailbox-evidence.js';
+import {GitHubWorkService} from './github-work.js';
 
 export function dailyDate(input:z.infer<typeof dailyRequestSchema>){
   try{return input.date?Temporal.PlainDate.from(input.date):Temporal.Now.plainDateISO(input.timezone);}catch{throw new OperationError('OFE_TIMEZONE','Choose a valid daily date and IANA timezone.');}
@@ -32,13 +33,15 @@ export class DailyService{
     const workspace=await this.repository.snapshot(),followups=await new CallService(this.repository).followups(),reminders=await new ReminderService(this.repository).list();
     const overrides=await this.repository.transaction(async client=>(await client.query('SELECT source_id,score FROM daily_overrides WHERE workspace_id=$1 AND user_id=$2',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows);
     const priorities:z.infer<typeof dailyPrioritySchema>[]=[];
+    const github=(await new GitHubWorkService(this.repository).items()).filter(item=>item.state==='open'&&item.reasons.length&&!item.ignored&&(!item.snoozedUntil||Date.parse(item.snoozedUntil)<=Date.now())&&Date.parse(item.checkedAt)>=Date.now()-7*86400_000);
+    for(const item of github)if(!priorities.some(row=>row.kind==='github'&&row.reason.includes(item.url)))priorities.push({id:item.id,kind:'github',title:item.title,score:item.score,reason:`${item.reasons.join(', ')} / observed CI ${item.ci}. Native credential ${item.actor.login}; checked ${item.checkedAt}. ${item.url}. ${item.coverage}`,view:'daily'});
     for(const call of workspace.engagements){
       if(call.status!=='scheduled'||!call.date||call.date<date||call.date>Temporal.PlainDate.from(date).add({days:2}).toString()||call.prepDocumentId)continue;
       const days=Temporal.PlainDate.from(date).until(Temporal.PlainDate.from(call.date)).days;
       priorities.push({id:call.id,kind:'prep',title:call.title,accountId:call.accountId,score:100-days*20,reason:`Recorded scheduled call on ${call.date} has no linked preparation document.`,view:'engagements'});
     }
     for(const followup of followups.filter(row=>row.status==='pending'))priorities.push({id:followup.id,kind:'followup',title:followup.title,accountId:followup.accountId,score:followup.dueDate&&followup.dueDate<date?100:!followup.body?90:followup.dueDate===date?80:50,reason:followup.dueDate&&followup.dueDate<date?'Recorded due date is overdue.':!followup.body?'The source-backed follow-up has no reviewed answer.':'Pending recorded follow-up; review the source and next action.',view:'followups'});
-    for(const reminder of reminders.filter(row=>!row.snoozedUntil||Date.parse(row.snoozedUntil)<=Date.now()))priorities.push({id:reminder.id,kind:'reminder',title:reminder.title,score:reminder.priority==='urgent'?110:reminder.priority==='high'?80:40,reason:`Private ${reminder.priority} reminder${reminder.dueDate?` due ${reminder.dueDate}`:''}.`,view:'reminders'});
+    for(const reminder of reminders.filter(row=>(!row.snoozedUntil||Date.parse(row.snoozedUntil)<=Date.now())&&!github.some(item=>row.sourceRef===`github-work:${item.url.toLowerCase()}`)))priorities.push({id:reminder.id,kind:'reminder',title:reminder.title,score:reminder.priority==='urgent'?110:reminder.priority==='high'?80:40,reason:`Private ${reminder.priority} reminder${reminder.dueDate?` due ${reminder.dueDate}`:''}.`,view:'reminders'});
     for(const priority of priorities){const override=overrides.find(row=>row.source_id===priority.id);if(override){priority.score=z.number().parse(override.score);priority.reason+=' User priority override applied.';}}
     priorities.sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title));
     const wrap=workspace.engagements.filter(call=>call.date===date&&(!call.status||call.status==='completed')).map(call=>({callId:call.id,title:call.title,accountId:call.accountId,missingNotes:!call.notesDocumentId&&!call.notes.trim()}));
@@ -63,7 +66,7 @@ export class DailyService{
     const workday=calendar.days.find(day=>day.date===date)?.workday??false;
     const leave=input.leave.some(period=>period.start<=date&&period.end>=date);
     const now=new Date().toISOString(),id=randomUUID();
-    const result=dailyRunSchema.parse({id,kind:input.kind,date,timezone:input.timezone,createdAt:now,priorities:input.kind==='morning'?priorities:[],wrap:input.kind==='wrap-up'?wrap:[],changes,sections,coverage:`Recorded workspace, private cached calendar and explicitly enabled private native mailbox cache only. ${workday&&!leave?'Configured workday.':'Non-workday/recorded leave; priorities remain an explicit manual review.'} Calendar acceptance is not proof of attendance. No live chat or external account/warehouse acquisition was performed by this daily run.`});
+    const result=dailyRunSchema.parse({id,kind:input.kind,date,timezone:input.timezone,createdAt:now,priorities:input.kind==='morning'?priorities:[],wrap:input.kind==='wrap-up'?wrap:[],changes,sections,coverage:`Recorded workspace, private cached calendar, explicit native mailbox cache and at most seven-day-old native GitHub responsibility observations. GitHub ignores/snoozes and unknown/paged CI remain explicit. ${workday&&!leave?'Configured workday.':'Non-workday/recorded leave; priorities remain an explicit manual review.'} Calendar acceptance is not proof of attendance. No live chat or external account/warehouse acquisition was performed by this daily run.`});
     await this.repository.transaction(async client=>{
       signal.throwIfAborted();
       const job=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND status='running' AND cancellation_requested=false AND lease_expires_at>now() FOR UPDATE",[this.repository.principal.workspaceId,this.repository.principal.user.id,request.runId]);
@@ -76,7 +79,7 @@ export class DailyService{
   async override(input:unknown){
     const data=z.object({sourceId:z.uuid(),score:z.number().int().min(0).max(200)}).strict().parse(input);
     await this.repository.transaction(async client=>{
-      const source=await client.query("SELECT 1 FROM entries WHERE workspace_id=$1 AND id=$3 AND kind='engagement' UNION ALL SELECT 1 FROM customer_followups WHERE workspace_id=$1 AND id=$3 UNION ALL SELECT 1 FROM internal_reminders WHERE workspace_id=$1 AND user_id=$2 AND id=$3 LIMIT 1",[this.repository.principal.workspaceId,this.repository.principal.user.id,data.sourceId]);
+      const source=await client.query("SELECT 1 FROM entries WHERE workspace_id=$1 AND id=$3 AND kind='engagement' UNION ALL SELECT 1 FROM customer_followups WHERE workspace_id=$1 AND id=$3 UNION ALL SELECT 1 FROM internal_reminders WHERE workspace_id=$1 AND user_id=$2 AND id=$3 UNION ALL SELECT 1 FROM native_github_work WHERE workspace_id=$1 AND user_id=$2 AND id=$3 LIMIT 1",[this.repository.principal.workspaceId,this.repository.principal.user.id,data.sourceId]);
       if(!source.rowCount)throw new OperationError('OFE_DAILY_SOURCE','The priority source is no longer available in this workspace.',404);
       await client.query('INSERT INTO daily_overrides(workspace_id,user_id,source_id,score) VALUES($1,$2,$3,$4) ON CONFLICT(workspace_id,user_id,source_id) DO UPDATE SET score=excluded.score',[this.repository.principal.workspaceId,this.repository.principal.user.id,data.sourceId,data.score]);
     });return null;

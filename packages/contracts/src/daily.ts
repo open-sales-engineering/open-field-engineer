@@ -6,5 +6,5 @@ export const dailyRequestSchema=z.object({
   weekdaysOnly:z.boolean().default(true),dueHour:z.number().int().min(0).max(23).default(9),
   leave:z.array(z.object({start:z.iso.date(),end:z.iso.date()}).strict().refine(value=>value.start<=value.end,'Leave end must not precede its start.')).max(30).default([]),
 }).strict();
-export const dailyPrioritySchema=z.object({id:z.uuid(),kind:z.enum(['prep','followup','reminder']),title:z.string(),accountId:z.uuid().optional(),score:z.number(),reason:z.string(),view:z.string()});
+export const dailyPrioritySchema=z.object({id:z.uuid(),kind:z.enum(['prep','followup','reminder','github']),title:z.string(),accountId:z.uuid().optional(),score:z.number(),reason:z.string(),view:z.string()});
 export const dailyRunSchema=z.object({id:z.uuid(),kind:z.enum(['morning','wrap-up','return']),date:z.iso.date(),timezone:z.string(),createdAt:z.iso.datetime(),priorities:z.array(dailyPrioritySchema),wrap:z.array(z.object({callId:z.uuid(),title:z.string(),accountId:z.uuid(),missingNotes:z.boolean()})),changes:z.array(z.object({accountId:z.uuid(),name:z.string(),currency:z.string(),delta:z.number(),before:z.number(),after:z.number()})),sections:z.array(z.object({title:z.string(),items:z.array(z.string()),coverage:z.string()})),coverage:z.string()});

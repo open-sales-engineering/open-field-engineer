@@ -8,9 +8,21 @@ import {JobService} from './jobs.js';
 import {AuthService,userSummary} from './auth.js';
 import {Temporal} from '@js-temporal/polyfill';
 import {analysisWeek} from './calendar-analysis.js';
+import type {PoolClient} from 'pg';
 
 export class ReminderService{
   constructor(readonly repository:WorkspaceRepository){}
+  async captureSourceWith(client:PoolClient,input:{sourceRef:string;title:string;description:string;priority:'urgent'|'high'|'medium'|'low';snoozedUntil?:string}){
+    const data=reminderInputSchema.parse({...input,status:'open'});
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`${this.repository.principal.user.id}:reminders`]);
+    const forgotten=await client.query('SELECT 1 FROM reminder_tombstones WHERE workspace_id=$1 AND user_id=$2 AND source_ref=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,data.sourceRef]);
+    if(forgotten.rowCount)return{skipped:'forgotten' as const};
+    const existing=await client.query('SELECT id FROM internal_reminders WHERE workspace_id=$1 AND user_id=$2 AND source_ref=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,data.sourceRef]);
+    if(existing.rowCount)return{id:z.uuid().parse(existing.rows[0]?.id),skipped:'existing' as const};
+    const id=randomUUID(),position=(await client.query("SELECT coalesce(max(position),0)+1 AS position FROM internal_reminders WHERE workspace_id=$1 AND user_id=$2 AND priority=$3 AND status='open'",[this.repository.principal.workspaceId,this.repository.principal.user.id,data.priority])).rows[0]?.position;
+    await client.query("INSERT INTO internal_reminders(workspace_id,user_id,id,body,priority,status,position,source_ref) VALUES($1,$2,$3,$4,$5,'open',$6,$7)",[this.repository.principal.workspaceId,this.repository.principal.user.id,id,{...input,status:'open'},data.priority,position,data.sourceRef]);
+    return{id};
+  }
   async list(showClosed=false){
     return this.repository.transaction(async(client)=>(await client.query(`
       SELECT * FROM internal_reminders WHERE workspace_id=$1 AND user_id=$2 AND ($3 OR status='open')

@@ -109,6 +109,14 @@ confirmations prove recipient/body/owner and an unsent provider draft. No send
 operation exists. These domain OAuth grants do not expose credentials or blanket
 authority to generic API/MCP/model tools. See [native mailboxes](native-mailboxes.md).
 
+Owner-private native GitHub work policies separately authorize a fixed, bounded
+read grammar in one configured repository. Native actor/assignee/reviewer and
+commit-SHA proof back responsibility queues and optional tombstone-aware
+reminders. Release/issue checks remain private proposals until an explicit,
+version-guarded shared feedback resolution. These grants never enable generic
+tools, external writes or API-to-MCP retries. See
+[native GitHub work](native-github-work.md).
+
 Provider/MCP/calendar credentials use context-bound AES-256-GCM. The 32-byte
 server master key is not stored in PostgreSQL or sent to the client. AAD binds
 ciphertext to workspace, user, configuration and credential slot. Arbitrary

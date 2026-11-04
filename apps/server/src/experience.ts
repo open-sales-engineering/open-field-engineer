@@ -3,6 +3,7 @@ import {z} from 'zod';
 import {uiPreferencesSchema,notificationInputSchema,notificationSchema} from '@ofe/contracts/domain';
 import type {WorkspaceRepository} from './repository.js';
 import {OperationError} from './errors.js';
+import type {PoolClient} from 'pg';
 
 export class ExperienceService{
   constructor(readonly repository:WorkspaceRepository){}
@@ -26,9 +27,12 @@ export class ExperienceService{
 export class NotificationService{
   constructor(readonly repository:WorkspaceRepository){}
   async add(input:unknown){
-    const data=notificationInputSchema.parse(input);const fingerprint=createHash('sha256').update(JSON.stringify({code:data.code,message:data.groupKey??data.message,view:data.view})).digest('hex');
-    await this.repository.transaction(client=>client.query("INSERT INTO user_notifications(workspace_id,user_id,id,fingerprint,body) VALUES($1,$2,$3,$4,$5) ON CONFLICT(workspace_id,user_id,fingerprint) DO UPDATE SET occurrences=user_notifications.occurrences+1,body=excluded.body,is_read=false,is_dismissed=false,updated_at=now()",[this.repository.principal.workspaceId,this.repository.principal.user.id,randomUUID(),fingerprint,data]));
+    await this.repository.transaction(client=>this.addWith(client,input));
     return this.list();
+  }
+  async addWith(client:PoolClient,input:unknown){
+    const data=notificationInputSchema.parse(input);const fingerprint=createHash('sha256').update(JSON.stringify({code:data.code,message:data.groupKey??data.message,view:data.view})).digest('hex');
+    await client.query("INSERT INTO user_notifications(workspace_id,user_id,id,fingerprint,body) VALUES($1,$2,$3,$4,$5) ON CONFLICT(workspace_id,user_id,fingerprint) DO UPDATE SET occurrences=user_notifications.occurrences+1,body=excluded.body,is_read=false,is_dismissed=false,updated_at=now()",[this.repository.principal.workspaceId,this.repository.principal.user.id,randomUUID(),fingerprint,data]);
   }
   async list(){
     return this.repository.transaction(async client=>(await client.query('SELECT * FROM user_notifications WHERE workspace_id=$1 AND user_id=$2 ORDER BY updated_at DESC LIMIT 200',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows.map(row=>notificationSchema.parse({...row.body,id:row.id,count:row.occurrences,read:row.is_read,dismissed:row.is_dismissed,createdAt:new Date(row.created_at).toISOString(),updatedAt:new Date(row.updated_at).toISOString()})));

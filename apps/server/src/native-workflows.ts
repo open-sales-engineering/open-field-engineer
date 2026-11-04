@@ -10,6 +10,7 @@ import {CredentialResolver} from './credentials.js';
 import {openExternalTools} from './connectors.js';
 import {resolveInvocation,type ExposedTool} from './context.js';
 import {verifyCommercialSnapshot} from './discovery.js';
+import {githubResource} from './github-evidence.js';
 
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const sfId=z.string().regex(/^(?:[A-Za-z0-9]{15}|[A-Za-z0-9]{18})$/);
@@ -103,8 +104,8 @@ export class NativeWorkflowService{
   private issue(context:Context,input:unknown,expectedNumber?:number){
     const issue=issueSchema.parse(input);
     if(issue.pull_request!==undefined)throw new OperationError('OFE_ISSUE_KIND','The native result is a pull request, not the selected customer issue.',409);
-    const url=new URL(issue.html_url),base=new URL(context.config.url),host=base.hostname==='api.github.com'||this.repository.config.NODE_ENV==='test'&&['127.0.0.1','localhost'].includes(base.hostname)?'github.com':base.hostname;
-    if(url.protocol!=='https:'||url.username||url.password||url.hostname!==host||url.pathname.toLowerCase()!==`/${context.config.repository}/issues/${issue.number}`.toLowerCase()||url.search||url.hash||expectedNumber!==undefined&&issue.number!==expectedNumber)throw new OperationError('OFE_ISSUE_SCOPE','The native issue result did not prove the configured repository and exact issue identity.',502);
+    githubResource(context.config,issue.html_url,issue.number,'issue',this.repository.config.NODE_ENV==='test');
+    if(expectedNumber!==undefined&&issue.number!==expectedNumber)throw new OperationError('OFE_ISSUE_SCOPE','The native result did not match the selected issue number.',502);
     return issue;
   }
   private issueNumber(context:Context,value:string){
@@ -273,7 +274,7 @@ export class NativeWorkflowService{
       if(this.contextHash(current)!==this.contextHash(prepared.context)||hash(current.config)!==prepared.body.configHash)throw new OperationError('OFE_NATIVE_STALE','The native target/credential changed during reconciliation.',409);
       const job=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND status='running' AND cancellation_requested=false AND lease_expires_at>now() FOR UPDATE",[...this.scope(),request.runId]);if(!job.rowCount)throw new OperationError('OFE_CANCELLED','Reconciliation was cancelled.',409);
       if(completed&&prepared.action.kind==='feedback-issue'){
-        const linked=await client.query("UPDATE customer_feedback SET body=body||$4::jsonb,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2 AND version=$3 AND account_id=$5",[this.repository.principal.workspaceId,prepared.body.request.native!.feedbackId,prepared.body.request.native!.expectedFeedbackVersion,JSON.stringify({status:'linked',issueUrl:result.url}),prepared.context.account.id]);
+        const linked=await client.query("UPDATE customer_feedback SET body=(body-'resolutionEvidence')||$4::jsonb,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2 AND version=$3 AND account_id=$5",[this.repository.principal.workspaceId,prepared.body.request.native!.feedbackId,prepared.body.request.native!.expectedFeedbackVersion,JSON.stringify({status:'linked',issueUrl:result.url}),prepared.context.account.id]);
         result={...result,feedbackAssociation:linked.rowCount?'linked':'not-applied-source-changed'};
       }
       const action=await client.query("UPDATE native_actions SET status=$5,result=$6,error=NULL,version=version+1,updated_at=now() WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND version=$4 AND status='unknown' RETURNING id",[...this.scope(),prepared.action.id,prepared.action.version,completed?'completed':'failed',result]);
@@ -290,7 +291,7 @@ export class NativeWorkflowService{
       if(!job.rowCount)throw new OperationError('OFE_NATIVE_UNCERTAIN','The native effect returned after cancellation. Verify its outcome before another action.',409);
       const action=await client.query("UPDATE native_actions SET status='completed',result=$5,version=version+1,updated_at=now() WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND dispatch_job_id=$4 AND status='dispatched' RETURNING id",[...this.scope(),prepared.action.id,request.runId,result]);
       if(!action.rowCount)throw new OperationError('OFE_NATIVE_UNCERTAIN','The dispatched action changed before confirmation could be saved.',409);
-      if(prepared.action.kind==='feedback-issue')await client.query("UPDATE customer_feedback SET body=body||$4::jsonb,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2 AND version=$3",[this.repository.principal.workspaceId,prepared.context.feedback!.id,prepared.context.feedback!.version,JSON.stringify({status:'linked',issueUrl:result.url})]);
+      if(prepared.action.kind==='feedback-issue')await client.query("UPDATE customer_feedback SET body=(body-'resolutionEvidence')||$4::jsonb,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2 AND version=$3",[this.repository.principal.workspaceId,prepared.context.feedback!.id,prepared.context.feedback!.version,JSON.stringify({status:'linked',issueUrl:result.url})]);
       await client.query('INSERT INTO audit_events(workspace_id,user_id,action,target_id,metadata) VALUES($1,$2,$3,$4,$5)',[...this.scope(),`native.${prepared.action.kind}.confirmed`,prepared.action.id,{accountId:prepared.context.account.id,...prepared.body.proof,...result}]);
       await client.query("UPDATE jobs SET status='completed',result=$4,progress='Native action confirmed and audited',updated_at=now() WHERE workspace_id=$1 AND user_id=$2 AND id=$3",[...this.scope(),request.runId,{actionId:prepared.action.id,...result}]);
     },true);
@@ -310,7 +311,7 @@ export class NativeWorkflowService{
       if(this.contextHash(context)!==job.result.sourceContextHash||hash(context.config)!==job.result.sourceConfigHash)throw new OperationError('OFE_NATIVE_STALE','Feedback/source scope changed after native search.',409);
       const issue=result.issues?.find(issue=>issue.number===data.issueNumber);
       if(!issue)throw new OperationError('OFE_ISSUE_EVIDENCE','Choose one natively observed issue, not an arbitrary number.',409);
-      await client.query("UPDATE customer_feedback SET body=body||$4::jsonb,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2 AND version=$3",[this.repository.principal.workspaceId,feedbackId,data.expectedVersion,JSON.stringify({status:'linked',issueUrl:issue.url})]);
+      await client.query("UPDATE customer_feedback SET body=(body-'resolutionEvidence')||$4::jsonb,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2 AND version=$3",[this.repository.principal.workspaceId,feedbackId,data.expectedVersion,JSON.stringify({status:'linked',issueUrl:issue.url})]);
       await client.query("INSERT INTO audit_events(workspace_id,user_id,action,target_id,metadata) VALUES($1,$2,'feedback.issue.observed-link',$3,$4)",[...this.scope(),feedbackId,{jobId:data.jobId,url:issue.url}]);
     },true);
   }

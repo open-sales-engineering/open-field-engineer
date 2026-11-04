@@ -11,6 +11,7 @@ export * from './calendar-extensions.js';
 export * from './portability.js';
 export * from './career-evidence.js';
 export * from './notes.js';
+export * from './github-work.js';
 import {callNoteTemplateSchema,defaultCallNoteTemplate} from './notes.js';
 
 const id = z.uuid();
@@ -175,6 +176,7 @@ export const followupSchema=followupInputSchema.omit({expectedVersion:true}).ext
 });
 export const feedbackSchema=z.object({
   id:z.uuid(),accountId:z.uuid(),callId:z.uuid(),transcriptId:z.uuid().optional(),documentId:z.uuid().optional(),documentEvidence:z.object({version:z.number().int().positive(),contentHash:z.string().regex(/^[a-f0-9]{64}$/)}).strict().optional(),type:z.enum(['feature-request','pain-point','bug']),
+  resolutionEvidence:z.object({issueUrl:z.url(),closedAt:z.iso.datetime().optional(),checkedAt:z.iso.datetime(),releases:z.array(z.object({url:z.url(),title:z.string(),prerelease:z.boolean()})).max(20),basis:z.literal('user-reviewed-native-issue-closure')}).strict().optional(),
   title,detail:z.string(),sourceQuote:z.string(),status:z.enum(['draft','reviewed','linked','resolved']),
   issueUrl:z.string().optional(),version:z.number().int().positive(),createdAt:z.string(),
 });

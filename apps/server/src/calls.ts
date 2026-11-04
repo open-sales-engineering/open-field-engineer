@@ -80,7 +80,7 @@ export class CallService{
     const data=z.object({expectedVersion:z.number().int().positive(),status:z.enum(['draft','reviewed','linked','resolved']),issueUrl:z.union([z.literal(''),z.url()]).optional()}).strict().parse(input);
     if(data.issueUrl){const url=URL.parse(data.issueUrl);if(!url||!['http:','https:'].includes(url.protocol)||url.username||url.password)throw new OperationError('OFE_FEEDBACK_LINK','Use an HTTP(S) issue link without embedded credentials.');}
     await this.repository.transaction(async(client)=>{
-      const result=await client.query("UPDATE customer_feedback SET body=body||$4::jsonb,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2 AND version=$3",[this.repository.principal.workspaceId,id,data.expectedVersion,JSON.stringify({status:data.status,...(data.issueUrl!==undefined?{issueUrl:data.issueUrl}: {})})]);
+      const result=await client.query("UPDATE customer_feedback SET body=(body-'resolutionEvidence')||$4::jsonb,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2 AND version=$3",[this.repository.principal.workspaceId,id,data.expectedVersion,JSON.stringify({status:data.status,...(data.issueUrl!==undefined?{issueUrl:data.issueUrl}: {})})]);
       if(!result.rowCount)throw new OperationError('OFE_FEEDBACK_STALE','The feedback changed. Reload before saving.',409);
     },true);
     return this.feedback();

@@ -81,7 +81,7 @@ export function apiToolMetadata(config:ConnectorConfig):DiscoveredTool[]{
 export function apiTargetFingerprint(config:ConnectorConfig,name:string){
   return createHash('sha256').update(JSON.stringify({url:config.url,repository:config.repository,keyMode:config.keyMode,keyEnv:config.keyEnv,api:config.api,tool:apiToolMetadata(config).find(tool=>tool.name===name)})).digest('hex');
 }
-async function responseJson(response:Response,readOnly:boolean,signal:AbortSignal){
+export async function responseJson(response:Response,readOnly:boolean,signal:AbortSignal){
   if(!response.ok){
     await response.body?.cancel();
     if(response.status===401||response.status===403)throw new OperationError('OFE_API_AUTH','The API rejected the credential or its permissions. Reconnect or adjust vendor scopes; MCP was not tried.',response.status);
@@ -101,6 +101,18 @@ async function responseJson(response:Response,readOnly:boolean,signal:AbortSigna
   }finally{reader.releaseLock();}
   try{return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;}
   catch{throw new OperationError('OFE_API_RESPONSE','The API returned invalid or non-JSON content. Check the operation; MCP was not tried.',502);}
+}
+export async function apiHeaders(config:ConnectorConfig,credentials:CredentialResolver,hasBody=false){
+  const api=config.api;if(config.kind!=='api'||!api)throw new OperationError('OFE_API_CONFIG','The selected source is not an API connection.');
+  const secret=api.authentication==='none'?undefined:await credentials.providerKey(config);
+  const headers:Record<string,string>={Accept:api.service==='github'?'application/vnd.github+json':'application/json',...(hasBody?{'Content-Type':'application/json'}:{})};
+  if(api.service==='github')headers['X-GitHub-Api-Version']='2026-03-10';
+  if(secret){
+    if(api.authentication==='bearer')headers.Authorization=`Bearer ${secret}`;
+    else if(api.authentication==='basic')headers.Authorization=`Basic ${Buffer.from(`${api.username}:${secret}`).toString('base64')}`;
+    else if(api.authentication==='header'&&api.headerName)headers[api.headerName]=secret;
+  }
+  return headers;
 }
 export async function apiTools(config:ConnectorConfig,credentials:CredentialResolver):Promise<ExposedTool[]>{
   if(config.kind!=='api'||!config.api)throw new OperationError('OFE_API_CONFIG','The selected connection is not a JSON API.');
@@ -135,14 +147,7 @@ export async function apiTools(config:ConnectorConfig,credentials:CredentialReso
         const request=prepared(args);const fresh=await current(name);const api=fresh.api!;
         const url=new URL(request.url);
         if(url.protocol!=='https:'&&!(credentials.repository.config.NODE_ENV!=='production'&&url.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(url.hostname)))throw new OperationError('OFE_API_ORIGIN','API requests require HTTPS outside loopback development fixtures.');
-        const secret=api.authentication==='none'?undefined:await credentials.providerKey(fresh);
-        const headers:Record<string,string>={Accept:api.service==='github'?'application/vnd.github+json':'application/json',...('body'in request?{'Content-Type':'application/json'}:{})};
-        if(api.service==='github')headers['X-GitHub-Api-Version']='2026-03-10';
-        if(secret){
-          if(api.authentication==='bearer')headers.Authorization=`Bearer ${secret}`;
-          else if(api.authentication==='basic')headers.Authorization=`Basic ${Buffer.from(`${api.username}:${secret}`).toString('base64')}`;
-          else if(api.authentication==='header'&&api.headerName)headers[api.headerName]=secret;
-        }
+        const headers=await apiHeaders(fresh,credentials,'body'in request);
         let response:Response;
         try{response=await fetch(request.url,{method:request.method,headers,...('body'in request?{body:JSON.stringify(request.body)}:{}),redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(30_000)])});}
         catch(error){
