@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-11-03T18:26:57.944Z",
+  "capturedAt": "2026-11-04T03:56:08.303Z",
   "synthetic": true,
   "liveExternalRequests": 0,
   "calendarTransport": "fixture-only",
@@ -160,7 +160,7 @@
     },
     {
       "id": "follow-up-evidence",
-      "title": "Verbatim transcript grounding and source identity",
+      "title": "Verbatim original grounding and source identity",
       "page": "followups",
       "file": "023-follow-up-evidence.png",
       "kind": "view"
@@ -724,6 +724,83 @@
       "page": "career",
       "file": "103-private-owner-boundary.png",
       "kind": "view"
+    },
+    {
+      "id": "source-discovery",
+      "title": "Original source evidence, private suggestions and explicit domain review",
+      "page": "discovery",
+      "file": "104-source-discovery.png",
+      "kind": "view"
+    },
+    {
+      "id": "source-profile",
+      "title": "Pinned source-purpose mapping and derived arguments",
+      "page": "discovery",
+      "file": "105-source-profile.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "daily-priorities",
+      "title": "Deterministic recorded priorities, explanations and private history",
+      "page": "daily",
+      "file": "106-daily-priorities.png",
+      "kind": "view"
+    },
+    {
+      "id": "daily-scheduling",
+      "title": "Weekday/leave-aware daily schedule admission",
+      "page": "daily",
+      "file": "107-daily-scheduling.png",
+      "kind": "view"
+    },
+    {
+      "id": "career-files",
+      "title": "Private Markdown projection, external-write conflict state and history",
+      "page": "career",
+      "file": "108-career-files.png",
+      "kind": "view"
+    },
+    {
+      "id": "career-catch-up",
+      "title": "Completed-week private catch-up with bounded retries and Markdown artifacts",
+      "page": "career",
+      "file": "109-career-catch-up.png",
+      "kind": "view"
+    },
+    {
+      "id": "personal-navigation",
+      "title": "Owner-private navigation, shortcuts and setup controls",
+      "page": "settings",
+      "file": "110-personal-navigation.png",
+      "kind": "panel"
+    },
+    {
+      "id": "guided-setup",
+      "title": "Real role/provider/source setup without seeded production records",
+      "page": "settings",
+      "file": "111-guided-setup.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "product-tour",
+      "title": "Replayable anchored product walkthrough",
+      "page": "overview",
+      "file": "112-product-tour.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "notification-center",
+      "title": "Owner-private durable notifications and grouped error history",
+      "page": "overview",
+      "file": "113-notification-center.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "app-help",
+      "title": "Committed independent app help and source-safe support cards",
+      "page": "overview",
+      "file": "114-app-help.png",
+      "kind": "dialog"
     }
   ]
 }

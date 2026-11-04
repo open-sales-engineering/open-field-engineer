@@ -1,0 +1,12 @@
+import {useEffect,useState} from 'react';
+import {z} from 'zod';
+import {client} from '../api';
+import {weeklyQueueSchema,weeklyCatchUpResultSchema} from '@ofe/contracts/domain';
+
+export function WeeklyCatchUp({providerId,timezone,fromWeek}:{providerId:string;timezone:string;fromWeek:string}){
+  const [queue,setQueue]=useState<z.infer<typeof weeklyQueueSchema>>([]),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[retry,setRetry]=useState(false);
+  useEffect(()=>{let active=true;void client.request('/career/weekly-queue',weeklyQueueSchema).then(result=>{if(!active)return;if(result.ok)setQueue(result.value);else setError(result.error.message);});return()=>{active=false;};},[]);
+  async function reload(){const result=await client.request('/career/weekly-queue',weeklyQueueSchema);if(result.ok)setQueue(result.value);else setError(result.error.message);}
+  async function enqueue(){setBusy(true);setError('');const result=await client.request('/career/weekly-catch-up',weeklyCatchUpResultSchema,'POST',{providerId,timezone,fromWeek,retryFailed:retry});setBusy(false);if(result.ok){setMessage(`${result.value.queuedWeeks.length} weeks queued; ${result.value.remainingWeeks.length} weeks remain unqueued. ${result.value.coverage}`);await reload();}else setError(result.error.message);}
+  return <section className="panel panel-padding"><h3>Automatic private weekly catch-up</h3><p className="help">Starts at the selected Monday/timezone using the chosen private model. Eight completed weeks per batch; committed Brag evidence only, no external tools. Saved weekly artifacts are projected to owner-private Markdown.</p>{error&&<p role="alert" className="form-error">{error}</p>}{message&&<p role="status">{message}</p>}<label className="check-label"><input type="checkbox" checked={retry} onChange={event=>setRetry(event.target.checked)}/>Explicitly retry weeks that exhausted three attempts</label><div className="row-actions"><button type="button" className="button secondary" disabled={busy||!providerId} onClick={()=>{void enqueue();}}>Queue completed private weeks</button><button type="button" className="text-button" onClick={()=>{void reload();}}>Reload weekly queue</button></div>{queue.map(item=><p key={item.id}>{item.weekOf} / {item.timezone} / {item.enabled?'Queued/active':'Stopped'} / {item.attempts} admitted attempts / {item.jobStatus??'Not admitted'} {item.error??''}</p>)}</section>;
+}

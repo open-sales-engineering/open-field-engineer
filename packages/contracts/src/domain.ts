@@ -61,8 +61,13 @@ export const careerRecordSchema = z.object({
   createdAt:z.iso.datetime(),updatedAt:z.iso.datetime(),
 });
 export type CareerRecord = z.infer<typeof careerRecordSchema>;
-export interface CareerState { records: CareerRecord[]; revision?:number }
-export const careerStateSchema = z.object({records:z.array(careerRecordSchema),revision:z.number().int().nonnegative().default(0)});
+export const careerFileSchema=z.object({path:z.string(),status:z.enum(['ready','conflict','external','error']),version:z.number().int().positive(),desiredHash:z.string(),diskHash:z.string().nullable(),updatedAt:z.string()});
+export const careerFileVersionSchema=z.object({id:z.uuid(),path:z.string(),content:z.string(),hash:z.string(),origin:z.enum(['records','external']),createdAt:z.string()});
+export const weeklyCatchUpInputSchema=z.object({fromWeek:z.iso.date(),timezone:z.string().min(1).max(100),providerId:id,retryFailed:z.boolean().default(false)}).strict();
+export const weeklyCatchUpResultSchema=z.object({queuedWeeks:z.array(z.iso.date()),remainingWeeks:z.array(z.iso.date()),coverage:z.string()});
+export const weeklyQueueSchema=z.array(z.object({id,weekOf:z.iso.date(),timezone:z.string(),enabled:z.boolean(),attempts:z.number().int().nonnegative(),error:z.string().optional(),jobId:id.optional(),jobStatus:z.enum(['queued','running','waiting_approval','completed','failed','cancelled']).optional()}));
+export interface CareerState { records: CareerRecord[]; revision?:number; files?:z.infer<typeof careerFileSchema>[] }
+export const careerStateSchema = z.object({records:z.array(careerRecordSchema),revision:z.number().int().nonnegative().default(0),files:z.array(careerFileSchema).default([])});
 export const careerReviewSchema = z.object({expectedVersion:z.number().int().positive(),action:z.enum(['apply','discard']),content:text.optional()}).strict();
 export const catalogKindSchema=z.enum(['period','executive','territory','topic','competitor','partner','status']);
 export const catalogFields={

@@ -58,6 +58,7 @@ describe('MCP discovery, tool permissions and durable server tasks', () => {
     expect(remote.executions).toBe(0);
     expect((await client.request(`/api/v1/jobs/${request.runId}/decisions`,'POST',{callId:randomUUID(),approved:true})).status).toBe(409);
     expect((await client.request(`/api/v1/jobs/${request.runId}/decisions`,'POST',{callId:pending.approval.callId,approved:true})).status).toBe(200);
+    expect((await job(request.runId)).approval).toBeUndefined();
     await expect.poll(async()=> (await job(request.runId)).status,{timeout:10_000}).toBe('completed');
     expect(remote.executions).toBe(1);
     const state=(await (await client.request('/api/v1/state')).json()).value;

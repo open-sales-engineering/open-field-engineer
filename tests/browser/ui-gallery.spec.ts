@@ -99,7 +99,7 @@ test('captures every app destination and significant workflow/configuration surf
     await go('tasks');await capture('next-steps','Shared customer-linked and general next steps','tasks');
     await page.getByRole('button',{name:'Add next step',exact:true}).first().click();await capture('next-step-editor','Task ownership scope and optional due date','tasks',dialog());await close();
     await go('followups');await expect(page.getByRole('heading',{name:'Synthetic evaluation follow-up',exact:true})).toBeVisible();await capture('follow-ups','Source-grounded follow-up drafts, lifecycle and task checklists','followups');
-    await page.getByText('Original transcript evidence',{exact:true}).first().click();await capture('follow-up-evidence','Verbatim transcript grounding and source identity','followups');
+    await page.getByText('Original source evidence',{exact:true}).first().click();await capture('follow-up-evidence','Verbatim original grounding and source identity','followups');
     await page.getByRole('button',{name:'Review / update',exact:true}).first().click();await capture('follow-up-review','Manual content/channel/status/checklist review without sending','followups',dialog());await close();
     await go('feedback');await expect(page.getByRole('heading',{name:'Configurable retention for evaluations',exact:true})).toBeVisible();await capture('feedback','Quoted product feedback with manual review/link/resolution state','feedback');
     await go('drafts');await capture('drafts','Saved playbook output and human review/export actions','drafts');
@@ -203,6 +203,17 @@ test('captures every app destination and significant workflow/configuration surf
       await galleryNavigate(signup,'career');await expect(signup.getByText('Add a review period and question to start a reflection.',{exact:true})).toBeVisible();
       await galleryCapture(signup,items,'private-owner-boundary','Private career data is not visible to a different workspace user','career');
     }finally{await anonymous.close();}
+    await go('discovery');await expect(page.getByRole('heading',{name:'Synthetic external evidence awaiting review',exact:true})).toBeVisible();await capture('source-discovery','Original source evidence, private suggestions and explicit domain review','discovery');
+    await page.getByRole('button',{name:'Review source mapping',exact:true}).click();await capture('source-profile','Pinned source-purpose mapping and derived arguments','discovery',dialog());await close();
+    await go('daily');await expect(page.getByLabel('Saved daily history')).toBeVisible();await capture('daily-priorities','Deterministic recorded priorities, explanations and private history','daily');
+    await page.getByText('Configure weekday/leave-aware automatic daily admission',{exact:true}).click();await capture('daily-scheduling','Weekday/leave-aware daily schedule admission','daily');
+    await go('career');await page.getByRole('button',{name:'Load private file history',exact:true}).click();await capture('career-files','Private Markdown projection, external-write conflict state and history','career');
+    await page.getByRole('button',{name:'Weekly',exact:true}).click();await capture('career-catch-up','Completed-week private catch-up with bounded retries and Markdown artifacts','career');
+    await go('settings');await capture('personal-navigation','Owner-private navigation, shortcuts and setup controls','settings',panel('Personal navigation, keyboard and onboarding'));
+    await page.getByRole('button',{name:'Resume guided setup',exact:true}).click();await capture('guided-setup','Real role/provider/source setup without seeded production records','settings',dialog());await close();
+    await page.getByRole('button',{name:'Replay product tour',exact:true}).click();await capture('product-tour','Replayable anchored product walkthrough','overview',dialog());await close();
+    await page.getByRole('button',{name:'Open notification center',exact:true}).click();await capture('notification-center','Owner-private durable notifications and grouped error history','overview',dialog());await close();
+    await page.getByRole('button',{name:'App help / bug report',exact:true}).click();await capture('app-help','Committed independent app help and source-safe support cards','overview',dialog());await close();
     for(const item of navigation)expect(items.some(capture=>capture.page===item.id),`Missing UI evidence for ${item.id}`).toBe(true);
     expect(errors).toEqual([]);
     expect(browserExternalRequests).toEqual([]);

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {Bell,HardDrive,ShieldCheck,X} from 'lucide-react';
 import { clientRequest } from './lib';
 import type { Account,AppState, AuthSession, ConnectorSave, FieldClient, Entity,Engagement, Mutation, ProviderSave, Result,RunEvent } from '@ofe/contracts';
@@ -125,6 +125,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
   const [enrichment,setEnrichment]=useState<Account>();
   const [callWorkspace,setCallWorkspace]=useState<Engagement>();
   const [approvalQueue,setApprovalQueue]=useState<Extract<RunEvent,{type:'approval'}>[]>(()=>initial.jobs.flatMap((job)=>job.approval?[job.approval]:[]));
+  const settledApprovals=useRef(new Set<string>());
   const currentApproval=approvalQueue[0];
   const restoredRunId=active?.restored?active.request.runId:undefined;
   const selectedPage = navigation.find((item) => item.id === page) ?? navigation[0];
@@ -160,8 +161,9 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
 
   useEffect(() => api.onRunEvent((event) => {
     if(event.type==='approval'){
+      if(settledApprovals.current.has(event.callId))return;
       void client.request(`/jobs/${event.runId}`,jobSummarySchema).then((result)=>{
-        if(result.ok&&result.value.status==='waiting_approval'&&result.value.approval?.callId===event.callId)setApprovalQueue((current)=>current.some((item)=>item.callId===event.callId)?current:[...current,event]);
+        if(!settledApprovals.current.has(event.callId)&&result.ok&&result.value.status==='waiting_approval'&&result.value.approval?.callId===event.callId)setApprovalQueue((current)=>current.some((item)=>item.callId===event.callId)?current:[...current,event]);
       });
     }else setApprovalQueue((current)=>current.filter((item)=>item.runId!==event.runId));
     setActive((current) => {
@@ -344,7 +346,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
     const result = await clientRequest(() => api.decideTool(approval.runId, approval.callId, approved));
     setApprovalBusy(false);
     if (!result.ok) setApprovalError(result.error.message);
-    else {setApprovalQueue((current)=>current.filter((item)=>item.callId!==approval.callId));setActive((current) => current?.approval?.callId === approval.callId ? { ...current, approval: undefined, progress: approved ? 'Running the approved tool...' : 'Tool denied. Finishing cleanup...' } : current);}
+    else {settledApprovals.current.add(approval.callId);if(settledApprovals.current.size>1000)settledApprovals.current.delete(settledApprovals.current.values().next().value!);setApprovalQueue((current)=>current.filter((item)=>item.callId!==approval.callId));setActive((current) => current?.approval?.callId === approval.callId ? { ...current, approval: undefined, progress: approved ? 'Running the approved tool...' : 'Tool denied. Finishing cleanup...' } : current);}
   }
   const scope = <T extends { accountId?: string }>(records: T[]) => accountId ? records.filter((item) => item.accountId === accountId) : records;
 

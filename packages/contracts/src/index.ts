@@ -258,7 +258,7 @@ export const runRequestSchema = z.object({
   modelOptions:z.object({reasoningEffort:z.enum(['none','low','medium','high']).optional(),maxOutputTokens:z.number().int().min(256).max(32768).optional()}).strict().optional(),
   modelTier:z.enum(['fast','balanced','deep']).optional(),
   career: z.object({
-    periodId:idSchema.optional(),questionId:idSchema.optional(),sourceIds:z.array(idSchema).max(30),weekOf:z.iso.date().optional(),timezone:z.string().max(100).optional(),
+    periodId:idSchema.optional(),questionId:idSchema.optional(),sourceIds:z.array(idSchema).max(30),weekOf:z.iso.date().optional(),timezone:z.string().max(100).optional(),catchUp:z.boolean().optional(),
     refinement:z.object({proposalId:idSchema,expectedVersion:z.number().int().positive(),currentContent:z.string().max(40_000)}).strict().optional(),
   }).optional(),
   integration:z.object({

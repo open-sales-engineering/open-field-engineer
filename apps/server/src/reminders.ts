@@ -99,11 +99,17 @@ export class ScheduleService{
     return this.list();
   }
   async run(id:string,manual=false){
+    let blockedMessage:string|undefined;
     const request=await this.repository.transaction(async(client)=>{
-      const result=await client.query('SELECT request,pending_request FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND ($4 OR (is_enabled AND next_run_at<=now()) OR pending_request IS NOT NULL) FOR UPDATE',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,manual]);
+      const result=await client.query('SELECT request,pending_request,attempts,last_job_id FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND ($4 OR (is_enabled AND next_run_at<=now()) OR pending_request IS NOT NULL) FOR UPDATE',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,manual]);
       if(!result.rowCount)return undefined;
       if(result.rows[0]?.pending_request)return runRequestSchema.parse(result.rows[0].pending_request);
       const template=runRequestSchema.parse(result.rows[0]?.request);
+      if(template.workflow==='weekly-impact'&&template.career?.catchUp){
+        const done=await client.query("SELECT 1 FROM career_records WHERE workspace_id=$1 AND user_id=$2 AND kind='weekly' AND body->>'weekOf'=$3 LIMIT 1",[this.repository.principal.workspaceId,this.repository.principal.user.id,template.career.weekOf]);
+        if(done.rowCount||result.rows[0]?.attempts>=3){blockedMessage=done.rowCount?'A weekly artifact is already saved for this period.':'Weekly catch-up reached three admitted attempts. Review source/provider errors before explicitly retrying.';await client.query('UPDATE task_schedules SET is_enabled=false,last_error=$4 WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,done.rowCount?null:blockedMessage]);return undefined;}
+        if(result.rows[0]?.last_job_id){const last=await client.query('SELECT status FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,result.rows[0].last_job_id]);if(['queued','running','waiting_approval'].includes(last.rows[0]?.status)){blockedMessage='This private week already has an active task. Finish or cancel it before retrying.';return undefined;}}
+      }
       if(template.workflow==='daily-brief'&&template.daily&&!manual){
         const now=Temporal.Now.zonedDateTimeISO(template.daily.timezone),date=now.toPlainDate().toString();
         const completed=await client.query('SELECT 1 FROM daily_runs WHERE workspace_id=$1 AND user_id=$2 AND kind=$3 AND run_date=$4 LIMIT 1',[this.repository.principal.workspaceId,this.repository.principal.user.id,template.daily.kind,date]);
@@ -114,17 +120,17 @@ export class ScheduleService{
         template.daily={...template.daily,date};
       }
       const runId=randomUUID();const admitted:RunRequest={...template,runId,threadId:runId};
-      if(admitted.workflow==='weekly-impact'&&admitted.career){
+      if(admitted.workflow==='weekly-impact'&&admitted.career&&!admitted.career.catchUp){
         const date=new Date();const day=(date.getUTCDay()+6)%7;date.setUTCDate(date.getUTCDate()-day-7);
         admitted.career={...admitted.career,weekOf:date.toISOString().slice(0,10)};
       }
       await client.query('UPDATE task_schedules SET pending_request=$4,last_error=NULL,updated_at=now() WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,admitted]);
       return admitted;
     });
-    if(!request){if(manual)throw new OperationError('OFE_NOT_FOUND','Schedule not found.',404);return;}
+    if(!request){if(manual)throw new OperationError(blockedMessage?'OFE_CAREER_QUEUE_BLOCKED':'OFE_NOT_FOUND',blockedMessage??'Schedule not found.',blockedMessage?409:404);return;}
     try{
       const job=await this.jobs.submit(this.repository,request);
-      await this.repository.transaction((client)=>client.query("UPDATE task_schedules SET last_job_id=$4::uuid,last_error=NULL,pending_request=NULL,is_enabled=CASE WHEN run_once THEN false ELSE is_enabled END,next_run_at=now()+make_interval(mins=>interval_minutes) WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND pending_request->>'runId'=$4::text",[this.repository.principal.workspaceId,this.repository.principal.user.id,id,job.id]));
+      await this.repository.transaction((client)=>client.query("UPDATE task_schedules SET last_job_id=$4::uuid,last_error=NULL,pending_request=NULL,attempts=attempts+1,is_enabled=CASE WHEN run_once THEN false ELSE is_enabled END,next_run_at=now()+make_interval(mins=>interval_minutes) WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND pending_request->>'runId'=$4::text",[this.repository.principal.workspaceId,this.repository.principal.user.id,id,job.id]));
       return job;
     }catch(error){
       await this.repository.transaction((client)=>client.query('UPDATE task_schedules SET last_error=$4,pending_request=NULL,next_run_at=now()+make_interval(mins=>interval_minutes) WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,appError(error).message]));

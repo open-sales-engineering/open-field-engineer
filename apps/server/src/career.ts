@@ -4,12 +4,13 @@ import type { PoolClient } from 'pg';
 import type { RunEvent, RunRequest } from '@ofe/contracts';
 import { careerFields, careerMutationSchema, careerReviewSchema, type CareerKind, type CareerRecord, type CareerState } from '@ofe/contracts/domain';
 import { WorkspaceRepository } from './repository.js';
-import { OperationError } from './errors.js';
+import {OperationError,logFailure} from './errors.js';
 import { CredentialResolver } from './credentials.js';
 import { requestCompletion } from './providers.js';
 import {CustomizationService} from './customization.js';
 import {MemoryService} from './memory.js';
 import {Temporal} from '@js-temporal/polyfill';
+import {CareerFileService} from './career-files.js';
 
 const rowSchema=z.object({id:z.uuid(),kind:z.enum(['period','question','source','answer','proposal','brag','goal','contribution','weekly']),body:z.record(z.string(),z.unknown()),version:z.number().int(),created_at:z.coerce.date(),updated_at:z.coerce.date()});
 function record(row:unknown):CareerRecord {
@@ -58,7 +59,7 @@ export class CareerService {
         await this.putWith(client,randomUUID(),'brag',data);
       }
     },true);
-    return this.list();
+    return this.syncFiles();
   }
   private async getWith(client:PoolClient,id:string,kind?:CareerKind,lock=false){
     const result=await client.query(`SELECT * FROM career_records WHERE workspace_id=$1 AND user_id=$2 AND id=$3 ${lock?'FOR UPDATE':''}`,[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
@@ -102,7 +103,7 @@ export class CareerService {
       const recordId=mutation.id??randomUUID();await this.putWith(client,recordId,mutation.kind,data,mutation.expectedVersion);
       await client.query("INSERT INTO audit_events(workspace_id,user_id,action,target_id,metadata) VALUES($1,$2,'career.saved',$3,$4)",[this.repository.principal.workspaceId,this.repository.principal.user.id,recordId,{kind:mutation.kind,sourceType:'sourceType'in data?data.sourceType:undefined,sourceId:'sourceId'in data?data.sourceId:undefined,goalId:'goalId'in data?data.goalId:undefined,bragId:'bragId'in data?data.bragId:undefined,expectedVersion:mutation.expectedVersion}]);
     },true);
-    return this.list();
+    return mutation.kind==='brag'?this.syncFiles():this.list();
   }
   async remove(id:string,expectedVersion:number):Promise<CareerState>{
     await this.repository.transaction(async(client)=>{
@@ -125,7 +126,7 @@ export class CareerService {
       await client.query('DELETE FROM career_records WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
       await client.query("INSERT INTO audit_events(workspace_id,user_id,action,target_id,metadata) VALUES($1,$2,'career.deleted',$3,$4)",[this.repository.principal.workspaceId,this.repository.principal.user.id,id,{kind:current.kind}]);
     },true);
-    return this.list();
+    return this.syncFiles();
   }
   async review(id:string,input:unknown):Promise<CareerState>{
     const decision=careerReviewSchema.parse(input);
@@ -243,8 +244,10 @@ export class CareerService {
       const existing=await client.query("SELECT id FROM career_records WHERE workspace_id=$1 AND user_id=$2 AND kind='weekly' AND body->>'weekOf'=$3",[this.repository.principal.workspaceId,this.repository.principal.user.id,parsed.weekOf]);
       if(existing.rowCount)throw new OperationError('OFE_CAREER_DUPLICATE','Weekly impact already exists for this period. Review the saved output instead.',409);
       const id=randomUUID();await this.putWith(client,id,'weekly',{...parsed,timezone:context.payload.timezone});
+      await client.query("UPDATE task_schedules SET is_enabled=false,last_error=NULL WHERE workspace_id=$1 AND user_id=$2 AND request->>'workflow'='weekly-impact' AND request->'career'->>'catchUp'='true' AND request->'career'->>'weekOf'=$3",[this.repository.principal.workspaceId,this.repository.principal.user.id,parsed.weekOf]);
       await client.query("UPDATE jobs SET status='completed',result=$4,progress='Weekly impact draft saved',updated_at=now() WHERE workspace_id=$1 AND user_id=$2 AND id=$3",[this.repository.principal.workspaceId,this.repository.principal.user.id,request.runId,{weeklyId:id}]);
     },true);
+    await this.syncFiles();
   }
   async exportAnswers(periodId?:string){
     const state=await this.list();
@@ -258,6 +261,11 @@ export class CareerService {
   }
   async attribution(){
     return this.repository.transaction(async client=>(await client.query("SELECT action,target_id,metadata,created_at FROM audit_events WHERE workspace_id=$1 AND user_id=$2 AND action LIKE 'career.%' ORDER BY created_at DESC LIMIT 200",[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows.map(row=>({action:row.action,targetId:row.target_id,metadata:row.metadata,at:new Date(row.created_at).toISOString()})));
+  }
+  async syncFiles(){
+    const state=await this.list();
+    try{const files=await new CareerFileService(this.repository).project(state);return{...state,files};}
+    catch(error){logFailure('Private Career Markdown projection',error);if(error instanceof OperationError)throw error;throw new OperationError('OFE_CAREER_FILES','Career records are saved, but private Markdown projection failed. Reload saved records and check server storage before retrying file projection.',503);}
   }
 }
 

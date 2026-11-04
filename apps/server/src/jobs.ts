@@ -32,6 +32,7 @@ const jobRowSchema = z.object({
   approval: z.object({
     runId: z.uuid(), type: z.literal('approval'), callId: z.uuid(), tool: z.string(), connector: z.string(), arguments: z.string(),
   }).nullable(),
+  approval_decision:z.boolean().nullable().optional(),
   result:z.record(z.string(),z.unknown()).nullable(),
 });
 function summary(row: unknown): JobSummary {
@@ -39,7 +40,7 @@ function summary(row: unknown): JobSummary {
   return {
     id: value.id, kind: value.kind, status: value.status, request: value.request,
     progress: value.progress, createdAt: value.created_at.toISOString(), updatedAt: value.updated_at.toISOString(),
-    error: value.error ?? undefined, approval: value.approval ?? undefined,result:value.result??undefined,
+    error: value.error ?? undefined, approval: value.approval_decision==null?value.approval??undefined:undefined,result:value.result??undefined,
   };
 }
 interface WorkflowRunner{
