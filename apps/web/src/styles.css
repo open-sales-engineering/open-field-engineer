@@ -116,6 +116,7 @@ main { padding: 30px 34px 42px; }
 .note-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; font-size: 13px; margin: 14px 0 24px; }
 .detail-footer { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 .record-actions, .inline { display: flex; align-items: center; gap: 4px; }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pipeline-board { display: grid; grid-template-columns: repeat(5, minmax(180px, 1fr)); gap: 14px; overflow-x: auto; padding-bottom: 15px; }
 .pipeline-column { background: var(--pipeline-surface); border-radius: 8px; padding: 14px 10px; min-height: 330px; }
 .pipeline-column > header { display: flex; align-items: center; justify-content: space-between; margin: 0 4px 18px; }

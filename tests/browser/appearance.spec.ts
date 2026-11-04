@@ -83,9 +83,9 @@ test('groups every requested page, uses the sunflower and supports native keyboa
   for(const [section,names]of[
     ['Customers',['Accounts','Pipeline','Engagements','Demo','Tickets','Follow-ups','RFI / RFP','Next steps','Drafts']],
     ['Product',['Product feedback','Release Radar']],
-    ['My work',['Reminders','Work Week','Career','Note Vault']],
+    ['My work',['Reminders','Daily briefs','Work Week','Career','Note Vault']],
     ['Events',['Events & analytics','CFP suggestions']],
-    ['Meta',['Memory','Settings']],
+    ['Meta',['Memory','Source discovery','Settings']],
   ]as const)expect(await nav.getByRole('list',{name:section,exact:true}).getByRole('button').allTextContents()).toEqual([...names]);
   const customers=nav.locator('details[data-section="customers"]');
   const product=nav.locator('details[data-section="product"]');
