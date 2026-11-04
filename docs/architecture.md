@@ -51,6 +51,14 @@ Versioned native tray/login preferences have exact confirmations, working-tray
 guards and OS read-back/uncertainty handling. See
 [native protection](native-protection-recovery.md).
 
+Native distribution has a separate authenticated public update boundary:
+publisher-bootstrapped maintained TUF metadata, persisted trust/version state,
+exact artifact length/digest, pinned native signer/notarization and revalidated
+human confirmation. It has no customer/authentication/model/MCP authority.
+Installer handoff is not installation proof or an automatic replay/self-update.
+Release packaging fails closed on signing/notarization failure. See
+[native distribution](native-signed-updates.md).
+
 Appearance is a non-sensitive, client-local preference. A small same-origin
 classic script applies the saved/system theme before React starts; runtime
 changes use the shared appearance store and semantic CSS tokens. No inline

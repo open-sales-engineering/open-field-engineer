@@ -149,8 +149,10 @@ one-to-one parity with any other app. In particular:
   mail or grant arbitrary attendee/calendar authority.
 - Scheduling is interval-based; interrupted running tasks fail safely rather
   than resuming an arbitrary external-action checkpoint.
-- Model-token streaming, signed/notarized installers, automatic updates and
-  production high-availability deployment are not configured.
+- Native signed updates require publisher-bootstrapped TUF policy and valid
+  platform signing/notarization. Ordinary development packages cannot install
+  updates; no update, signing or installation runs automatically. Model-token
+  streaming and production high availability remain outside this setup.
 
 Review technical claims, customer communications, attribution, commitments,
 source coverage and every external action before relying on them.

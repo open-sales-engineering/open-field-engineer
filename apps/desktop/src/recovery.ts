@@ -1,4 +1,4 @@
-import type {RecoveryBridge,CustodyProfile,OfflineSnapshot} from '@ofe/contracts/domain';
+import type {RecoveryBridge,CustodyProfile,OfflineSnapshot,UpdateState} from '@ofe/contracts/domain';
 declare global{interface Window{readonly fieldEngineerRecovery?:RecoveryBridge;}}
 const api=window.fieldEngineerRecovery;
 function element<T extends HTMLElement>(id:string,guard:(value:HTMLElement)=>value is T):T{const value=document.getElementById(id);if(!value||!guard(value))throw new Error('Protected recovery UI is incomplete.');return value;}
@@ -9,9 +9,10 @@ const text=(id:string)=>element(id,(value):value is HTMLElement=>value instanceo
 const form=(id:string)=>element(id,(value):value is HTMLFormElement=>value instanceof HTMLFormElement);
 const profileSelect=select('profile');
 let profiles:CustodyProfile[]=[],records:{title:string;content:string}[]=[],page=0,busy=false;
+let updateState:UpdateState|undefined;
 function message(value:string,error=false){text(error?'error':'status').textContent=value;text('error').hidden=!error;}
 function current(){return profiles.find(profile=>profile.id===profileSelect.value);}
-function controls(){const profile=current();button('offline').disabled=busy||!profile||profile.locked||!profile.snapshotAt;button('connect').disabled=busy||!profile||profile.locked;for(const value of['refresh','signin','lock'])button(value).disabled=busy;}
+function controls(){const profile=current();button('offline').disabled=busy||!profile||profile.locked||!profile.snapshotAt;button('connect').disabled=busy||!profile||profile.locked;for(const value of['refresh','signin'])button(value).disabled=busy;button('lock').disabled=!api;updateControls();}
 function info(){const profile=current();text('hint').textContent=profile?`Hint: ${profile.hint||'No hint saved'}. ${profile.locked?'Locked':'Unlocked'}; profile version ${profile.version}.`: 'No protected offline profile has been captured on this device.';controls();}
 async function load(id?:string){
   if(!api){message('The protected native recovery bridge is unavailable. Restart this installed client.',true);return;}
@@ -59,5 +60,19 @@ input('search').addEventListener('input',()=>{page=0;renderRecords();});button('
 button('offline').addEventListener('click',()=>{const profile=current();if(!profile||!api)return;void run(async()=>{const result=await api.snapshot(profile.id);if(result.ok){showSnapshot(result.value);message('Showing authenticated saved offline data only. No network request or write was made.');}else message(result.error.message,true);});});
 button('connect').addEventListener('click',()=>{const profile=current();if(!profile||!api)return;void run(async()=>{const result=await api.connect(profile.id);if(!result.ok)message(result.error.message,true);});});
 button('signin').addEventListener('click',()=>{if(api)void run(async()=>{const result=await api.connect();if(!result.ok)message(result.error.message,true);});});
-button('lock').addEventListener('click',()=>{if(api)void run(async()=>{records=[];text('record-content').textContent='';text('snapshot-panel').hidden=true;const result=await api.lock();if(!result.ok)message(result.error.message,true);});});
+button('lock').addEventListener('click',()=>{if(api){records=[];text('record-content').textContent='';text('snapshot-panel').hidden=true;void api.lock().then(result=>{if(!result.ok)message(result.error.message,true);});}});
+function updateControls(){
+  const preview=updateState?.preview,configured=updateState?.configured===true,verified=updateState?.stage==='verified';
+  button('update-check').disabled=busy||!configured;button('update-download').disabled=busy||!preview||updateState?.stage!=='available';button('update-install').disabled=busy||!verified||!input('update-confirm').checked;input('update-confirm').disabled=busy||!verified;button('update-cancel').disabled=!busy;
+}
+function updateInfo(value:UpdateState){
+  updateState=value;input('update-confirm').checked=false;text('update-status').textContent=`${value.stage}: ${value.message}`;
+  text('update-preview').textContent=value.preview?`Exact release ${value.preview.version}; ${value.preview.bytes} bytes; SHA-256 ${value.preview.sha256}. ${value.trust?.client??''}; TUF root ${value.trust?.rootVersion??'not refreshed'}.`:'';updateControls();
+}
+button('update-check').addEventListener('click',()=>{if(api)void run(async()=>{const result=await api.updates.check();if(result.ok)updateInfo(result.value);else message(result.error.message,true);});});
+button('update-download').addEventListener('click',()=>{const preview=updateState?.preview;if(api&&preview)void run(async()=>{const result=await api.updates.download(preview.id);if(result.ok)updateInfo(result.value);else message(result.error.message,true);});});
+input('update-confirm').addEventListener('change',updateControls);
+button('update-install').addEventListener('click',()=>{const preview=updateState?.preview;if(api&&preview&&input('update-confirm').checked)void run(async()=>{const result=await api.updates.install(preview.id,preview.sha256);if(result.ok)updateInfo(result.value);else message(result.error.message,true);});});
+button('update-cancel').addEventListener('click',()=>{if(api)void api.updates.cancel().then(result=>{if(!result.ok)message(result.error.message,true);});});
 void load();
+if(api)void api.updates.status().then(result=>{if(result.ok)updateInfo(result.value);else message(result.error.message,true);});

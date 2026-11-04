@@ -4,6 +4,7 @@ import {documentSchema} from './domain.js';
 import {desktopScopeSchema} from './desktop.js';
 import type {DesktopScope} from './desktop.js';
 import type {Result} from './index.js';
+import type {UpdateBridge} from './updates.js';
 
 export const custodyScopeSchema=desktopScopeSchema.extend({origin:z.url().refine(value=>new URL(value).origin===value,'Use an exact server origin.')}).strict();
 export const custodyProfileSchema=z.object({
@@ -56,4 +57,5 @@ export interface RecoveryBridge{
   snapshot(profileId:string):Promise<Result<OfflineSnapshot>>;
   connect(profileId?:string):Promise<Result<null>>;
   lock():Promise<Result<null>>;
+  readonly updates:UpdateBridge;
 }

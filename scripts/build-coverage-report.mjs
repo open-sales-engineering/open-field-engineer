@@ -26,6 +26,7 @@ if(Object.values(counts).reduce((sum,value)=>sum+value,0)!==total)throw new Erro
 if(new Set(rows.map(row=>row.id)).size!==rows.length)throw new Error('Duplicate capability IDs.');
 if(new Set(captures.map(capture=>capture.id)).size!==captures.length)throw new Error('Duplicate screenshot IDs.');
 if(!context.synthetic||context.liveTenantsAccessed||!evidence.synthetic||validation.uncaughtPageErrors||validation.liveExternalRequests)throw new Error('Evidence must use error-free synthetic fixtures and no live tenant access.');
+if(validation.nativeUncaughtPageErrors||validation.nativeLiveExternalRequests||validation.updateUncaughtPageErrors||validation.updateLiveExternalRequests)throw new Error('Native and update-adapter evidence must also remain error-free and synthetic.');
 if(context.codeCommit!==inventory.applicationCommit)throw new Error('The inventory and captured application snapshots do not match.');
 const byId=new Map(captures.map(capture=>[capture.id,capture]));
 for(const id of [...rows.flatMap(row=>row.screens),...inventory.enhancements.flatMap(row=>row[2])])if(!byId.has(id))throw new Error(`Missing screenshot evidence: ${id}`);
@@ -143,6 +144,9 @@ ${captures.map(capture=>`| [${capture.id}](${prefix}${capture.file}) | ${capture
 \`\`\`sh
 npm run build
 OFE_CAPTURE_UI_GALLERY=1 npm run test:browser -- tests/browser/ui-gallery.spec.ts --workers=1
+OFE_CAPTURE_NATIVE_GALLERY=1 npm run test:desktop -- tests/desktop/native-files.spec.ts
+OFE_CAPTURE_NATIVE_CUSTODY=1 npm run test:desktop -- tests/desktop/custody.spec.ts
+OFE_CAPTURE_UPDATES_GALLERY=1 npm run test:browser -- tests/browser/native-updates.spec.ts
 node scripts/build-coverage-report.mjs
 \`\`\`
 

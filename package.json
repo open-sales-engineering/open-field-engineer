@@ -37,6 +37,7 @@
     "@eslint/js": "^10.0.1",
     "@htmlacademy/eslint-plugin-jsx-a11y": "^6.11.0",
     "@playwright/test": "^1.64.1",
+    "@tufjs/models": "^5.0.1",
     "@types/express": "^5.0.6",
     "@types/html-to-text": "^9.0.4",
     "@types/node": "^26.6.6",

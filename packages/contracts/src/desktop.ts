@@ -3,6 +3,7 @@ import type {Result} from './index.js';
 import {nativeDiagnosticsSchema} from './diagnostics.js';
 import type {CustodyBridge} from './custody.js';
 import {desktopPreferencesInputSchema,desktopPreferencesStateSchema} from './desktop-preferences.js';
+import type {UpdateBridge} from './updates.js';
 
 export const desktopScopeSchema=z.object({userId:z.uuid(),workspaceId:z.uuid()}).strict();
 export const nativeEditorSchema=z.enum(['system','vscode','obsidian']);
@@ -54,6 +55,7 @@ export interface DesktopBridge{
   forgetSession(scope?:DesktopScope,lockProfile?:boolean):Promise<Result<null>>;
   diagnostics(scope:DesktopScope):Promise<Result<z.infer<typeof nativeDiagnosticsSchema>>>;
   readonly custody:CustodyBridge;
+  readonly updates:UpdateBridge;
   preferences(scope:DesktopScope):Promise<Result<z.infer<typeof desktopPreferencesStateSchema>>>;
   savePreferences(scope:DesktopScope,input:z.infer<typeof desktopPreferencesInputSchema>):Promise<Result<z.infer<typeof desktopPreferencesStateSchema>>>;
 }

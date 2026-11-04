@@ -1,6 +1,6 @@
 import { app, BrowserWindow, Menu,shell,dialog,ipcMain,protocol,powerMonitor,Tray } from 'electron';
 import {join} from 'node:path';
-import {desktopRequestSchema,custodyRequestSchema,recoveryRequestSchema,type OperationalScope,type DesktopPreferences} from '@ofe/contracts/domain';
+import {desktopRequestSchema,custodyRequestSchema,recoveryRequestSchema,updateRequestSchema,type OperationalScope,type DesktopPreferences} from '@ofe/contracts/domain';
 import {OperationalLog,OperationalLogError} from '../../../packages/platform/src/operational-log.js';
 import {randomUUID} from 'node:crypto';
 import {NativeFiles,NativeError} from './native-files.js';
@@ -8,6 +8,8 @@ import {NativeSessionGate,assertNativeSender} from './native-session.js';
 import {DeviceCustody} from './custody.js';
 import {NativePreferences} from './preferences.js';
 import {readFile} from 'node:fs/promises';
+import {NativeUpdates} from './updates.js';
+import {PlatformUpdateVerifier} from './update-platform.js';
 
 app.setName('Open Field Engineer');
 protocol.registerSchemesAsPrivileged([{scheme:'ofe-client',privileges:{standard:true,secure:true,supportFetchAPI:false,allowServiceWorkers:false}}]);
@@ -33,6 +35,7 @@ let nativeGate:NativeSessionGate|undefined;
 let nativeLogs:OperationalLog|undefined;
 let deviceCustody:DeviceCustody|undefined;
 let nativePreferences:NativePreferences|undefined;
+let nativeUpdates:NativeUpdates|undefined;
 let preferences:DesktopPreferences={tray:false,closeToTray:false,launchAtLogin:false};
 let tray:Tray|undefined;
 let protectedScreen=false;
@@ -141,6 +144,22 @@ ipcMain.handle('ofe:recovery',async(event,input:unknown)=>{
     }return{ok:true,value};
   }catch(error){return nativeFailure(error);}
 });
+ipcMain.handle('ofe:updates',async(event,input:unknown)=>{
+  try{
+    if(!window||!nativeUpdates)throw new NativeError('OFE_UPDATE_UNAVAILABLE','The native update trust service is unavailable. Preserve existing trusted state and inspect the installed publisher policy.');
+    const url=new URL(event.senderFrame?.url??'about:blank');
+    if(url.protocol==='ofe-client:')assertRecoverySender(event);else assertNativeSender(target.origin,window.webContents.id,{contentsId:event.sender.id,frameUrl:url.toString(),mainFrame:event.senderFrame===event.sender.mainFrame});
+    const parsed=updateRequestSchema.safeParse(input);if(!parsed.success)throw new NativeError('OFE_UPDATE_INPUT','The native update request is not an allowed exact action.');
+    const request=parsed.data;let value;
+    switch(request.action){
+      case 'status':value=nativeUpdates.status();break;
+      case 'check':value=await nativeUpdates.check();break;
+      case 'download':value=await nativeUpdates.download(request.id);break;
+      case 'install':value=await nativeUpdates.install(request.id,request.sha256);break;
+      case 'cancel':nativeUpdates.cancel();value=nativeUpdates.status();break;
+    }return{ok:true,value};
+  }catch(error){return nativeFailure(error);}
+});
 async function openWindow(recovery=false) {
   protectedScreen=recovery;
   const icon=join(app.getAppPath(),'assets','sunflower.png');
@@ -195,6 +214,12 @@ void app.whenReady().then(async()=>{
   const loginArgs=[`--ofe-server-url=${target.origin}`,`--ofe-profile-dir=${app.getPath('userData')}`];
   nativePreferences=new NativePreferences(app.getPath('userData'),{launchSupported:app.isPackaged&&['darwin','win32'].includes(process.platform),launchStatus:()=>app.getLoginItemSettings({path:process.execPath,args:loginArgs}).openAtLogin,setLaunch:enabled=>app.setLoginItemSettings({openAtLogin:enabled,path:process.execPath,args:loginArgs}),setTray});
   try{preferences=(await nativePreferences.get()).settings;}catch{console.error('[OFE_NATIVE_PREFS_STORAGE] Native preferences were preserved; protected recovery is required.');recovery=true;}
+  try{
+    const base=join(app.getAppPath(),'assets','updates');let policy:unknown,bootstrap:Buffer|undefined;
+    try{policy=JSON.parse(await readFile(join(base,'policy.json'),'utf8'));bootstrap=await readFile(join(base,'root.json'));}catch(error){if(policy!==undefined||!error||typeof error!=='object'||!('code'in error)||error.code!=='ENOENT')throw error;}
+    const verifier=new PlatformUpdateVerifier(process.platform,process.execPath,app.isPackaged);
+    nativeUpdates=new NativeUpdates(join(app.getPath('userData'),'updates'),policy,bootstrap,{version:app.getVersion(),platform:process.platform,arch:process.arch,packaged:app.isPackaged,verifyCurrent:(trust,signal)=>verifier.verifyCurrent(trust,signal),verify:(file,trust,signal)=>verifier.verify(file,trust,signal),confirm:async preview=>{if(!window)throw new NativeError('OFE_NATIVE_WINDOW','The native confirmation window closed.');const result=await dialog.showMessageBox(window,{type:'question',title:'Open this exact verified installer?',message:`Open Field Engineer ${preview.version}`,detail:`SHA-256: ${preview.sha256}\nVerified bytes: ${preview.bytes}\nThis opens the native installer for manual completion. It does not self-replace the client, stop server jobs or prove installation.`,buttons:['Cancel','Open verified installer'],defaultId:0,cancelId:0});return result.response===1;},open:file=>shell.openPath(file)});
+  }catch{console.error('[OFE_UPDATE_BOOTSTRAP] Installed update policy/root failed verification; no update fallback was configured.');recovery=true;}
   const powerLock=()=>{void lockDevice().catch(error=>{void nativeFailure(error);});};powerMonitor.on('lock-screen',powerLock);powerMonitor.on('suspend',powerLock);
   await openWindow(recovery);
   try{setTray(preferences.tray);}catch(error){void nativeFailure(error);}

@@ -76,6 +76,7 @@ npm run build
 OFE_CAPTURE_UI_GALLERY=1 npm run test:browser -- tests/browser/ui-gallery.spec.ts --workers=1
 OFE_CAPTURE_NATIVE_GALLERY=1 npm run test:desktop -- tests/desktop/native-files.spec.ts
 OFE_CAPTURE_NATIVE_CUSTODY=1 npm run test:desktop -- tests/desktop/custody.spec.ts
+OFE_CAPTURE_UPDATES_GALLERY=1 npm run test:browser -- tests/browser/native-updates.spec.ts
 node scripts/build-coverage-report.mjs
 ```
 
@@ -98,6 +99,10 @@ The custody capture then appends five secret-free native protection/recovery
 views. It stops its disposable fixture server and restarts the isolated native
 client to prove actual encrypted offline recovery. Passphrases/recovery kits
 are never captured. Run all three captures at the same code snapshot.
+The update capture adds two browser views driven by the actual TUF verifier and
+an explicitly synthetic native OS bridge. It does not certify signing,
+notarization or an actual installer run and does not increase native capture
+counts. Run it at that same committed snapshot.
 
 ## Database changes
 
@@ -168,8 +173,10 @@ sunflower assets, production client dependencies and MIT license under `release/
 server source, tests, `.env`, profiles, database files and customer exports.
 Its server URL comes from `OFE_SERVER_URL`, not a bundled server key.
 
-Desktop artifacts are unsigned development builds. Signing/notarization,
-public installers and updates require a separate release process.
+Desktop artifacts are unsigned development builds by default. Explicit
+publisher release policy enables strict native signing/notarization and TUF
+bootstrap packaging; no credentials are included or invoked by ordinary
+development packaging. See [signed updates](native-signed-updates.md).
 
 For the server, build the Compose image with `--no-cache` before starting the
 migration/API services. The image prunes development dependencies; the runtime

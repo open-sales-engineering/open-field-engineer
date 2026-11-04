@@ -1,10 +1,10 @@
 import {contextBridge,ipcRenderer} from 'electron';
 import {z} from 'zod';
-import {desktopFolderSchema,desktopFileSchema,desktopContentSchema,nativeDiagnosticsSchema,custodyProfileSchema,custodyResultSchema,offlineSnapshotSchema,desktopPreferencesStateSchema,type DesktopBridge,type DesktopRequest,type CustodyBridge,type RecoveryBridge} from '@ofe/contracts/domain';
+import {desktopFolderSchema,desktopFileSchema,desktopContentSchema,nativeDiagnosticsSchema,custodyProfileSchema,custodyResultSchema,offlineSnapshotSchema,desktopPreferencesStateSchema,updateStateSchema,type DesktopBridge,type DesktopRequest,type CustodyBridge,type RecoveryBridge,type UpdateBridge} from '@ofe/contracts/domain';
 import {appErrorSchema} from '@ofe/contracts/runtime';
 import type {Result} from '@ofe/contracts';
 
-async function invoke<T>(channel:'ofe:desktop'|'ofe:custody'|'ofe:recovery',value:unknown,schema:z.ZodType<T>):Promise<Result<T>>{
+async function invoke<T>(channel:'ofe:desktop'|'ofe:custody'|'ofe:recovery'|'ofe:updates',value:unknown,schema:z.ZodType<T>):Promise<Result<T>>{
   try{
     const raw:unknown=await ipcRenderer.invoke(channel,value),parsed=z.discriminatedUnion('ok',[z.object({ok:z.literal(true),value:schema}),z.object({ok:z.literal(false),error:appErrorSchema})]).safeParse(raw);
     if(parsed.success)return parsed.data;
@@ -24,6 +24,13 @@ const custody:CustodyBridge={
   capture:(scope,profileId,expectedVersion,selection)=>invoke('ofe:custody',{action:'capture',scope,profileId,expectedVersion,selection,confirmed:true},custodyResultSchema),
   lock:()=>invoke('ofe:custody',{action:'lock'},z.null()),
 };
+const updates:UpdateBridge={
+  status:()=>invoke('ofe:updates',{action:'status'},updateStateSchema),
+  check:()=>invoke('ofe:updates',{action:'check'},updateStateSchema),
+  download:id=>invoke('ofe:updates',{action:'download',id},updateStateSchema),
+  install:(id,sha256)=>invoke('ofe:updates',{action:'install',id,sha256,confirmed:true},updateStateSchema),
+  cancel:()=>invoke('ofe:updates',{action:'cancel'},updateStateSchema),
+};
 const bridge:DesktopBridge={
   version:1,
   currentFolder:scope=>request({action:'folder-current',scope},desktopFolderSchema.nullable()),
@@ -38,6 +45,7 @@ const bridge:DesktopBridge={
   forgetSession:(scope,lockProfile=false)=>request({action:'session-forget',scope,lockProfile},z.null()),
   diagnostics:scope=>request({action:'diagnostics',scope},nativeDiagnosticsSchema),
   custody:Object.freeze(custody),
+  updates:Object.freeze(updates),
   preferences:scope=>request({action:'preferences-get',scope},desktopPreferencesStateSchema),
   savePreferences:(scope,input)=>request({action:'preferences-save',scope,input},desktopPreferencesStateSchema),
 };
@@ -50,5 +58,6 @@ const recovery:RecoveryBridge={
   snapshot:profileId=>invoke('ofe:recovery',{action:'snapshot',profileId},offlineSnapshotSchema),
   connect:profileId=>invoke('ofe:recovery',{action:'connect',profileId},z.null()),
   lock:()=>invoke('ofe:recovery',{action:'lock'},z.null()),
+  updates:Object.freeze(updates),
 };
 if(process.isMainFrame&&location.protocol==='ofe-client:'&&location.hostname==='recovery')contextBridge.exposeInMainWorld('fieldEngineerRecovery',Object.freeze(recovery));

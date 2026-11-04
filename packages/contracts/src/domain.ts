@@ -26,6 +26,7 @@ export * from './desktop.js';
 export * from './diagnostics.js';
 export * from './custody.js';
 export * from './desktop-preferences.js';
+export * from './updates.js';
 import {callNoteTemplateSchema,defaultCallNoteTemplate} from './notes.js';
 
 const id = z.uuid();
