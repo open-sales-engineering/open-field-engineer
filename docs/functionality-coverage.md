@@ -1,29 +1,29 @@
 # Functionality coverage and UI evidence
 
-Open Field Engineer 0.2.0 / code snapshot `e0f7462a3f6255df41dd18476493d44596378f4a`.
+Open Field Engineer 0.2.0 / code snapshot `c2432c780b5aeb40ba8756015a5137fad0ee9330`.
 Reference functional contract: local desktop reference 0.0.12, reviewed read-only.
 Generated 2026-11-04. This report is independently written in provider-neutral terms.
 
 ## Result
 
-**This is not 1:1 parity.** 168 full, 9 partial, 15 missing and 6 intentionally excluded capability bundles total **198** reference bundles. 14 independent enhancements are reported separately and do not inflate reference coverage.
+**This is not 1:1 parity.** 175 full, 7 partial, 10 missing and 6 intentionally excluded capability bundles total **198** reference bundles. 14 independent enhancements are reported separately and do not inflate reference coverage.
 
-The implementation assignment excludes **UX-02 (dashboard widget/layout customization)** in addition to the six organization-specific exclusions. Of the original 118 in-scope partial/missing bundles, 95 are now full and 23 remain partial/missing. The matrix states those remaining differences explicitly; generic connectors, fixture-only tenancy and visible menus are not completion claims.
+The implementation assignment excludes **UX-02 (dashboard widget/layout customization)** in addition to the six organization-specific exclusions. Of the original 118 in-scope partial/missing bundles, 102 are now full and 16 remain partial/missing. The matrix states those remaining differences explicitly; generic connectors, fixture-only tenancy and visible menus are not completion claims.
 
 | Classification | Count |
 | --- | ---: |
-| Full equivalents | 168 |
-| Partial foundations | 9 |
-| Missing equivalents | 15 |
+| Full equivalents | 175 |
+| Partial foundations | 7 |
+| Missing equivalents | 10 |
 | Intentionally excluded assumptions | 6 |
 | Reference inventory total | 198 |
 | In-scope reference bundles | 191 |
 | Outside this assignment, still classified in the reference inventory | 1 |
 | Original in-scope gap bundles | 118 |
-| Resolved original gap bundles | 95 |
-| Remaining original gap bundles | 23 |
+| Resolved original gap bundles | 102 |
+| Remaining original gap bundles | 16 |
 | New/extended capabilities, separate from the denominator | 14 |
-| Captured UI surfaces | 141 |
+| Captured UI surfaces | 150 |
 | App destinations represented | 24 |
 
 ## Method and evidence limits
@@ -34,7 +34,7 @@ Each row counts one independently reviewable user outcome or closely related con
 
 The reference inventory covers its documented feature families and visible feature registry. It is not a certification of the reference build or a mathematically exhaustive count of all source functions. Private source text, identifiers, prompts and assets are not included. The independent app was inspected directly, including gaps where backend support has no equivalent UI.
 
-All 141 PNGs come from a running production web build with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. There were zero uncaught page errors and zero live external tenant requests. Calendar responses are transport fixtures, not a live vendor sign-in. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
+All 150 PNGs come from a running production web build with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. There were zero uncaught page errors and zero live external tenant requests. Calendar responses are transport fixtures, not a live vendor sign-in. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
 
 ## Neutrality check
 
@@ -42,10 +42,9 @@ First-party tracked source, documentation and generated report text were checked
 
 ## Largest remaining gaps
 
-- Calls and transcripts: CALL-04 (Missing) Native editor launch and native attachment relinking; CALL-06 (Partial) Targeted transcript recovery for one selected meeting; CALL-07 (Missing) Unattended post-meeting transcript scout.
+- Calls and transcripts: CALL-04 (Missing) Native editor launch and native attachment relinking.
 - Daily priorities, wrap-up and return briefs: DAY-04 (Partial) End-of-day meeting wrap-up and missing-note backfill; DAY-06 (Partial) Return-from-leave brief with release/follow-up/source sections; DAY-07 (Partial) Baseline/window account-change review and ranked numeric highlights.
-- Customer follow-ups: FUP-08 (Partial) Combined saved and external context for drafting; FUP-09 (Missing) Automatic service-incident correlation; FUP-10 (Missing) Dedicated remote call-intelligence enrichment.
-- Note Vault and call preparation: VLT-02 (Partial) Arbitrary local vault selection; VLT-07 (Missing) System/default/specialized note-editor launching; VLT-10 (Missing) Automatic external-source preparation enrichment; VLT-11 (Missing) Proactive calendar-driven preparation.
+- Note Vault and call preparation: VLT-02 (Partial) Arbitrary local vault selection; VLT-07 (Missing) System/default/specialized note-editor launching.
 - Research chat and model controls: CHAT-02 (Partial) Relevant-source planning across configured integrations; CHAT-08 (Partial) Model and reasoning selection in the composer.
 - Desktop, data protection and operations: OPS-03 (Partial) Runtime/log diagnostics and support actions; OPS-05 (Missing) Whole business-database encryption at rest; OPS-06 (Missing) Local passphrase change, hint and single-use recovery kit; OPS-07 (Missing) Automatic lock on OS lock/suspend; OPS-08 (Missing) Tray, close-to-tray and launch-at-login preferences; OPS-10 (Missing) Recovery/offline startup mode; OPS-11 (Missing) Whole-state encrypted backup and restore UI; OPS-12 (Missing) Safer in-app updates and signed installer lifecycle.
 
@@ -56,13 +55,13 @@ First-party tracked source, documentation and generated report text were checked
 | Workspace navigation and first-run experience | 9 | 0 | 1 | 0 | 10 |
 | Customers, catalogs and fiscal scope | 12 | 0 | 0 | 0 | 12 |
 | CRM enrichment and commercial data | 10 | 0 | 0 | 0 | 10 |
-| Calls and transcripts | 8 | 1 | 2 | 0 | 11 |
+| Calls and transcripts | 10 | 0 | 1 | 0 | 11 |
 | Daily priorities, wrap-up and return briefs | 5 | 3 | 0 | 0 | 8 |
-| Customer follow-ups | 13 | 1 | 2 | 0 | 16 |
+| Customer follow-ups | 16 | 0 | 0 | 0 | 16 |
 | Product feedback | 8 | 0 | 0 | 0 | 8 |
 | Release intelligence | 11 | 0 | 0 | 0 | 11 |
 | Work week and calendar actions | 13 | 0 | 0 | 0 | 13 |
-| Note Vault and call preparation | 8 | 1 | 3 | 0 | 12 |
+| Note Vault and call preparation | 10 | 1 | 1 | 0 | 12 |
 | Private reflections | 9 | 0 | 0 | 0 | 9 |
 | Impact ledger, goals and weekly output | 9 | 0 | 0 | 0 | 9 |
 | Questionnaires and evidence-backed answers | 8 | 0 | 0 | 0 | 8 |
@@ -141,9 +140,9 @@ UI evidence: [crm-lookup](ui-evidence/screenshots/006-crm-lookup.png), [crm-revi
 
 ## CALL: Calls and transcripts
 
-Independent-app source evidence: `apps/server/src/calls.ts`, `apps/server/src/meetings.ts`, `apps/server/src/discovery.ts`, `apps/web/src/components/CallInventory.tsx`, `apps/web/src/components/CallWorkspace.tsx`, `apps/web/src/components/RecordEditor.tsx`.
+Independent-app source evidence: `apps/server/src/calls.ts`, `apps/server/src/meetings.ts`, `apps/server/src/discovery.ts`, `apps/server/src/gong.ts`, `apps/server/src/gong-evidence.ts`, `apps/web/src/components/GongWorkspace.tsx`, `apps/web/src/components/CallInventory.tsx`, `apps/web/src/components/CallWorkspace.tsx`, `apps/web/src/components/RecordEditor.tsx`.
 
-UI evidence: [engagements](ui-evidence/screenshots/011-engagements.png), [call-editor](ui-evidence/screenshots/012-call-editor.png), [call-workspace](ui-evidence/screenshots/013-call-workspace.png), [transcripts](ui-evidence/screenshots/014-transcripts.png).
+UI evidence: [engagements](ui-evidence/screenshots/011-engagements.png), [call-editor](ui-evidence/screenshots/012-call-editor.png), [call-workspace](ui-evidence/screenshots/013-call-workspace.png), [transcripts](ui-evidence/screenshots/014-transcripts.png), [native-gong-policy](ui-evidence/screenshots/142-native-gong-policy.png), [native-gong-recovery](ui-evidence/screenshots/144-native-gong-recovery.png), [native-gong-import](ui-evidence/screenshots/145-native-gong-import.png).
 
 | ID | Reference capability | Status | Implementation and material difference |
 | --- | --- | --- | --- |
@@ -152,12 +151,12 @@ UI evidence: [engagements](ui-evidence/screenshots/011-engagements.png), [call-e
 | CALL-03 | Manual/file transcript attachment and duplicate-content protection | Full | Bound transcripts and content-hash deduplication. |
 | CALL-04 | Native editor launch and native attachment relinking | Missing | Server Markdown preview/export is not an OS editor/picker integration. |
 | CALL-05 | Calendar-first meeting inventory and reviewed import | Full | Durable owner-scoped native calendar inventory, observed participants/meeting identity, explicit customer choice and real reviewed call creation. |
-| CALL-06 | Targeted transcript recovery for one selected meeting | Partial | A dedicated reviewed read-only source profile pins a saved call and verifies meeting/date/participant evidence before transcript import. Native provider transcript acquisition is not yet implemented. |
-| CALL-07 | Unattended post-meeting transcript scout | Missing | No provider-specific automatic transcript collection. |
+| CALL-06 | Targeted transcript recovery for one selected meeting | Full | Native Gong user/workspace, non-private recording, actual attendee/speaker, exact CRM/commercial customer and saved meeting/date proof gate complete exact-call transcript acquisition. Pending review/direct explicit import, fresh native privacy checks, credential/source generations and atomic commit prevent ambiguous or stale attachment. |
+| CALL-07 | Unattended post-meeting transcript scout | Full | Separately opted-in durable native Gong scouting admits only owned dated missing-transcript calls under positive customer/commercial/attendance/meeting proof. Fair retry rotation, previous-version filtering before limits, complete-page/transcript budgets, separate automatic shared-import consent and explicit partial/cancellation outcomes form a real unattended collector. |
 | CALL-08 | Automatic customer/domain/topic matching for calls | Full | Observed external participants, exact saved domain/name/alias matches and configured topic terms populate reviewed inventory without inferred company identities. |
 | CALL-09 | Same-customer/day duplicate-call policy | Full | Stable meeting-source deduplication and same-customer/day guards require explicit separate-call acknowledgement. |
 | CALL-10 | Safe call reassignment and dependent-record scope | Full | Transcript/demo relationships prevent inconsistent reassignment; composite demo links enforce the same customer. |
-| CALL-11 | Background call-processing progress across navigation | Full | Meeting inventory, source recovery and generation use owner-private durable jobs, cancellation/lease checks and restored progress across navigation. Unattended native transcript scouting remains separately missing under CALL-07. |
+| CALL-11 | Background call-processing progress across navigation | Full | Meeting inventory, native recovery/scouting and generation use owner-private durable jobs, cancellation/lease checks and restored progress across navigation. Independent native source policies retain their real scope and permissions. |
 
 ## DAY: Daily priorities, wrap-up and return briefs
 
@@ -178,9 +177,9 @@ UI evidence: [daily-priorities](ui-evidence/screenshots/106-daily-priorities.png
 
 ## FUP: Customer follow-ups
 
-Independent-app source evidence: `apps/server/src/calls.ts`, `apps/server/src/writing.ts`, `apps/server/src/mailboxes.ts`, `apps/server/src/mailbox-drafts.ts`, `apps/server/src/chats.ts`, `apps/web/src/components/NativeChats.tsx`, `apps/server/src/note-ingestion.ts`, `apps/web/src/components/NoteIngestion.tsx`, `apps/web/src/components/TranscriptOutputs.tsx`, `apps/web/src/components/MailboxDraftControls.tsx`, `apps/server/src/memory.ts`.
+Independent-app source evidence: `apps/server/src/calls.ts`, `apps/server/src/writing.ts`, `apps/server/src/generation.ts`, `apps/server/src/incidents.ts`, `apps/server/src/gong.ts`, `apps/web/src/components/GenerationSources.tsx`, `apps/web/src/components/IncidentPolicies.tsx`, `apps/server/src/mailboxes.ts`, `apps/server/src/mailbox-drafts.ts`, `apps/server/src/chats.ts`, `apps/web/src/components/NativeChats.tsx`, `apps/server/src/note-ingestion.ts`, `apps/web/src/components/NoteIngestion.tsx`, `apps/web/src/components/TranscriptOutputs.tsx`, `apps/web/src/components/MailboxDraftControls.tsx`, `apps/server/src/memory.ts`.
 
-UI evidence: [follow-ups](ui-evidence/screenshots/022-follow-ups.png), [follow-up-evidence](ui-evidence/screenshots/023-follow-up-evidence.png), [follow-up-review](ui-evidence/screenshots/024-follow-up-review.png), [native-inbox-review](ui-evidence/screenshots/118-native-inbox-review.png), [native-mailbox-policy](ui-evidence/screenshots/119-native-mailbox-policy.png), [native-mailbox-draft-confirmation](ui-evidence/screenshots/120-native-mailbox-draft-confirmation.png), [native-mailbox-draft-history](ui-evidence/screenshots/121-native-mailbox-draft-history.png), [note-ingestion](ui-evidence/screenshots/132-note-ingestion.png), [note-template](ui-evidence/screenshots/133-note-template.png), [native-chat-sources](ui-evidence/screenshots/136-native-chat-sources.png), [native-chat-private-policy](ui-evidence/screenshots/137-native-chat-private-policy.png), [native-chat-private-share](ui-evidence/screenshots/138-native-chat-private-share.png).
+UI evidence: [follow-ups](ui-evidence/screenshots/022-follow-ups.png), [follow-up-evidence](ui-evidence/screenshots/023-follow-up-evidence.png), [follow-up-review](ui-evidence/screenshots/024-follow-up-review.png), [native-inbox-review](ui-evidence/screenshots/118-native-inbox-review.png), [native-mailbox-policy](ui-evidence/screenshots/119-native-mailbox-policy.png), [native-mailbox-draft-confirmation](ui-evidence/screenshots/120-native-mailbox-draft-confirmation.png), [native-mailbox-draft-history](ui-evidence/screenshots/121-native-mailbox-draft-history.png), [note-ingestion](ui-evidence/screenshots/132-note-ingestion.png), [note-template](ui-evidence/screenshots/133-note-template.png), [native-chat-sources](ui-evidence/screenshots/136-native-chat-sources.png), [native-chat-private-policy](ui-evidence/screenshots/137-native-chat-private-policy.png), [native-chat-private-share](ui-evidence/screenshots/138-native-chat-private-share.png), [native-gong-context](ui-evidence/screenshots/146-native-gong-context.png), [generation-source-plan](ui-evidence/screenshots/147-generation-source-plan.png), [generation-source-coverage](ui-evidence/screenshots/148-generation-source-coverage.png), [public-incident-policy](ui-evidence/screenshots/143-public-incident-policy.png).
 
 | ID | Reference capability | Status | Implementation and material difference |
 | --- | --- | --- | --- |
@@ -191,9 +190,9 @@ UI evidence: [follow-ups](ui-evidence/screenshots/022-follow-ups.png), [follow-u
 | FUP-05 | Full-text follow-up search combined with status | Full | Combined status and case-insensitive title/body/source/checklist search. |
 | FUP-06 | Iterative model refinement of the current answer | Full | Owner-private refinement includes the original request/current edited answer and scoped memory, then requires explicit source/version-bound application. |
 | FUP-07 | Analyze sent examples and approve learned writing style | Full | Three-to-twenty owner-reviewed sent/replied examples produce a private generic preference proposal; source identifiers are rejected and approval/suppression/exclusions govern application. |
-| FUP-08 | Combined saved and external context for drafting | Partial | Saved customer/call facts and bounded scoped memory are injected. A source-separated automatic external acquisition coordinator for the drafting run remains incomplete. |
-| FUP-09 | Automatic service-incident correlation | Missing | No built-in incident-feed correlation for customer drafts. |
-| FUP-10 | Dedicated remote call-intelligence enrichment | Missing | Generic connectors do not implement verified account/participant discovery. |
+| FUP-08 | Combined saved and external context for drafting | Full | Explicit per-run shared-context selection gathers reviewed customer-bound preparation profiles, qualified native recordings and native public incidents before tool-free drafting. Saved facts, memory, historical evidence and coverage stay separate; exact generic approvals, original credentials/source incarnations, current facts, explicit partial diagnostics and stale application guards remain enforced. |
+| FUP-09 | Automatic service-incident correlation | Full | Fixed unauthenticated native Statuspage component/recent/unresolved reads verify page identity, exact service terms/components and observed time overlap. Bounded public incident candidates enrich selected drafts without asserting customer impact, cause or complete history; no private/admin credential, provider default or MCP retry is used. |
+| FUP-10 | Dedicated remote call-intelligence enrichment | Full | Dedicated native Gong metadata/transcript acquisition proves trusted self, exact workspace, non-private recording, pinned observed commercial CRM Account and actual customer/self attendance. Complete bounded historical account recordings remain separate from selected meeting transcripts and are consumed by dedicated generators only under explicit source consent and fresh sharing checks. |
 | FUP-11 | Create a reviewed mailbox draft without sending | Full | Native Gmail/Outlook owner OAuth, current customer-domain recipients, reviewed body/source versions, one-use exact confirmations and native unsent-draft proof. Unique markers and read-only reconciliation handle uncertainty; no send operation exists. |
 | FUP-12 | Automatic actionable-inbox discovery | Full | Explicit native self-inbox read grants and bounded automatic schedules, original sender/self-recipient/customer-domain admission, MIME/copy/automation guards, source dedup and reviewed follow-up import without fabricated calls. |
 | FUP-13 | Automatic chat-request follow-up discovery | Full | Dedicated scheduled Slack human-user and Teams read-only OAuth collectors verify original sender/self-recipient, conversation/member/privacy evidence and exact customer domains. Rich quote/forward/bot guards, durable source receipts, source-incarnation checks and extra private-to-shared consent precede reviewed Pending follow-ups; no fictional calls or sends. |
@@ -262,9 +261,9 @@ UI evidence: [work-week](ui-evidence/screenshots/058-work-week.png), [calendar-c
 
 ## VLT: Note Vault and call preparation
 
-Independent-app source evidence: `apps/server/src/vault.ts`, `apps/server/src/calls.ts`, `apps/web/src/components/NoteVault.tsx`.
+Independent-app source evidence: `apps/server/src/vault.ts`, `apps/server/src/calls.ts`, `apps/server/src/generation.ts`, `apps/server/src/preparation.ts`, `apps/web/src/components/GenerationSources.tsx`, `apps/web/src/components/ProactivePreparation.tsx`, `apps/web/src/components/NoteVault.tsx`.
 
-UI evidence: [vault](ui-evidence/screenshots/028-vault.png), [vault-editor](ui-evidence/screenshots/029-vault-editor.png), [call-workspace](ui-evidence/screenshots/013-call-workspace.png).
+UI evidence: [vault](ui-evidence/screenshots/028-vault.png), [vault-editor](ui-evidence/screenshots/029-vault-editor.png), [call-workspace](ui-evidence/screenshots/013-call-workspace.png), [generation-source-plan](ui-evidence/screenshots/147-generation-source-plan.png), [generation-source-coverage](ui-evidence/screenshots/148-generation-source-coverage.png), [proactive-prep-policy](ui-evidence/screenshots/149-proactive-prep-policy.png), [proactive-prep-outcomes](ui-evidence/screenshots/150-proactive-prep-outcomes.png).
 
 | ID | Reference capability | Status | Implementation and material difference |
 | --- | --- | --- | --- |
@@ -277,8 +276,8 @@ UI evidence: [vault](ui-evidence/screenshots/028-vault.png), [vault-editor](ui-e
 | VLT-07 | System/default/specialized note-editor launching | Missing | Preview/export does not launch a server file in a desktop editor. |
 | VLT-08 | Generate a call-preparation briefing from saved customer/call evidence | Full | Saved account/CRM context, call history and selected transcript feed a tool-free briefing. |
 | VLT-09 | Separate linked preparation document | Full | Generated Markdown is projected and attached separately from call notes. |
-| VLT-10 | Automatic external-source preparation enrichment | Missing | Generic research tools are separate; the pre-call generation path uses supplied saved evidence without an external source-gathering pipeline. |
-| VLT-11 | Proactive calendar-driven preparation | Missing | No lead-window coordinator automatically creates upcoming meeting briefings. |
+| VLT-10 | Automatic external-source preparation enrichment | Full | The actual preparation generator acquires separately authorized customer-bound profiles, complete qualified historical recordings and native public incident context, then saves a real source-labeled briefing. Exact API/MCP approvals, no failover, current facts/source credentials, native privacy refresh and atomic document/call attachment guard publication. |
+| VLT-11 | Proactive calendar-driven preparation | Full | Opt-in native calendar/customer/model policies prove fresh owner/meeting/time/domain scope for existing reviewed upcoming calls. Lead-window/batch bounds, before-limit deduplication, one immutable task claim per durable admission and fresh native/policy/record checks produce projected linked briefings without new calls/customers, duplicate work or overwriting existing prep; policy changes cancel old children. |
 | VLT-12 | Standalone document deletion/attachment management UI | Full | Versioned document delete with retained/tombstoned file, processed archive/restore and independent notes/prep attach/relink/detach controls. |
 
 ## REF: Private reflections
@@ -617,6 +616,15 @@ Full-size PNGs are supplied in the gallery and archive. Related actions can shar
 | [source-admission](ui-evidence/screenshots/139-source-admission.png) | discovery | Durable selected-source collection with unchanged native/MCP permissions and explicit partial policy |
 | [source-admission-history](ui-evidence/screenshots/140-source-admission-history.png) | discovery | Independent source jobs, immutable admission identities and per-source results without auto-accepting suggestions |
 | [private-native-triage](ui-evidence/screenshots/141-private-native-triage.png) | daily | Bounded native authored-message groups and source observations stay private to the return review |
+| [native-gong-policy](ui-evidence/screenshots/142-native-gong-policy.png) | discovery | Native trusted identity, commercial/participant scopes and durable missing-transcript scout policy |
+| [public-incident-policy](ui-evidence/screenshots/143-public-incident-policy.png) | discovery | Fixed unauthenticated public page/component/service-term grant, not customer impact inference |
+| [native-gong-recovery](ui-evidence/screenshots/144-native-gong-recovery.png) | engagements | Complete uniquely proved saved-meeting recording stays pending until shared import review |
+| [native-gong-import](ui-evidence/screenshots/145-native-gong-import.png) | engagements | Fresh native privacy, participant, CRM, saved-version and exact pending-evidence confirmation |
+| [native-gong-context](ui-evidence/screenshots/146-native-gong-context.png) | discovery | Private commercial/customer/participant-qualified historical context never becomes another meeting |
+| [generation-source-plan](ui-evidence/screenshots/147-generation-source-plan.png) | followups | Per-run shared-context selection retains exact generic approvals and native source qualifications |
+| [generation-source-coverage](ui-evidence/screenshots/148-generation-source-coverage.png) | followups | Real separately gathered profile, complete recording and native incident provenance with original-source guards |
+| [proactive-prep-policy](ui-evidence/screenshots/149-proactive-prep-policy.png) | engagements | Explicit customer/model/native-calendar lead-window policy with durable task and no-overwrite bounds |
+| [proactive-prep-outcomes](ui-evidence/screenshots/150-proactive-prep-outcomes.png) | engagements | Actual claimed child task produces a projected linked briefing, not a duplicate call or placeholder |
 
 ## Reproduce the evidence
 

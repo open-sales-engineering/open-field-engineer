@@ -2,7 +2,7 @@
   "title": "Open Field Engineer functionality coverage",
   "referenceVersion": "0.0.12",
   "applicationVersion": "0.2.0",
-  "applicationCommit": "e0f7462a3f6255df41dd18476493d44596378f4a",
+  "applicationCommit": "c2432c780b5aeb40ba8756015a5137fad0ee9330",
   "assignmentExcluded": ["UX-02"],
   "baseline": {
     "applicationCommit": "f72ce9700e3c9dfe896966aaca386f302663ae0d",
@@ -76,20 +76,20 @@
     {
       "id": "CALL",
       "name": "Calls and transcripts",
-      "code": ["apps/server/src/calls.ts", "apps/server/src/meetings.ts", "apps/server/src/discovery.ts", "apps/web/src/components/CallInventory.tsx", "apps/web/src/components/CallWorkspace.tsx", "apps/web/src/components/RecordEditor.tsx"],
-      "screens": ["engagements", "call-editor", "call-workspace", "transcripts"],
+      "code": ["apps/server/src/calls.ts", "apps/server/src/meetings.ts", "apps/server/src/discovery.ts", "apps/server/src/gong.ts", "apps/server/src/gong-evidence.ts", "apps/web/src/components/GongWorkspace.tsx", "apps/web/src/components/CallInventory.tsx", "apps/web/src/components/CallWorkspace.tsx", "apps/web/src/components/RecordEditor.tsx"],
+      "screens": ["engagements", "call-editor", "call-workspace", "transcripts", "native-gong-policy", "native-gong-recovery", "native-gong-import"],
       "items": [
         ["01", "Customer-linked call records and metadata", "full", "Date, duration, type, topic, notes, attendees/meeting fields and safe customer bindings."],
         ["02", "Distinct preparation and call-note document links", "full", "Both document bindings are preserved independently."],
         ["03", "Manual/file transcript attachment and duplicate-content protection", "full", "Bound transcripts and content-hash deduplication."],
         ["04", "Native editor launch and native attachment relinking", "missing", "Server Markdown preview/export is not an OS editor/picker integration."],
         ["05", "Calendar-first meeting inventory and reviewed import", "full", "Durable owner-scoped native calendar inventory, observed participants/meeting identity, explicit customer choice and real reviewed call creation."],
-        ["06", "Targeted transcript recovery for one selected meeting", "partial", "A dedicated reviewed read-only source profile pins a saved call and verifies meeting/date/participant evidence before transcript import. Native provider transcript acquisition is not yet implemented."],
-        ["07", "Unattended post-meeting transcript scout", "missing", "No provider-specific automatic transcript collection."],
+        ["06", "Targeted transcript recovery for one selected meeting", "full", "Native Gong user/workspace, non-private recording, actual attendee/speaker, exact CRM/commercial customer and saved meeting/date proof gate complete exact-call transcript acquisition. Pending review/direct explicit import, fresh native privacy checks, credential/source generations and atomic commit prevent ambiguous or stale attachment."],
+        ["07", "Unattended post-meeting transcript scout", "full", "Separately opted-in durable native Gong scouting admits only owned dated missing-transcript calls under positive customer/commercial/attendance/meeting proof. Fair retry rotation, previous-version filtering before limits, complete-page/transcript budgets, separate automatic shared-import consent and explicit partial/cancellation outcomes form a real unattended collector."],
         ["08", "Automatic customer/domain/topic matching for calls", "full", "Observed external participants, exact saved domain/name/alias matches and configured topic terms populate reviewed inventory without inferred company identities."],
         ["09", "Same-customer/day duplicate-call policy", "full", "Stable meeting-source deduplication and same-customer/day guards require explicit separate-call acknowledgement."],
         ["10", "Safe call reassignment and dependent-record scope", "full", "Transcript/demo relationships prevent inconsistent reassignment; composite demo links enforce the same customer."],
-        ["11", "Background call-processing progress across navigation", "full", "Meeting inventory, source recovery and generation use owner-private durable jobs, cancellation/lease checks and restored progress across navigation. Unattended native transcript scouting remains separately missing under CALL-07."]
+        ["11", "Background call-processing progress across navigation", "full", "Meeting inventory, native recovery/scouting and generation use owner-private durable jobs, cancellation/lease checks and restored progress across navigation. Independent native source policies retain their real scope and permissions."]
       ]
     },
     {
@@ -111,8 +111,8 @@
     {
       "id": "FUP",
       "name": "Customer follow-ups",
-      "code": ["apps/server/src/calls.ts", "apps/server/src/writing.ts", "apps/server/src/mailboxes.ts", "apps/server/src/mailbox-drafts.ts", "apps/server/src/chats.ts", "apps/web/src/components/NativeChats.tsx", "apps/server/src/note-ingestion.ts", "apps/web/src/components/NoteIngestion.tsx", "apps/web/src/components/TranscriptOutputs.tsx", "apps/web/src/components/MailboxDraftControls.tsx", "apps/server/src/memory.ts"],
-      "screens": ["follow-ups", "follow-up-evidence", "follow-up-review", "native-inbox-review", "native-mailbox-policy", "native-mailbox-draft-confirmation", "native-mailbox-draft-history", "note-ingestion", "note-template", "native-chat-sources", "native-chat-private-policy", "native-chat-private-share"],
+      "code": ["apps/server/src/calls.ts", "apps/server/src/writing.ts", "apps/server/src/generation.ts", "apps/server/src/incidents.ts", "apps/server/src/gong.ts", "apps/web/src/components/GenerationSources.tsx", "apps/web/src/components/IncidentPolicies.tsx", "apps/server/src/mailboxes.ts", "apps/server/src/mailbox-drafts.ts", "apps/server/src/chats.ts", "apps/web/src/components/NativeChats.tsx", "apps/server/src/note-ingestion.ts", "apps/web/src/components/NoteIngestion.tsx", "apps/web/src/components/TranscriptOutputs.tsx", "apps/web/src/components/MailboxDraftControls.tsx", "apps/server/src/memory.ts"],
+      "screens": ["follow-ups", "follow-up-evidence", "follow-up-review", "native-inbox-review", "native-mailbox-policy", "native-mailbox-draft-confirmation", "native-mailbox-draft-history", "note-ingestion", "note-template", "native-chat-sources", "native-chat-private-policy", "native-chat-private-share", "native-gong-context", "generation-source-plan", "generation-source-coverage", "public-incident-policy"],
       "items": [
         ["01", "Grounded follow-up extraction from call evidence", "full", "Exact current-transcript quotations are required before storing generated items."],
         ["02", "Pending/sent/replied lifecycle", "full", "Manual state records actions; it does not send communications."],
@@ -121,9 +121,9 @@
         ["05", "Full-text follow-up search combined with status", "full", "Combined status and case-insensitive title/body/source/checklist search."],
         ["06", "Iterative model refinement of the current answer", "full", "Owner-private refinement includes the original request/current edited answer and scoped memory, then requires explicit source/version-bound application."],
         ["07", "Analyze sent examples and approve learned writing style", "full", "Three-to-twenty owner-reviewed sent/replied examples produce a private generic preference proposal; source identifiers are rejected and approval/suppression/exclusions govern application."],
-        ["08", "Combined saved and external context for drafting", "partial", "Saved customer/call facts and bounded scoped memory are injected. A source-separated automatic external acquisition coordinator for the drafting run remains incomplete."],
-        ["09", "Automatic service-incident correlation", "missing", "No built-in incident-feed correlation for customer drafts."],
-        ["10", "Dedicated remote call-intelligence enrichment", "missing", "Generic connectors do not implement verified account/participant discovery."],
+        ["08", "Combined saved and external context for drafting", "full", "Explicit per-run shared-context selection gathers reviewed customer-bound preparation profiles, qualified native recordings and native public incidents before tool-free drafting. Saved facts, memory, historical evidence and coverage stay separate; exact generic approvals, original credentials/source incarnations, current facts, explicit partial diagnostics and stale application guards remain enforced."],
+        ["09", "Automatic service-incident correlation", "full", "Fixed unauthenticated native Statuspage component/recent/unresolved reads verify page identity, exact service terms/components and observed time overlap. Bounded public incident candidates enrich selected drafts without asserting customer impact, cause or complete history; no private/admin credential, provider default or MCP retry is used."],
+        ["10", "Dedicated remote call-intelligence enrichment", "full", "Dedicated native Gong metadata/transcript acquisition proves trusted self, exact workspace, non-private recording, pinned observed commercial CRM Account and actual customer/self attendance. Complete bounded historical account recordings remain separate from selected meeting transcripts and are consumed by dedicated generators only under explicit source consent and fresh sharing checks."],
         ["11", "Create a reviewed mailbox draft without sending", "full", "Native Gmail/Outlook owner OAuth, current customer-domain recipients, reviewed body/source versions, one-use exact confirmations and native unsent-draft proof. Unique markers and read-only reconciliation handle uncertainty; no send operation exists."],
         ["12", "Automatic actionable-inbox discovery", "full", "Explicit native self-inbox read grants and bounded automatic schedules, original sender/self-recipient/customer-domain admission, MIME/copy/automation guards, source dedup and reviewed follow-up import without fabricated calls."],
         ["13", "Automatic chat-request follow-up discovery", "full", "Dedicated scheduled Slack human-user and Teams read-only OAuth collectors verify original sender/self-recipient, conversation/member/privacy evidence and exact customer domains. Rich quote/forward/bot guards, durable source receipts, source-incarnation checks and extra private-to-shared consent precede reviewed Pending follow-ups; no fictional calls or sends."],
@@ -191,8 +191,8 @@
     {
       "id": "VLT",
       "name": "Note Vault and call preparation",
-      "code": ["apps/server/src/vault.ts", "apps/server/src/calls.ts", "apps/web/src/components/NoteVault.tsx"],
-      "screens": ["vault", "vault-editor", "call-workspace"],
+      "code": ["apps/server/src/vault.ts", "apps/server/src/calls.ts", "apps/server/src/generation.ts", "apps/server/src/preparation.ts", "apps/web/src/components/GenerationSources.tsx", "apps/web/src/components/ProactivePreparation.tsx", "apps/web/src/components/NoteVault.tsx"],
+      "screens": ["vault", "vault-editor", "call-workspace", "generation-source-plan", "generation-source-coverage", "proactive-prep-policy", "proactive-prep-outcomes"],
       "items": [
         ["01", "Markdown knowledge storage, preview, edit and export", "full", "Authorized server folder with typed saved document versions."],
         ["02", "Arbitrary local vault selection", "partial", "The authorized server vault replaces a desktop-selected folder; no equivalent native folder picker."],
@@ -203,8 +203,8 @@
         ["07", "System/default/specialized note-editor launching", "missing", "Preview/export does not launch a server file in a desktop editor."],
         ["08", "Generate a call-preparation briefing from saved customer/call evidence", "full", "Saved account/CRM context, call history and selected transcript feed a tool-free briefing."],
         ["09", "Separate linked preparation document", "full", "Generated Markdown is projected and attached separately from call notes."],
-        ["10", "Automatic external-source preparation enrichment", "missing", "Generic research tools are separate; the pre-call generation path uses supplied saved evidence without an external source-gathering pipeline."],
-        ["11", "Proactive calendar-driven preparation", "missing", "No lead-window coordinator automatically creates upcoming meeting briefings."],
+        ["10", "Automatic external-source preparation enrichment", "full", "The actual preparation generator acquires separately authorized customer-bound profiles, complete qualified historical recordings and native public incident context, then saves a real source-labeled briefing. Exact API/MCP approvals, no failover, current facts/source credentials, native privacy refresh and atomic document/call attachment guard publication."],
+        ["11", "Proactive calendar-driven preparation", "full", "Opt-in native calendar/customer/model policies prove fresh owner/meeting/time/domain scope for existing reviewed upcoming calls. Lead-window/batch bounds, before-limit deduplication, one immutable task claim per durable admission and fresh native/policy/record checks produce projected linked briefings without new calls/customers, duplicate work or overwriting existing prep; policy changes cancel old children."],
         ["12", "Standalone document deletion/attachment management UI", "full", "Versioned document delete with retained/tombstoned file, processed archive/restore and independent notes/prep attach/relink/detach controls."]
       ]
     },

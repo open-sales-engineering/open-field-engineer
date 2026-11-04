@@ -3,7 +3,8 @@ import {resolve} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import type {Route} from '@playwright/test';
 import {test as base,expect} from './fixtures';
-import {testServer} from '../support/server';
+import {testServer,testRepository} from '../support/server';
+import {apiFixture} from '../support/api';
 import {mcpFixture} from '../support/mcp';
 import {galleryCapture,galleryNavigate,galleryJob,seedGallery,type UiCapture} from '../support/ui-gallery';
 import {navigation,type Page as AppPage} from '../../apps/web/src/navigation';
@@ -12,6 +13,9 @@ import {mailboxFixture,seedMailbox} from '../support/mailbox';
 import {githubWorkFixture,seedGitHubWork} from '../support/github-work';
 import {invitationFixture,seedInvitation} from '../support/calendar-responses';
 import {slackChatFixture,seedSlackSource,teamsChatFixture,seedTeamsSource} from '../support/chat';
+import {gongFixture,seedGong} from '../support/gong';
+import {incidentFixture,seedIncident} from '../support/incidents';
+import {preparationFixture,seedPreparation} from '../support/preparation';
 
 const test=base.extend({
   backend:async({browserName},use)=>{
@@ -326,6 +330,52 @@ test('captures every app destination and significant workflow/configuration surf
       await page.goto(backend.origin);await go('daily');await expect(page.getByRole('heading',{name:'Private native message triage',exact:true})).toBeVisible();await capture('private-native-triage','Bounded native authored-message groups and source observations stay private to the return review','daily',panel('Private native message triage'));
       await page.goto('about:blank');
     }finally{teams.close();await slack.close();}
+    const gong=await gongFixture(),incidents=await incidentFixture(),preparationApi=await apiFixture();
+    try{
+      const recorded=await seedGong(backend,client,gong,{automaticScout:true}),incident=await seedIncident(client,incidents),repo=await testRepository(backend,client),profileId=randomUUID(),profileConnector=randomUUID(),followupId=randomUUID();
+      await repo.transaction(async db=>{
+        await db.query('UPDATE accounts SET body=body||$3::jsonb WHERE workspace_id=$1 AND id=$2',[client.workspaceId,recorded.accountId,JSON.stringify({emailDomains:['customer.example.test','recording-context.example.test'],notes:'Review Synthetic Service and the recorded technical evaluation.'})]);
+        await db.query('INSERT INTO customer_followups(workspace_id,id,account_id,call_id,body,source_quote,source_fingerprint,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[client.workspaceId,followupId,recorded.accountId,recorded.callId,{title:'Synthetic source-coordinated follow-up',body:'Review the recorded evaluation facts before responding.',channel:'email',status:'pending',tasks:[]},'Please review Synthetic Service and the technical evaluation plan.',randomUUID(),repo.principal.user.id]);
+      });
+      preparationApi.setReply({records:[{id:'synthetic-preparation-reference',title:'Synthetic reviewed technical context',content:'Observed synthetic deployment requirements from the separately approved preparation source.',occurredAt:new Date().toISOString(),participants:['requester@recording-context.example.test'],public:true}]});
+      const config={id:profileConnector,label:'Synthetic shareable preparation API',kind:'api',url:preparationApi.url,enabled:false,allowedTools:[] as string[],keyMode:'none',authMode:'none',api:{service:'generic',authentication:'none',operations:[{name:'read_preparation',description:'Read the exact bounded synthetic preparation context.',method:'GET',path:'/preparation',readOnly:true,inputSchema:{type:'object',properties:{start:{type:'string'},end:{type:'string'}},required:['start','end'],additionalProperties:false},bindings:[{argument:'start',location:'query',key:'start'},{argument:'end',location:'query',key:'end'}]}]}};
+      expect((await client.request(`/api/v1/connectors/${profileConnector}`,'PUT',{config})).status).toBe(200);await client.request(`/api/v1/connectors/${profileConnector}/discoveries`,'POST');await client.request(`/api/v1/connectors/${profileConnector}`,'PUT',{config:{...config,enabled:true,allowedTools:['read_preparation']}});
+      expect((await client.request('/api/v1/discovery/profiles','POST',{id:profileId,expectedVersion:0,name:'Synthetic customer preparation context',purpose:'prep-context',accountId:recorded.accountId,connectorId:profileConnector,toolName:'read_preparation',extraArguments:{},bindings:{start:'start',end:'end'},mapping:{records:'records',id:'id',title:'title',content:'content',occurredAt:'occurredAt',participants:'participants',public:'public'}})).status).toBe(201);
+      await galleryJob(client,{workflow:'gong-read',prompt:'Scout only owned native recordings with exact positive evidence.',gong:{sourceId:recorded.source.id,sourceGeneration:recorded.source.incarnation,expectedVersion:recorded.source.version,mode:'scout',importTranscript:false}});
+      await page.goto(backend.origin);await go('discovery');await page.getByRole('button',{name:'Edit recorded-call policy',exact:true}).click();
+      await capture('native-gong-policy','Native trusted identity, commercial/participant scopes and durable missing-transcript scout policy','discovery',dialog());await close();
+      await page.getByRole('button',{name:'Edit public incident policy',exact:true}).click();await capture('public-incident-policy','Fixed unauthenticated public page/component/service-term grant, not customer impact inference','discovery',dialog());await close();
+      await go('engagements');await page.getByRole('combobox',{name:'Working account',exact:true}).selectOption(recorded.accountId);await page.getByRole('button',{name:'Transcripts, prep and extraction',exact:true}).click();
+      await dialog().getByText('Native commercial/participant-qualified transcript recovery',{exact:true}).click();await dialog().getByRole('combobox',{name:'Native recorded-call source',exact:true}).selectOption(recorded.source.id);
+      await capture('native-gong-recovery','Complete uniquely proved saved-meeting recording stays pending until shared import review','engagements',dialog());
+      await dialog().getByRole('button',{name:'Review shared native transcript import',exact:true}).click();const sharing=page.getByRole('dialog',{name:'Confirm this shared native transcript import',exact:true});
+      await capture('native-gong-import','Fresh native privacy, participant, CRM, saved-version and exact pending-evidence confirmation','engagements',sharing);await sharing.getByRole('button',{name:'Import only this proved native transcript',exact:true}).click();await expect(sharing).not.toBeVisible();await close();
+      await page.goto('about:blank');const account=(await(await client.request('/api/v1/state')).json()).value.workspace.accounts.find((account:{id:string})=>account.id===recorded.accountId);
+      await galleryJob(client,{workflow:'gong-read',accountId:recorded.accountId,prompt:'Acquire separate native historical account context, not a substitute meeting transcript.',gong:{sourceId:recorded.source.id,sourceGeneration:recorded.source.incarnation,expectedVersion:recorded.source.version,mode:'account-context',accountId:recorded.accountId,expectedAccountUpdatedAt:account.updatedAt,importTranscript:false}});
+      await page.goto(backend.origin);await go('discovery');await page.getByRole('combobox',{name:'Commercial customer for native context',exact:true}).selectOption(recorded.accountId);await capture('native-gong-context','Private commercial/customer/participant-qualified historical context never becomes another meeting','discovery',panel('Native recorded-call intelligence and scout'));
+      await go('followups');await page.getByRole('combobox',{name:'Writing model',exact:true}).selectOption(ids.provider);await page.getByRole('combobox',{name:'Saved follow-up to refine',exact:true}).selectOption(followupId);
+      const refinement=page.getByRole('dialog',{name:'Refine the current follow-up answer',exact:true});await refinement.getByRole('textbox',{name:'Refinement instruction',exact:true}).fill('Keep saved facts, historical recordings and possible service context separate.');
+      await refinement.getByText('External evidence for this drafting run',{exact:true}).click();await refinement.getByRole('checkbox',{name:/Synthetic customer preparation context/}).check();await refinement.getByRole('combobox',{name:/^Qualified historical native recordings/}).selectOption(recorded.source.id);await refinement.getByRole('checkbox',{name:/Synthetic Service public incidents/}).check();await refinement.getByRole('checkbox',{name:/I confirm these exact 3 source selections/}).check();
+      await capture('generation-source-plan','Per-run shared-context selection retains exact generic approvals and native source qualifications','followups',refinement);await close();await page.goto('about:blank');
+      const catalog=(await(await client.request('/api/v1/generation-sources')).json()).value,profile=catalog.profiles.find((profile:{id:string})=>profile.id===profileId);
+      remote.setModelReply('Synthetic source-separated answer: review observed deployment requirements and the historical evaluation; public service context does not establish customer impact.');
+      const writing=await galleryJob(client,{workflow:'followup-refine',providerId:ids.provider,accountId:recorded.accountId,prompt:'Refine with separate saved and observed external evidence only.',writing:{followupId,expectedVersion:1,exampleIds:[]},generationSources:{profiles:[{id:profile.id,incarnation:profile.incarnation,version:profile.version}],recordings:[{sourceId:recorded.source.id,sourceGeneration:recorded.source.incarnation,expectedVersion:recorded.source.version}],incidents:[incident.ref],sharedContextConfirmed:true,allowPartial:false,lookbackDays:14}},true);
+      expect(writing.result.sourceEvidence.sections.map((source:{count:number})=>source.count)).toEqual([1,1,1]);
+      await page.goto(backend.origin);await go('followups');await page.getByText('Inspect acquired drafting sources and partial coverage',{exact:true}).first().click();await capture('generation-source-coverage','Real separately gathered profile, complete recording and native incident provenance with original-source guards','followups',page.locator('section.panel').filter({has:page.getByText('Synthetic source-separated answer: review observed deployment requirements and the historical evaluation; public service context does not establish customer impact.',{exact:true})}).last());
+      await page.goto('about:blank');
+    }finally{await Promise.all([gong.close(),incidents.close(),preparationApi.close()]);}
+    for(const calendar of(await(await client.request('/api/v1/calendars/connections')).json()).value)if(calendar.connected)await client.request(`/api/v1/calendars/connections/${calendar.id}/disconnections`,'POST');
+    const upcoming=preparationFixture(1,'proactive.example.test');
+    try{
+      const automatic=await seedPreparation(backend,client,upcoming,remote.url);
+      const saved=await client.request('/api/v1/preparation-policies','POST',{label:'Synthetic reviewed upcoming meeting preparation',expectedVersion:0,settings:{accountId:automatic.accountId,providerId:automatic.providerId,calendarIds:[automatic.calendarId],timezone:'UTC',leadHours:4,maxCalls:1,enabled:true},confirmed:true});expect(saved.status).toBe(201);const policy=(await saved.json()).value.policies[0];
+      await page.goto(backend.origin);await go('engagements');await page.getByRole('combobox',{name:'Working account',exact:true}).selectOption(automatic.accountId);await page.getByRole('button',{name:'Edit or renew preparation policy',exact:true}).click();await capture('proactive-prep-policy','Explicit customer/model/native-calendar lead-window policy with durable task and no-overwrite bounds','engagements',dialog());await close();
+      await page.goto('about:blank');remote.setModelReply('# Synthetic proactive meeting briefing\n\nReview saved goals, source limitations and open technical questions without invented customer commitments.');
+      await galleryJob(client,{workflow:'prep-scout',prompt:'Admit exact reviewed upcoming meetings under this explicit native policy.',prepScout:{policyId:policy.id,incarnation:policy.incarnation,version:policy.version}});
+      await expect.poll(async()=>(await(await client.request('/api/v1/preparation-policies')).json()).value.admissions[0]?.status,{timeout:15000}).toBe('completed');
+      await page.goto(backend.origin);await go('engagements');await expect(page.getByText(/Preparation task: completed/)).toBeVisible();await capture('proactive-prep-outcomes','Actual claimed child task produces a projected linked briefing, not a duplicate call or placeholder','engagements',panel('Proactive calendar-led preparation').last());
+      await page.goto('about:blank');
+    }finally{upcoming.close();}
     for(const item of navigation)expect(items.some(capture=>capture.page===item.id),`Missing UI evidence for ${item.id}`).toBe(true);
     expect(errors).toEqual([]);
     expect(browserExternalRequests).toEqual([]);

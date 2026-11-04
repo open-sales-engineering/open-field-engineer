@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-11-04T08:49:09.663Z",
+  "capturedAt": "2026-11-04T10:49:33.927Z",
   "synthetic": true,
   "liveExternalRequests": 0,
   "calendarTransport": "fixture-only",
@@ -989,6 +989,69 @@
       "title": "Bounded native authored-message groups and source observations stay private to the return review",
       "page": "daily",
       "file": "141-private-native-triage.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-gong-policy",
+      "title": "Native trusted identity, commercial/participant scopes and durable missing-transcript scout policy",
+      "page": "discovery",
+      "file": "142-native-gong-policy.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "public-incident-policy",
+      "title": "Fixed unauthenticated public page/component/service-term grant, not customer impact inference",
+      "page": "discovery",
+      "file": "143-public-incident-policy.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-gong-recovery",
+      "title": "Complete uniquely proved saved-meeting recording stays pending until shared import review",
+      "page": "engagements",
+      "file": "144-native-gong-recovery.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-gong-import",
+      "title": "Fresh native privacy, participant, CRM, saved-version and exact pending-evidence confirmation",
+      "page": "engagements",
+      "file": "145-native-gong-import.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-gong-context",
+      "title": "Private commercial/customer/participant-qualified historical context never becomes another meeting",
+      "page": "discovery",
+      "file": "146-native-gong-context.png",
+      "kind": "panel"
+    },
+    {
+      "id": "generation-source-plan",
+      "title": "Per-run shared-context selection retains exact generic approvals and native source qualifications",
+      "page": "followups",
+      "file": "147-generation-source-plan.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "generation-source-coverage",
+      "title": "Real separately gathered profile, complete recording and native incident provenance with original-source guards",
+      "page": "followups",
+      "file": "148-generation-source-coverage.png",
+      "kind": "panel"
+    },
+    {
+      "id": "proactive-prep-policy",
+      "title": "Explicit customer/model/native-calendar lead-window policy with durable task and no-overwrite bounds",
+      "page": "engagements",
+      "file": "149-proactive-prep-policy.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "proactive-prep-outcomes",
+      "title": "Actual claimed child task produces a projected linked briefing, not a duplicate call or placeholder",
+      "page": "engagements",
+      "file": "150-proactive-prep-outcomes.png",
       "kind": "panel"
     }
   ]
