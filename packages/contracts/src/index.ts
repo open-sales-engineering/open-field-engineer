@@ -70,7 +70,7 @@ export const engagementFields = z.object({
   notesDocumentId:idSchema.optional(),
   prepDocumentId:idSchema.optional(),
 }).refine(value=>value.status==='draft'||Boolean(value.date),'A scheduled or completed call requires a date.');
-export const engagementSchema = engagementFields.safeExtend(metadata);
+export const engagementSchema = engagementFields.safeExtend({...metadata,calendarSource:z.object({key:z.string().regex(/^[a-f0-9]{64}$/),meetingIdentity:z.string(),start:timestamp,end:timestamp,timezone:z.string()}).optional()});
 export type Engagement = z.infer<typeof engagementSchema>;
 export const isCompletedEngagement=(value:Pick<Engagement,'status'>)=>!value.status||value.status==='completed';
 
@@ -250,7 +250,7 @@ export const runRequestSchema = z.object({
   playbookId: z.string().max(100).optional(),
   prompt: z.string().trim().min(1).max(12_000),
   connectorIds: z.array(idSchema).max(20).refine((ids) => new Set(ids).size === ids.length, 'Choose each connector once.'),
-  workflow: z.enum(['chat','research','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','call-prep','followup-extract','feedback-extract','rfi-answer']).optional(),
+  workflow: z.enum(['chat','research','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','call-prep','followup-extract','feedback-extract','rfi-answer']).optional(),
   modelTier:z.enum(['fast','balanced','deep']).optional(),
   career: z.object({
     periodId:idSchema.optional(),questionId:idSchema.optional(),sourceIds:z.array(idSchema).max(30),weekOf:z.iso.date().optional(),timezone:z.string().max(100).optional(),
@@ -271,6 +271,7 @@ export const runRequestSchema = z.object({
   cfp:z.object({topics:z.string().trim().min(1).max(2000),background:z.string().max(4000),region:z.string().max(500),formats:z.string().max(500)}).strict().optional(),
   ticketSource:z.object({sourceId:idSchema,expectedVersion:z.number().int().positive()}).strict().optional(),
   discovery:z.object({profileId:idSchema,expectedVersion:z.number().int().positive(),start:z.iso.datetime({offset:true}),end:z.iso.datetime({offset:true})}).strict().optional(),
+  inventory:z.object({start:z.iso.date(),timezone:z.string().max(100)}).strict().optional(),
 });
 export type RunRequest = z.infer<typeof runRequestSchema>;
 

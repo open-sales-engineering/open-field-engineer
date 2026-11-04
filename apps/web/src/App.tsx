@@ -32,6 +32,7 @@ const SourceDiscovery=lazy(()=>import('./components/SourceDiscovery'));
 const CustomerDataTools=lazy(()=>import('./components/CustomerDataTools'));
 const Settings=lazy(()=>import('./components/Settings').then(module=>({default:module.Settings})));
 const RecordEditor=lazy(()=>import('./components/RecordEditor').then(module=>({default:module.RecordEditor})));
+const CallInventory=lazy(()=>import('./components/CallInventory'));
 type Confirmation =
   | { kind: 'record'; entity: Entity; id: string; label: string }
   | { kind: 'provider' | 'connector'; id: string; label: string };
@@ -320,7 +321,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
         {page === 'career' && <Suspense fallback={<p role="status">Loading private Career workspace...</p>}><Career state={state} onOpenLink={actions.openLink}/></Suspense>}
         {page === 'accounts' && <><Suspense fallback={<p role="status">Loading customer import/export...</p>}><CustomerDataTools state={state} onChange={applyState}/></Suspense><AccountsView accounts={workspace.accounts} catalog={state.catalog} selectedId={accountId} actions={actions} /></>}
         {page === 'pipeline' && <PipelineView opportunities={scope(workspace.opportunities)} accounts={workspace.accounts} actions={actions} />}
-        {page === 'engagements' && <EngagementsView engagements={scope(workspace.engagements)} accounts={workspace.accounts} actions={actions} />}
+        {page === 'engagements' && <><Suspense fallback={<p role="status">Loading meeting discovery...</p>}><CallInventory state={state} onChange={applyState}/></Suspense><EngagementsView engagements={scope(workspace.engagements)} accounts={workspace.accounts} actions={actions} /></>}
         {page==='demos'&&<Suspense fallback={<p role="status">Loading demo registry...</p>}><Demos key={`${accountId??'all'}:${demoCallId??'all'}`} state={state} accountId={accountId} callId={demoCallId} onChange={applyState} onCustomer={id=>{if(active&&id!==accountId){setNotice({error:true,message:'Finish or cancel research before changing its customer scope.'});return;}selectAccount(id);setPage('accounts');}} onCall={actions.callWorkspace} onOpenLink={actions.openLink} onClearCall={()=>setDemoCallId(undefined)}/></Suspense>}
         {page==='tickets'&&<Suspense fallback={<p role="status">Loading customer tickets...</p>}><Tickets key={accountId??'none'} account={workspace.accounts.find(account=>account.id===accountId)} state={state} onSettings={()=>setPage('settings')} onOpenLink={actions.openLink}/></Suspense>}
         {page==='vault'&&<Suspense fallback={<p role="status">Loading workspace vault...</p>}><NoteVault state={state} onOpenLink={actions.openLink}/></Suspense>}

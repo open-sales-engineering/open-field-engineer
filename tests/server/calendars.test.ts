@@ -137,4 +137,27 @@ describe('private calendars and confirmed self-only writes',()=>{
     expect((await(await client.request('/api/v1/calendars/week?start=2026-03-23&timezone=Europe%2FRome')).json()).value.events).toEqual([]);
     expect((await client.request(`/api/v1/calendars/actions/${action.id}/confirmations`,'POST')).status).toBe(409);
   });
+  it('retains stable event identity and local corrections across a native refresh',async()=>{
+    await connect('google');
+    const query='/api/v1/calendars/week?start=2026-03-23&timezone=Europe%2FRome';
+    const synced=(await(await client.request('/api/v1/calendars/syncs','POST',{start:'2026-03-23',timezone:'Europe/Rome'})).json()).value;
+    const event=synced.events[0];
+    expect((await client.request('/api/v1/calendars/corrections','POST',{connectionId:event.connectionId,sourceId:event.sourceId,expectedVersion:0,expectedSourceHash:event.sourceHash,changes:{title:'Corrected synthetic meeting'}})).status).toBe(200);
+    const again=(await(await client.request('/api/v1/calendars/syncs','POST',{start:'2026-03-23',timezone:'Europe/Rome'})).json()).value;
+    expect(again.events[0].id).toBe(event.id);expect(again.events[0].title).toBe('Corrected synthetic meeting');expect(again.events[0].correctionVersion).toBe(1);
+    expect((await client.request('/api/v1/calendars/corrections','POST',{connectionId:event.connectionId,sourceId:event.sourceId,expectedVersion:0,expectedSourceHash:event.sourceHash,changes:{title:'Stale correction'}})).status).toBe(409);
+    expect((await client.request('/api/v1/calendars/corrections','POST',{connectionId:event.connectionId,sourceId:event.sourceId,expectedVersion:1,expectedSourceHash:again.events[0].sourceHash,changes:{localDeleted:true}})).status).toBe(200);
+    expect((await(await client.request(query)).json()).value.events).toEqual([]);
+    expect((await(await client.request(`${query}&includeDeleted=true`)).json()).value.events[0].localDeleted).toBe(true);
+  });
+  it('rejects ambiguous daylight-saving drag targets and old authorization previews',async()=>{
+    const id=await connect('google');
+    const synced=(await(await client.request('/api/v1/calendars/syncs','POST',{start:'2026-03-23',timezone:'Europe/Rome'})).json()).value;
+    const event=synced.events[0];
+    expect((await client.request('/api/v1/calendars/corrections','POST',{connectionId:event.connectionId,sourceId:event.sourceId,expectedVersion:0,expectedSourceHash:event.sourceHash,changes:{},move:{date:'2026-03-29',time:'02:30',timezone:'Europe/Rome'}})).status).toBe(400);
+    const action=(await(await preview(id)).json()).value;
+    await repo.transaction(connection=>connection.query('UPDATE calendar_connections SET authorization_generation=authorization_generation+1 WHERE id=$1',[id]));
+    expect((await client.request(`/api/v1/calendars/actions/${action.id}/confirmations`,'POST')).status).toBe(409);
+    expect(writes).toEqual([]);
+  });
 });

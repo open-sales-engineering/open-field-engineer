@@ -37,6 +37,7 @@ import {TicketService} from './tickets.js';
 import {DemoService} from './demos.js';
 import {DiscoveryService} from './discovery.js';
 import {CustomerDataService} from './customer-data.js';
+import {MeetingService} from './meetings.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -156,6 +157,10 @@ export async function createApplication(config: ServerConfig, database = new Dat
     return json(response,{application:'Open Field Engineer',version:'0.2.0',architecture:'client/server',generatedAt:new Date().toISOString(),node:process.version,credentialStorage:'Server AES-256-GCM',database:'PostgreSQL / row-level workspace isolation',jobs:ownJobs.reduce<Record<string,number>>((counts,job)=>({...counts,[job.status]:(counts[job.status]??0)+1}),{}),coverage:'Counts cover this user’s most recent 100 tasks. No credentials, source text, customer records or endpoint configuration are included.'});
   });
   route('get','/api/v1/career',async(request,response)=>json(response,await new CareerService(await repository(request)).list()));
+  route('get','/api/v1/calls/inventories',async(request,response)=>json(response,await new MeetingService(await repository(request)).list()));
+  route('post','/api/v1/calls/inventories/:id/imports',async(request,response)=>{
+    const repo=await repository(request,true);await new MeetingService(repo).import(idSchema.parse(request.params.id),request.body);return json(response,await state(repo));
+  });
   route('post','/api/v1/customers/imports/headers',async(request,response)=>json(response,await new CustomerDataService(await repository(request,true)).headers(request.body)));
   route('post','/api/v1/customers/imports/previews',async(request,response)=>json(response,await new CustomerDataService(await repository(request,true)).preview(request.body),201));
   route('get','/api/v1/customers/imports',async(request,response)=>json(response,await new CustomerDataService(await repository(request)).previews()));
@@ -247,6 +252,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('post','/api/v1/calendars/connections/:id/disconnections',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).disconnect(idSchema.parse(request.params.id))));
   route('get','/api/v1/calendars/week',async(request,response)=>json(response,await new CalendarService(await repository(request)).week(request.query)));
   route('post','/api/v1/calendars/syncs',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).week(request.body,true)));
+  route('post','/api/v1/calendars/corrections',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).correct(request.body)));
   route('post','/api/v1/calendars/actions',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).preview(request.body),201));
   route('get','/api/v1/calendars/actions',async(request,response)=>json(response,await new CalendarService(await repository(request)).actions()));
   route('post','/api/v1/calendars/actions/:id/reconciliations',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).reconcile(idSchema.parse(request.params.id),z.object({outcome:z.enum(['observed-completed','observed-absent'])}).strict().parse(request.body).outcome)));

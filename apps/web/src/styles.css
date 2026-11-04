@@ -329,3 +329,14 @@ input[type=checkbox] { width: 16px; height: 16px; flex: 0 0 16px; accent-color: 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+.calendar-grid { display: grid; grid-template-columns: 48px repeat(7, minmax(100px, 1fr)); overflow-x: auto; padding: 16px; }
+.calendar-hours { padding-top: 78px; display: grid; grid-template-rows: repeat(24, 30px); font-size: 10px; color: var(--muted); }
+.calendar-day { border-left: 1px solid var(--line); min-width: 100px; }
+.calendar-day h4 { font-size: 11px; padding: 8px; margin: 0; height: 42px; }
+.calendar-day h4 small { display: block; font-weight: 400; }
+.calendar-all-day { height: 36px; overflow: auto; }
+.calendar-all-day button { font-size: 10px; width: 100%; }
+.calendar-day-events { height: 720px; position: relative; background: repeating-linear-gradient(to bottom, transparent 0, transparent 29px, var(--line) 29px, var(--line) 30px); }
+.calendar-day-off { background: var(--pipeline-surface); }
+.calendar-grid-event { position: absolute; min-height: 22px; overflow: hidden; border: 1px solid var(--line-dark); background: var(--surface); color: var(--ink); border-radius: 5px; font-size: 10px; padding: 3px; text-align: left; }
+.calendar-grid-event strong, .calendar-grid-event small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

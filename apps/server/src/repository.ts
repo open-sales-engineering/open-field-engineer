@@ -150,6 +150,7 @@ export class WorkspaceRepository {
         case 'save-engagement': {
           const call=engagementSchema.parse(record);
           if(previous.rowCount&&typeof previousBody.accountId==='string'&&previousBody.accountId!==call.accountId){
+            if(previousBody.calendarSource)throw new OperationError('OFE_CALL_SOURCE_BINDING','A calendar-imported call retains its original customer/source association. Create a separately reviewed call instead of reassigning its evidence.',409);
             const linked=await client.query('SELECT 1 FROM call_transcripts WHERE workspace_id=$1 AND call_id=$2 LIMIT 1',[this.principal.workspaceId,id]);
             if(linked.rowCount)throw new OperationError('OFE_CALL_BINDING','This call has transcripts and cannot be reassigned without reviewing its linked source records.',409);
             if((await client.query('SELECT 1 FROM demo_records WHERE workspace_id=$1 AND call_id=$2 LIMIT 1',[this.principal.workspaceId,id])).rowCount)throw new OperationError('OFE_DEMO_CALL_LINK','This call has linked demos. Reassign those demo records before changing its customer.',409);

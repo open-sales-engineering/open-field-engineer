@@ -167,12 +167,25 @@ export const releaseSchema=z.object({
   stage:z.enum(['private-preview','public-preview','ga','deprecation','paused']),
   favorite:z.boolean(),owner:z.string(),contactUrl:z.string(),notes:z.string(),firstSeen:z.string(),
 });
-export const calendarConnectionSchema=z.object({id:z.uuid(),provider:z.enum(['google','outlook']),label:title,connected:z.boolean(),writeEnabled:z.boolean()});
+export const calendarConnectionSchema=z.object({id:z.uuid(),provider:z.enum(['google','outlook']),label:title,connected:z.boolean(),writeEnabled:z.boolean(),authorizationGeneration:z.number().int().nonnegative().default(0)});
 export const calendarEventSchema=z.object({
   id:z.uuid(),connectionId:z.uuid(),sourceId:z.string(),title:z.string(),start:z.iso.datetime({offset:true}),end:z.iso.datetime({offset:true}),
   allDay:z.boolean(),busy:z.boolean(),url:z.string().optional(),status:z.string(),
+  participants:z.array(z.email()).max(100).default([]),organizerEmail:z.email().optional(),selfEmail:z.email().optional(),
+  meetingUrl:z.url().optional(),meetingIdentity:z.string().max(500).optional(),sourceVersion:z.string().max(500).optional(),
+  dayOff:z.boolean().default(false),startDate:z.iso.date().optional(),endDate:z.iso.date().optional(),
+  sourceHash:z.string().optional(),correctionVersion:z.number().int().nonnegative().default(0),localDeleted:z.boolean().default(false),
 });
-export const calendarWeekSchema=z.object({start:z.iso.date(),timezone:z.string(),events:z.array(calendarEventSchema),suggestions:z.array(z.object({start:z.string(),end:z.string(),label:z.string()}))});
+export const calendarWeekSchema=z.object({start:z.iso.date(),timezone:z.string(),revision:z.number().int().nonnegative().default(0),events:z.array(calendarEventSchema),suggestions:z.array(z.object({start:z.string(),end:z.string(),label:z.string()})),days:z.array(z.object({date:z.iso.date(),start:z.string(),end:z.string(),workday:z.boolean()})).default([])});
+export const calendarCorrectionSchema=z.object({
+  connectionId:z.uuid(),sourceId:z.string().min(1).max(500),expectedVersion:z.number().int().nonnegative(),expectedSourceHash:z.string(),
+  changes:z.object({title:z.string().trim().min(1).max(200).optional(),start:z.iso.datetime({offset:true}).optional(),end:z.iso.datetime({offset:true}).optional(),busy:z.boolean().optional(),dayOff:z.boolean().optional(),localDeleted:z.boolean().optional()}).strict(),
+  move:z.object({date:z.iso.date(),time:z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),timezone:z.string().max(100)}).strict().optional(),
+}).strict().refine(value=>Object.keys(value.changes).length>0||Boolean(value.move),'Provide at least one local correction.');
+export const meetingInventorySchema=z.object({
+  id:z.uuid(),createdAt:z.iso.datetime(),expiresAt:z.iso.datetime(),start:z.iso.date(),timezone:z.string(),
+  rows:z.array(z.object({event:calendarEventSchema,sourceKey:z.string(),selfEmail:z.email(),matches:z.array(z.uuid()),unknownDomains:z.array(z.string()),topics:z.array(z.string()),imported:z.boolean(),kind:z.enum(['discovery','demo','evaluation','handoff','adoption','renewal'])})).max(1000),
+});
 export const calendarActionInputSchema=z.object({
   connectionId:z.uuid(),title:z.string().trim().min(1).max(200),description:z.string().max(4000),
   start:z.iso.datetime({offset:true}),end:z.iso.datetime({offset:true}),timezone:z.string(),
@@ -180,6 +193,7 @@ export const calendarActionInputSchema=z.object({
 export const calendarActionSchema=calendarActionInputSchema.extend({
   id:z.uuid(),status:z.enum(['preview','dispatched','completed','unknown','failed','cancelled']),
   expiresAt:z.string(),conflicts:z.array(z.string()),providerEventId:z.string().optional(),
+  authorizationGeneration:z.number().int().nonnegative().optional(),
 });
 export const reminderInputSchema=z.object({
   id:z.uuid().optional(),title,description:z.string().max(4000),priority:z.enum(['urgent','high','medium','low']),
