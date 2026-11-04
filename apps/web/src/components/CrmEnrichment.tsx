@@ -1,4 +1,4 @@
-import {useEffect,useState,type FormEvent} from 'react';
+import {lazy,Suspense,useEffect,useState,type FormEvent} from 'react';
 import {z} from 'zod';
 import type {Account,AppState} from '@ofe/contracts';
 import {crmProposalSchema} from '@ofe/contracts/domain';
@@ -7,6 +7,7 @@ import {client} from '../api';
 import {Modal} from './Modal';
 
 type Proposal=z.infer<typeof crmProposalSchema>;
+const NativeWorkflows=lazy(()=>import('./NativeWorkflows'));
 export function CrmEnrichment({account,state,onChange,onClose}:{account:Account;state:AppState;onChange(state:AppState):void;onClose():void}){
   const [connectorId,setConnectorId]=useState(account.crm?.connectorId??'');
   const [toolName,setToolName]=useState('');
@@ -45,6 +46,7 @@ export function CrmEnrichment({account,state,onChange,onClose}:{account:Account;
     <div className="form-stack">
       <p className="help">Choose a structured account-lookup API or MCP operation and map its observed JSON fields. Paired equivalent operations prefer API. The lookup value comes from this saved account, never notes or transcripts. Execution needs exact approval; applying changes is a second explicit action.</p>
       <a href="/?view=discovery">Commercial verification and remote source profiles</a>
+      <Suspense fallback={<p role="status">Loading native account workflows...</p>}><NativeWorkflows state={state} onChange={onChange} accountId={account.id}/></Suspense>
       {commercial&&<section className="panel panel-padding"><h3>Verified commercial snapshot</h3><p>Observed {commercial.verifiedAt} / CRM account {commercial.accountId}</p><p>Paid seats: {commercial.paidSeats??'Not observed'} / Tier: {commercial.tier??'Not observed'} / Segment: {commercial.segment??'Not observed'}</p>{Object.entries(commercial.totals).map(([currency,amount])=><p key={currency}>Linked opportunity value: {amount} {currency}</p>)}<details><summary>Source opportunity and milestone proof</summary><pre>{JSON.stringify(commercial.opportunities,null,2)}</pre></details></section>}
       {error&&<p className="form-error" role="alert">{error}</p>}
       <form className="form-stack" onSubmit={(event)=>{void submit(event);}}>

@@ -18,7 +18,7 @@ one another. The app does not infer a tenant or rewrite a request using a model.
 
 ## Set up an API connection
 
-In **Meta > Settings > API integrations**, choose Slack, GitHub, Zendesk or
+In **Meta > Settings > API integrations**, choose Slack, GitHub, Zendesk, Salesforce or
 Generic JSON REST. Supply your trusted backend-reachable API root and your
 own credential. Connections start disabled.
 
@@ -37,7 +37,7 @@ variables. Administrators may use the existing explicit credential allowlist.
 Never put credentials in the URL, operation definitions, arguments or static
 JSON body. Values are not returned in configuration responses or previews.
 
-Native Slack/GitHub/Zendesk API connections accept a supplied API/OAuth access
+Native Slack/GitHub/Zendesk/Salesforce API connections accept a supplied API/OAuth access
 token; they do not implement a new interactive OAuth registration/refresh flow.
 Renew an expired token in Settings. Existing MCP registered-client OAuth and
 Google/Outlook calendar OAuth/refresh remain separate and unchanged.
@@ -47,8 +47,17 @@ Google/Outlook calendar OAuth/refresh remain separate and unchanged.
 | Service | Operations |
 | --- | --- |
 | Slack | Legacy message search, modern real-time context search, channel history, thread replies, channel listing, user lookup and explicitly approved text posting |
-| GitHub | Issue listing, one issue, comments, issue creation and commenting, within one explicitly configured repository |
+| GitHub | Issue listing, one issue, comments, repository-bound literal-text search, observed organization issue types, typed issue creation and commenting |
 | Zendesk | Organization ticket listing, one ticket, ticket comments and explicitly scoped search |
+| Salesforce | Native credential identity, one bounded query page, active team-role metadata and explicitly confirmed account-team creation/removal |
+
+Salesforce uses the instance origin plus its explicitly selected REST version.
+Dedicated native account/opportunity/team workflows derive their own fixed
+query grammar and identity proofs. GitHub text search injects the configured
+repository and issue-only scope; source text cannot supply query operators.
+Organization issue-type metadata is limited to the configured repository's
+owner and must be permitted separately. See
+[native CRM and reviewed publication](native-account-actions.md).
 
 Slack methods require their actual vendor scopes and token type.
 `search_messages` uses the legacy user-token `search:read` method;

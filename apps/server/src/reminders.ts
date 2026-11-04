@@ -82,7 +82,7 @@ export class ScheduleService{
   }
   async save(input:unknown){
     const data=z.object({id:z.uuid().optional(),name:z.string().trim().min(1).max(200),intervalMinutes:z.number().int().min(15).max(10080),enabled:z.boolean(),request:runRequestSchema,runOnce:z.boolean().default(false),startDelayMinutes:z.number().int().min(0).max(10080).optional()}).strict().parse(input);
-    if(data.request.workflow==='mcp-tool'||data.request.workflow==='crm-enrich'||data.request.workflow==='zendesk-tickets')throw new OperationError('OFE_SCHEDULE_INTERACTIVE','Direct external tool, CRM and ticket lookups require interactive approval and cannot be scheduled.');
+    if(data.request.workflow==='mcp-tool'||data.request.workflow==='crm-enrich'||data.request.workflow==='zendesk-tickets'||data.request.workflow==='native-action'||data.request.workflow==='native-source')throw new OperationError('OFE_SCHEDULE_INTERACTIVE','Direct native actions, external tool, CRM and ticket lookups require interactive approval and cannot be scheduled.');
     const request=await this.jobs.validate(this.repository,data.request);
     await this.repository.transaction(async client=>{
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`${this.repository.principal.workspaceId}:${this.repository.principal.user.id}:schedule-order`]);

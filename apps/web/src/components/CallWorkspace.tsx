@@ -1,9 +1,10 @@
-import {useEffect,useState,type ChangeEvent} from 'react';
+import {lazy,Suspense,useEffect,useState,type ChangeEvent} from 'react';
 import {z} from 'zod';
 import type {AppState,Engagement} from '@ofe/contracts';
 import {transcriptSchema} from '@ofe/contracts/domain';
 import {client} from '../api';
 import {Modal} from './Modal';
+const NativeWorkflows=lazy(()=>import('./NativeWorkflows'));
 
 export function CallWorkspace({call,state,onChange,onClose,onDemos}:{call:Engagement;state:AppState;onChange(state:AppState):void;onClose():void;onDemos():void}){
   const [transcripts,setTranscripts]=useState<z.infer<typeof transcriptSchema>[]>([]);
@@ -50,6 +51,7 @@ export function CallWorkspace({call,state,onChange,onClose,onDemos}:{call:Engage
       <label>Model provider<select value={providerId} onChange={(event)=>setProviderId(event.target.value)} disabled={running}><option value="">Choose a provider</option>{state.providers.map((row)=><option key={row.id} value={row.id}>{row.label} / {row.model}</option>)}</select></label>
       <div className="detail-footer"><button className="button" type="button" disabled={running||!providerId} onClick={()=>{void generate('call-prep');}}>Prepare call from CRM + history</button><button className="button secondary" type="button" disabled={running||!providerId||!selectedId} onClick={()=>{void generate('followup-extract');}}>Extract follow-ups</button><button className="button secondary" type="button" disabled={running||!providerId||!selectedId} onClick={()=>{void generate('feedback-extract');}}>Extract feedback</button></div>
       {(call.notesDocumentId||call.prepDocumentId)&&<p className="help">Linked documents: {call.notesDocumentId?`Notes ${call.notesDocumentId}`:''} {call.prepDocumentId?`Prep ${call.prepDocumentId}`:''}. Open Note Vault to inspect or export them.</p>}
+      {call.notesDocumentId&&<details><summary>Publish reviewed notes to the verified account-plan issue</summary><Suspense fallback={<p role="status">Loading native publication...</p>}><NativeWorkflows state={state} onChange={onChange} accountId={call.accountId} callId={call.id}/></Suspense></details>}
     </div>
   </Modal>;
 }

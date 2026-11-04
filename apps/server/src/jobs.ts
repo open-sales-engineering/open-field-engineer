@@ -23,6 +23,7 @@ import {careerIntent} from '@ofe/contracts/domain';
 import {ReleaseService,ReleaseRunner} from './releases.js';
 import {VaultService,VaultRunner} from './vault.js';
 import {DailyService,DailyRunner} from './daily.js';
+import {NativeWorkflowService,NativeWorkflowRunner} from './native-workflows.js';
 
 const jobRowSchema = z.object({
   id: z.uuid(), kind: z.string(), status: jobStatusSchema,
@@ -83,7 +84,7 @@ export class JobService {
         if(existing?.purpose==='work')request.threadId=request.runId;
       }
     }
-    const direct=request.workflow==='crm-enrich'||request.workflow==='mcp-tool'||request.workflow==='zendesk-tickets'||request.workflow==='source-discover'||request.workflow==='meeting-inventory'||request.workflow==='release-refresh'||request.workflow==='vault-sync'||request.workflow==='daily-brief';
+    const direct=request.workflow==='crm-enrich'||request.workflow==='mcp-tool'||request.workflow==='zendesk-tickets'||request.workflow==='source-discover'||request.workflow==='meeting-inventory'||request.workflow==='release-refresh'||request.workflow==='vault-sync'||request.workflow==='daily-brief'||request.workflow==='native-source'||request.workflow==='native-action';
     if(request.playbookId==='cfp-suggestions'&&request.workflow!=='cfp-research')throw new OperationError('OFE_CFP_SCOPE','Start CFP research from the CFP suggestions workspace.',403);
     if(request.workflow==='cfp-research'){validateCfpRequest(request);request.playbookId='cfp-suggestions';}
     if(request.workflow==='career-chat'&&(request.accountId||request.connectorIds.length||request.playbookId))throw new OperationError('OFE_CAREER_SCOPE','Private Career chat must use a separate purpose, without customer scope, playbooks or external tools.',403);
@@ -95,6 +96,8 @@ export class JobService {
     else if(request.workflow==='release-summarize'||request.workflow==='release-refresh')await new ReleaseService(repository).validate(request);
     else if(request.workflow==='vault-sync'){requireWrite(repository.principal);if(request.accountId||request.connectorIds.length)throw new OperationError('OFE_VAULT_SCOPE','Vault synchronization uses only the authorized shared workspace folder.');}
     else if(request.workflow==='daily-brief')await new DailyService(repository).validate(request);
+    else if(request.workflow==='native-source'){const context=await new NativeWorkflowService(repository).prepareSource(request);request.connectorIds=[context.config.id];}
+    else if(request.workflow==='native-action'){const prepared=await new NativeWorkflowService(repository).prepareAction(request);request.connectorIds=[prepared.context.config.id];request.accountId=prepared.context.account.id;}
     else if(request.workflow==='meeting-inventory')await new MeetingService(repository).validate(request);
     else if(request.workflow==='source-discover'){
       const context=await new DiscoveryService(repository).prepare(request);
@@ -180,6 +183,7 @@ export class JobService {
       case 'release-summarize':case 'release-refresh':return new ReleaseRunner(new ReleaseService(repository),request,emit);
       case 'vault-sync':return new VaultRunner(new VaultService(repository),emit);
       case 'daily-brief':return new DailyRunner(new DailyService(repository),emit);
+      case 'native-source':case 'native-action':return new NativeWorkflowRunner(new NativeWorkflowService(repository),request,emit,approve);
       default:return new FieldHarness(repository,new CredentialResolver(repository),emit,{approve});
     }
   }

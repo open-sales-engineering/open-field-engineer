@@ -32,14 +32,27 @@ export function apiCatalog(config:ConnectorConfig):ApiOperation[]{
     operation('get_ticket_comments','Read one page of comments for an explicit Zendesk ticket.','GET','/api/v2/tickets/{id}/comments.json',{id:remoteId,page,per_page:limit},['id'],{id:'path'}),
     operation('search','Search Zendesk using the explicitly approved native search query. Results can include tickets, users or organizations according to the query.','GET','/api/v2/search.json',{query:text,page,per_page:limit,sort_by:{enum:['updated_at','created_at','priority','status','ticket_type']},sort_order:{enum:['asc','desc']}},['query']),
   ];
+  if(config.api.service==='salesforce'){
+    const root=`/services/data/${config.api.version}`;
+    const salesforceId={type:'string',pattern:'^(?:[A-Za-z0-9]{15}|[A-Za-z0-9]{18})$'};
+    return[
+      operation('current_user','Read the native credential owner and organization. Never accept a model-supplied self identity.','GET','/services/oauth2/userinfo',{},[]),
+      operation('query','Read one bounded native SOQL result page. Dedicated CRM workflows derive their own allowlisted account/opportunity/team queries.','GET',`${root}/query`,{q:{...text,maxLength:4000}},['q']),
+      operation('describe_account_team','Read active AccountTeamMember role choices from this instance.','GET',`${root}/sobjects/AccountTeamMember/describe`,{},[]),
+      operation('assign_account_team','Create one explicitly confirmed native account-team membership. This is an external write.','POST',`${root}/sobjects/AccountTeamMember`,{AccountId:salesforceId,UserId:salesforceId,TeamMemberRole:{...text,maxLength:200},AccountAccessLevel:{enum:['Read']},OpportunityAccessLevel:{enum:['Read']},CaseAccessLevel:{enum:['Read']}},['AccountId','UserId','TeamMemberRole','AccountAccessLevel','OpportunityAccessLevel','CaseAccessLevel']),
+      operation('remove_account_team','Delete one explicitly confirmed and native-verified self membership. This is an external write.','DELETE',`${root}/sobjects/AccountTeamMember/{id}`,{id:salesforceId},['id'],{id:'path'}),
+    ];
+  }
   const parts=config.repository?.split('/');
   if(parts?.length!==2||parts.some(part=>!part||part==='.'||part==='..'))throw new OperationError('OFE_API_REPOSITORY','Choose one valid GitHub repository for this API connection.');
   const root=`/repos/${parts.map(encodeURIComponent).join('/')}`;
   return[
     operation('list_issues','List one issue-list page from the configured repository. GitHub may also return pull request entries; inspect pull_request before treating a row as an issue.','GET',`${root}/issues`,{state:{enum:['open','closed','all']},per_page:limit,page,sort:{enum:['created','updated','comments']},direction:{enum:['asc','desc']},labels:cursor,since:cursor},[]),
     operation('get_issue','Read an explicit issue number in the configured repository.','GET',`${root}/issues/{issue_number}`,{issue_number:remoteId},['issue_number'],{issue_number:'path'}),
+    operation('search_issues','Search one literal text phrase in the explicitly configured repository. Repository/is:issue scope is injected by the adapter, never accepted as query language.','GET','/search/issues',{query:{...text,maxLength:1000},per_page:limit,page},['query'],{query:'query'}),
+    operation('list_issue_types','Read observed issue-type choices for the configured repository organization. User-owned repositories may not support organization issue types.','GET',`/orgs/${encodeURIComponent(parts[0]!)}/issue-types`,{},[]),
     operation('list_issue_comments','Read one page of comments for an issue in the configured repository.','GET',`${root}/issues/{issue_number}/comments`,{issue_number:remoteId,per_page:limit,page},['issue_number'],{issue_number:'path'}),
-    operation('create_issue','Create the explicitly approved issue in the configured repository. This is an external write.','POST',`${root}/issues`,{title:{...text,maxLength:200},body:{type:'string',maxLength:12000}},['title']),
+    operation('create_issue','Create the explicitly approved issue in the configured repository. This is an external write.','POST',`${root}/issues`,{title:{...text,maxLength:200},body:{type:'string',maxLength:12000},type:{...text,maxLength:100}},['title']),
     operation('add_issue_comment','Add the explicitly approved comment to one issue in the configured repository. This is an external write.','POST',`${root}/issues/{issue_number}/comments`,{issue_number:remoteId,body:{...text,maxLength:12000}},['issue_number','body'],{issue_number:'path'}),
   ];
 }

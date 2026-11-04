@@ -45,6 +45,7 @@ import {CompetitorService} from './competitors.js';
 import {DailyService} from './daily.js';
 import {CareerFileService} from './career-files.js';
 import {CareerCatchUpService} from './career-catchup.js';
+import {NativeWorkflowService} from './native-workflows.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -199,6 +200,9 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('get','/api/v1/career/exports/answers',async(request,response)=>json(response,await new CareerService(await repository(request)).exportAnswers(request.query.periodId?z.uuid().parse(request.query.periodId):undefined)));
   route('get','/api/v1/career/attribution',async(request,response)=>json(response,await new CareerService(await repository(request)).attribution()));
   route('get','/api/v1/discovery',async(request,response)=>json(response,await new DiscoveryService(await repository(request)).list()));
+  route('get','/api/v1/native-actions',async(request,response)=>json(response,await new NativeWorkflowService(await repository(request)).actions(request.query.accountId?z.uuid().parse(request.query.accountId):undefined)));
+  route('get','/api/v1/accounts/:id/issue-plan',async(request,response)=>json(response,await new NativeWorkflowService(await repository(request)).plan(idSchema.parse(request.params.id))));
+  route('post','/api/v1/feedback/:id/native-issue-links',async(request,response)=>{const repo=await repository(request,true);await new NativeWorkflowService(repo).linkFeedback(idSchema.parse(request.params.id),request.body);return json(response,await new CallService(repo).feedback());});
   route('post','/api/v1/discovery/profiles',async(request,response)=>json(response,await new DiscoveryService(await repository(request,true)).save(request.body),201));
   route('post','/api/v1/discovery/candidates/:id/reviews',async(request,response)=>json(response,await new DiscoveryService(await repository(request,true)).review(idSchema.parse(request.params.id),request.body)));
   route('get','/api/v1/demos',async(request,response)=>json(response,await new DemoService(await repository(request)).list(request.query)));

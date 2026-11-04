@@ -5,8 +5,6 @@ import type { Account,AppState, AuthSession, ConnectorSave, FieldClient, Entity,
 import {jobSummarySchema} from '@ofe/contracts/runtime';
 import { client } from './api';
 import { Login } from './components/Login';
-import {CrmEnrichment} from './components/CrmEnrichment';
-import {CallWorkspace} from './components/CallWorkspace';
 import {Followups,Feedback} from './components/TranscriptOutputs';
 import type {ActiveAssistantRun} from './components/Assistant';
 import { Modal } from './components/Modal';
@@ -21,6 +19,8 @@ import {appErrorSchema} from '@ofe/contracts/runtime';
 import {z} from 'zod';
 const initialPage=():Page=>navigation.find((item)=>item.id===new URL(location.href).searchParams.get('view'))?.id??'overview';
 const Career=lazy(()=>import('./components/Career'));
+const CrmEnrichment=lazy(()=>import('./components/CrmEnrichment').then(module=>({default:module.CrmEnrichment})));
+const CallWorkspace=lazy(()=>import('./components/CallWorkspace').then(module=>({default:module.CallWorkspace})));
 const NoteVault=lazy(()=>import('./components/NoteVault'));
 const TaskCenter=lazy(()=>import('./components/TaskCenter'));
 const Releases=lazy(()=>import('./components/Releases'));
@@ -376,7 +376,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
         {page==='tickets'&&<Suspense fallback={<p role="status">Loading customer tickets...</p>}><Tickets key={accountId??'none'} account={workspace.accounts.find(account=>account.id===accountId)} state={state} onSettings={()=>setPage('settings')} onOpenLink={actions.openLink}/></Suspense>}
         {page==='vault'&&<Suspense fallback={<p role="status">Loading workspace vault...</p>}><NoteVault state={state} onOpenLink={actions.openLink} onChange={applyState}/></Suspense>}
         {page==='followups'&&<Followups state={state} onOpenLink={actions.openLink}/>}
-        {page==='feedback'&&<Feedback state={state} onOpenLink={actions.openLink}/>}
+        {page==='feedback'&&<Feedback state={state} onOpenLink={actions.openLink} onChange={applyState}/>}
         {page==='releases'&&<Suspense fallback={<p role="status">Loading release feeds...</p>}><Releases state={state} onOpenLink={actions.openLink}/></Suspense>}
         {page==='week'&&<Suspense fallback={<p role="status">Loading private calendar workspace...</p>}><WorkWeek/></Suspense>}
         {page==='reminders'&&<Suspense fallback={<p role="status">Loading reminders and schedules...</p>}><Reminders/></Suspense>}
@@ -417,8 +417,8 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
     </div>
     {editor && <Suspense fallback={<p role="status">Opening record editor...</p>}><RecordEditor draft={editor} accounts={workspace.accounts} catalog={state.catalog} accountId={accountId} onSave={mutate} onClose={() => setEditor(undefined)} /></Suspense>}
     {helpOpen&&<Suspense fallback={<p role="status">Loading product help...</p>}><AppHelp onClose={()=>setHelpOpen(false)} onOpenLink={actions.openLink} onSettings={section=>{setHelpOpen(false);history.replaceState(null,'',`?view=settings#${section}`);setPage('settings');}}/></Suspense>}
-    {enrichment&&<CrmEnrichment account={enrichment} state={state} onChange={applyState} onClose={()=>setEnrichment(undefined)}/>}
-    {callWorkspace&&<CallWorkspace call={callWorkspace} state={state} onChange={applyState} onClose={()=>setCallWorkspace(undefined)} onDemos={()=>actions.demos(callWorkspace.accountId,callWorkspace.id)}/>}
+    {enrichment&&<Suspense fallback={<p role="status">Loading CRM account workflows...</p>}><CrmEnrichment account={enrichment} state={state} onChange={applyState} onClose={()=>setEnrichment(undefined)}/></Suspense>}
+    {callWorkspace&&<Suspense fallback={<p role="status">Loading call workspace...</p>}><CallWorkspace call={callWorkspace} state={state} onChange={applyState} onClose={()=>setCallWorkspace(undefined)} onDemos={()=>actions.demos(callWorkspace.accountId,callWorkspace.id)}/></Suspense>}
     {confirmation && <Modal title={`Delete ${confirmation.label}?`} onClose={() => setConfirmation(undefined)} busy={confirmBusy}>
       <div className="form-stack"><p>{confirmation.kind === 'record' && confirmation.entity === 'account' ? 'This deletes the account and linked demo registry records, calls, transcripts, follow-ups, feedback, ticket mappings/snapshots, RFI workspaces, database notes, opportunities, tasks, drafts, conversations and source-backed memory. External demo environments are not changed. Vault files remain suppressed from re-import. This cannot be undone.' : confirmation.kind === 'record' ? 'This permanently deletes the selected server record. This cannot be undone.' : 'This deletes the configuration, its saved credential and linked ticket mappings/snapshots, and cancels any run using it. Environment variables are not changed.'}</p>
         {confirmError && <p role="alert" className="form-error">{confirmError}</p>}

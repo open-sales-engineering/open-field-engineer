@@ -91,6 +91,15 @@ follow-ups, reminders or private Career sources. Source suggestions never create
 fictional call references. Commercial snapshots prove every opportunity's saved
 CRM account parent and retain currency-separated observed valuations.
 
+Dedicated native CRM/issue workflows use fixed source grammars and owner-private
+action previews. Account-team writes derive self identity and role choices from
+the native service, then require post-write native proof. Customer account-plan
+associations are shared/versioned; publishing uses the initiating owner's
+verified connection and current customer-bound call notes. Source/credential
+checks, single-use dispatch and durable uncertain outcomes prevent blind replay.
+Read-only reconciliation may inspect an original historical target without
+overwriting newer shared facts. See [native account actions](native-account-actions.md).
+
 Provider/MCP/calendar credentials use context-bound AES-256-GCM. The 32-byte
 server master key is not stored in PostgreSQL or sent to the client. AAD binds
 ciphertext to workspace, user, configuration and credential slot. Arbitrary

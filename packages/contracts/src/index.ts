@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {verifiedCommercialSchema} from './discovery.js';
 import type {UiExperience} from './ui.js';
 import {dailyRequestSchema} from './daily.js';
+import {nativeSourceRequestSchema,nativeActionRequestSchema} from './native.js';
 
 export const idSchema = z.uuid();
 const shortText = z.string().trim().min(1).max(200);
@@ -183,17 +184,20 @@ export const apiOperationSchema=z.object({
 }).strict().refine(value=>!value.readOnly||value.method==='GET'||value.method==='POST','Only GET or an explicitly declared read-only POST can be read-only.');
 export type ApiOperation=z.infer<typeof apiOperationSchema>;
 export const apiSettingsSchema=z.object({
-  service:z.enum(['generic','slack','github','zendesk']),
+  service:z.enum(['generic','slack','github','zendesk','salesforce']),
   authentication:z.enum(['none','bearer','basic','header']),
   username:z.string().max(500).optional(),
   headerName:z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,99}$/).optional(),
   operations:z.array(apiOperationSchema).max(100).optional(),
+  version:z.string().regex(/^v[1-9][0-9]{1,2}\.0$/).optional(),
 }).strict().superRefine((value,context)=>{
   if(value.authentication==='basic'&&!value.username)context.addIssue({code:'custom',path:['username'],message:'Basic authentication requires a username. Zendesk API tokens use email/token.'});
   if(value.authentication==='header'&&(!value.headerName||/^(?:authorization|host|cookie|origin|content-length|content-type|connection|transfer-encoding|proxy-authorization|accept)$/i.test(value.headerName)))context.addIssue({code:'custom',path:['headerName'],message:'Choose a dedicated API-key header, not a reserved HTTP header.'});
   if(value.service==='generic'&&!value.operations?.length)context.addIssue({code:'custom',path:['operations'],message:'Define at least one reviewed JSON REST operation.'});
   if(value.operations&&new Set(value.operations.map(operation=>operation.name)).size!==value.operations.length)context.addIssue({code:'custom',path:['operations'],message:'Give each API operation a unique name.'});
   if(value.service!=='generic'&&value.operations?.length)context.addIssue({code:'custom',path:['operations'],message:'Built-in services use their native operation catalog. Choose Generic REST for custom definitions.'});
+  if(value.service==='salesforce'&&!value.version)context.addIssue({code:'custom',path:['version'],message:'Enter the Salesforce REST API version supported by your instance, such as v66.0.'});
+  if(value.service!=='salesforce'&&value.version)context.addIssue({code:'custom',path:['version'],message:'An instance API version belongs to the Salesforce service.'});
 });
 export const apiAlternativeSchema=z.object({
   connectorId:idSchema,toolName:z.string().min(1).max(200),
@@ -253,7 +257,7 @@ export const runRequestSchema = z.object({
   playbookId: z.string().max(100).optional(),
   prompt: z.string().trim().min(1).max(12_000),
   connectorIds: z.array(idSchema).max(20).refine((ids) => new Set(ids).size === ids.length, 'Choose each connector once.'),
-  workflow: z.enum(['chat','research','career-chat','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','vault-sync','daily-brief','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','release-summarize','release-refresh','rfi-answer']).optional(),
+  workflow: z.enum(['chat','research','career-chat','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','vault-sync','daily-brief','native-source','native-action','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','release-summarize','release-refresh','rfi-answer']).optional(),
   readOnly:z.boolean().optional(),
   modelOptions:z.object({reasoningEffort:z.enum(['none','low','medium','high']).optional(),maxOutputTokens:z.number().int().min(256).max(32768).optional()}).strict().optional(),
   modelTier:z.enum(['fast','balanced','deep']).optional(),
@@ -280,6 +284,8 @@ export const runRequestSchema = z.object({
   writing:z.object({followupId:idSchema.optional(),expectedVersion:z.number().int().positive().optional(),currentBody:z.string().max(40_000).optional(),exampleIds:z.array(idSchema).max(20).default([])}).strict().optional(),
   release:z.object({sourceId:idSchema.optional(),releaseIds:z.array(idSchema).max(20).default([])}).strict().optional(),
   daily:dailyRequestSchema.optional(),
+  native:nativeSourceRequestSchema.optional(),
+  nativeAction:nativeActionRequestSchema.optional(),
 });
 export type RunRequest = z.infer<typeof runRequestSchema>;
 

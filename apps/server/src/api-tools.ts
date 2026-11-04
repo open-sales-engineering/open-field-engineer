@@ -62,7 +62,8 @@ export function apiRequest(config:ConnectorConfig,operation:ApiOperation,args:Re
       const part=scalar(value);if(!part||part==='.'||part==='..'||/[/\\]/.test(part))throw new OperationError('OFE_API_ARGUMENTS','Path identifiers cannot contain path separators or dot segments.');
       path=path.replaceAll(`{${binding.key}}`,encodeURIComponent(part));
     }else if(binding.location==='query'){
-      if(Array.isArray(value))for(const item of value)query.append(binding.key,scalar(item));else query.set(binding.key,scalar(value));
+      if(config.api?.service==='github'&&operation.name==='search_issues'&&binding.argument==='query')query.set('q',`repo:${config.repository} is:issue "${scalar(value).replace(/["\\\r\n]/g,' ')}"`);
+      else if(Array.isArray(value))for(const item of value)query.append(binding.key,scalar(item));else query.set(binding.key,scalar(value));
     }else{body=setBody(body,binding.key,value);hasBody=true;}
   }
   if(/[{}]/.test(path))throw new OperationError('OFE_API_ARGUMENTS','A required API path argument is missing.');

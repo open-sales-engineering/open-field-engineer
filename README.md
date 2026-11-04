@@ -11,7 +11,7 @@ Research across permitted MCP tools with durable tasks and scoped memory.
 
 Bring OpenAI, Anthropic, Gemini, or an OpenAI-compatible endpoint, including
 local model servers. No vendor sign-in or proprietary agent runtime is required.
-Slack, GitHub and Zendesk have native API operations; custom JSON REST and MCP
+Slack, GitHub, Zendesk and Salesforce have native API operations; custom JSON REST and MCP
 connections coexist with API-first operation pairings and exact per-call approval.
 Slack and GitHub also have MCP presets. Team login supports
 password accounts and registered OpenID Connect/SSO.
@@ -32,6 +32,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 - [Using the workbench](docs/workflows.md)
 - [API-first integrations and MCP](docs/integrations.md)
 - [Reviewed source discovery and imports](docs/discovery.md)
+- [Native CRM teams and reviewed issue publication](docs/native-account-actions.md)
 - [Reflection writing and scoped memory](docs/career-memory.md)
 - [Customer catalogs, CSV imports and workbooks](docs/customer-data.md)
 - [Calendar corrections and reviewed meeting imports](docs/calendar-workflows.md)
