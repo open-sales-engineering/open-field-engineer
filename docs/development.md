@@ -35,6 +35,9 @@ only those exact databases are removed.
 On Linux, use Xvfb for Electron. The isolated CI test launcher may use
 `--no-sandbox`; production never adds that flag. Browser testing does not need
 control of an existing desktop session.
+The narrowed Electron test environment forwards both `DISPLAY` and
+`XAUTHORITY`; forwarding only the display number drops Xvfb's authorization
+cookie and prevents the native client from starting.
 
 Isolated desktop tests set `OFE_CLIENT_AUTOMATION=1` together with their fresh
 `OFE_CLIENT_PROFILE_DIR`. Their native windows remain hidden/non-focusable and

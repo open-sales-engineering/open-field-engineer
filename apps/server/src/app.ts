@@ -237,6 +237,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('get','/api/v1/analytics',async(request,response)=>json(response,await new EventService(await repository(request)).analytics(request.query)));
   route('get','/api/v1/reminders',async(request,response)=>json(response,await new ReminderService(await repository(request)).list(request.query.closed==='true')));
   route('post','/api/v1/reminders',async(request,response)=>json(response,await new ReminderService(await repository(request,true)).save(request.body),201));
+  route('post','/api/v1/reminders/bulk',async(request,response)=>json(response,await new ReminderService(await repository(request,true)).bulk(request.body)));
   route('post','/api/v1/reminders/:id/moves',async(request,response)=>json(response,await new ReminderService(await repository(request,true)).move(idSchema.parse(request.params.id),z.object({direction:z.enum(['up','down'])}).parse(request.body).direction)));
   route('delete','/api/v1/reminders/:id',async(request,response)=>json(response,await new ReminderService(await repository(request,true)).remove(idSchema.parse(request.params.id),z.object({expectedVersion:z.number().int().positive()}).parse(request.body).expectedVersion)));
   route('get','/api/v1/schedules',async(request,response)=>json(response,await new ScheduleService(await repository(request),jobs).list()));
@@ -244,6 +245,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('post','/api/v1/schedules/:id/runs',async(request,response)=>json(response,await new ScheduleService(await repository(request,true),jobs).run(idSchema.parse(request.params.id),true),202));
   route('patch','/api/v1/schedules/:id',async(request,response)=>json(response,await new ScheduleService(await repository(request,true),jobs).enable(idSchema.parse(request.params.id),z.object({enabled:z.boolean()}).strict().parse(request.body).enabled)));
   route('delete','/api/v1/schedules/:id',async(request,response)=>json(response,await new ScheduleService(await repository(request,true),jobs).remove(idSchema.parse(request.params.id))));
+  route('post','/api/v1/schedules/:id/moves',async(request,response)=>json(response,await new ScheduleService(await repository(request,true),jobs).move(idSchema.parse(request.params.id),z.object({direction:z.enum(['up','down'])}).strict().parse(request.body).direction)));
   route('get','/api/v1/releases',async(request,response)=>json(response,await new ReleaseService(await repository(request)).list()));
   route('post','/api/v1/releases/sources',async(request,response)=>json(response,await new ReleaseService(await repository(request,true)).saveSource(request.body),201));
   route('post','/api/v1/releases/sources/:id/refreshes',async(request,response)=>json(response,await new ReleaseService(await repository(request,true)).refresh(idSchema.parse(request.params.id))));

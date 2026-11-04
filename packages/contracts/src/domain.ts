@@ -209,7 +209,7 @@ export const reminderInputSchema=z.object({
   sourceRef:z.string().max(1000).optional(),expectedVersion:z.number().int().positive().optional(),
 }).strict();
 export const reminderSchema=reminderInputSchema.omit({expectedVersion:true,snoozeDays:true}).required({id:true}).extend({position:z.number().int(),version:z.number().int().positive(),updatedAt:z.string()});
-export const scheduleSchema=z.object({id:z.uuid(),name:title,intervalMinutes:z.number().int().min(15).max(10080),enabled:z.boolean(),nextRunAt:z.string(),lastJobId:z.string().optional(),error:z.string().optional(),runOnce:z.boolean().default(false)});
+export const scheduleSchema=z.object({id:z.uuid(),name:title,intervalMinutes:z.number().int().min(15).max(10080),enabled:z.boolean(),nextRunAt:z.string(),lastJobId:z.string().optional(),error:z.string().optional(),runOnce:z.boolean().default(false),position:z.number().int().nonnegative().default(0)});
 export const rfiDocumentInputSchema=z.object({id:id.optional(),title,accountId:id.optional(),description:z.string().max(4000),expectedVersion:z.number().int().positive().optional()}).strict();
 export const rfiDocumentSchema=rfiDocumentInputSchema.omit({expectedVersion:true}).required({id:true}).extend({version:z.number().int().positive(),updatedAt:z.string()});
 export const rfiQuestionInputSchema=z.object({id:id.optional(),documentId:id,question:z.string().trim().min(1).max(4000),category:z.string().max(200),answer:text,status:z.enum(['unanswered','draft','reviewed']),expectedVersion:z.number().int().positive().optional()}).strict();

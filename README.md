@@ -39,6 +39,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 - [Reviewed writing, private Chat purposes and app help](docs/writing-research.md)
 - [Release values, metadata, queues and suppression](docs/release-intelligence.md)
 - [Recorded event dimensions and linked analytics](docs/recorded-analytics.md)
+- [Private reminder bulk actions and workflow timelines](docs/reminder-timeline.md)
 - [Architecture and safety boundaries](docs/architecture.md)
 - [Development, checks and packaging](docs/development.md)
 - [Privacy and current limits](docs/privacy.md)

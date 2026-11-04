@@ -13,7 +13,7 @@ test('thin Electron shell connects to the same authenticated server as the brows
   let artifact:Awaited<ReturnType<typeof launchPackagedClient>>|undefined;
   try{
     const args=process.platform==='linux'&&process.env.CI?['--no-sandbox']:[];
-    const env={PATH:process.env.PATH??'',HOME:process.env.HOME??'',DISPLAY:process.env.DISPLAY??'',OFE_SERVER_URL:backend.origin,OFE_CLIENT_PROFILE_DIR:folder,OFE_CLIENT_AUTOMATION:'1'};
+    const env={PATH:process.env.PATH??'',HOME:process.env.HOME??'',DISPLAY:process.env.DISPLAY??'',XAUTHORITY:process.env.XAUTHORITY??'',OFE_SERVER_URL:backend.origin,OFE_CLIENT_PROFILE_DIR:folder,OFE_CLIENT_AUTOMATION:'1'};
     let page:Page;
     if(packaged){
       artifact=await launchPackagedClient(packaged,args,env);

@@ -50,6 +50,21 @@ export class ReminderService{
     });
     return this.list(true);
   }
+  async bulk(input:unknown){
+    const data=z.object({action:z.enum(['complete-all','clear-completed','reset']),confirm:z.literal(true),allowRecapture:z.boolean().default(false)}).strict().parse(input);
+    await this.repository.transaction(async client=>{
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`${this.repository.principal.user.id}:reminders`]);
+      if(data.action==='complete-all')await client.query("UPDATE internal_reminders SET status='completed',body=body||'{\"status\":\"completed\"}'::jsonb,version=version+1,updated_at=now() WHERE workspace_id=$1 AND user_id=$2 AND status='open'",[this.repository.principal.workspaceId,this.repository.principal.user.id]);
+      else{
+        const removed=await client.query("DELETE FROM internal_reminders WHERE workspace_id=$1 AND user_id=$2 AND ($3 OR status='completed') RETURNING source_ref",[this.repository.principal.workspaceId,this.repository.principal.user.id,data.action==='reset']);
+        for(const row of removed.rows)if(row.source_ref)await client.query('INSERT INTO reminder_tombstones(workspace_id,user_id,source_ref) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[this.repository.principal.workspaceId,this.repository.principal.user.id,row.source_ref]);
+        if(data.action==='reset'&&data.allowRecapture){
+          await client.query('DELETE FROM reminder_tombstones WHERE workspace_id=$1 AND user_id=$2',[this.repository.principal.workspaceId,this.repository.principal.user.id]);
+          await client.query("UPDATE discovery_candidates SET status='pending',target_id=NULL,version=version+1 WHERE workspace_id=$1 AND user_id=$2 AND body->>'purpose' IN ('reminder','issue-work')",[this.repository.principal.workspaceId,this.repository.principal.user.id]);
+        }
+      }
+    });return this.list(true);
+  }
   async remove(id:string,version:number){
     await this.repository.transaction(async(client)=>{
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`${this.repository.principal.user.id}:reminders`]);
@@ -62,17 +77,24 @@ export class ReminderService{
 export class ScheduleService{
   constructor(readonly repository:WorkspaceRepository,private readonly jobs:JobService){}
   async list(){
-    return this.repository.transaction(async(client)=>(await client.query('SELECT * FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 ORDER BY next_run_at,id',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows.map((row)=>scheduleSchema.parse({id:row.id,name:row.name,intervalMinutes:row.interval_minutes,enabled:row.is_enabled,nextRunAt:new Date(row.next_run_at).toISOString(),lastJobId:row.last_job_id??undefined,error:row.last_error??undefined,runOnce:row.run_once})));
+    return this.repository.transaction(async(client)=>(await client.query('SELECT * FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 ORDER BY order_position,next_run_at,id',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows.map((row)=>scheduleSchema.parse({id:row.id,name:row.name,intervalMinutes:row.interval_minutes,enabled:row.is_enabled,nextRunAt:new Date(row.next_run_at).toISOString(),lastJobId:row.last_job_id??undefined,error:row.last_error??undefined,runOnce:row.run_once,position:row.order_position})));
   }
   async save(input:unknown){
     const data=z.object({id:z.uuid().optional(),name:z.string().trim().min(1).max(200),intervalMinutes:z.number().int().min(15).max(10080),enabled:z.boolean(),request:runRequestSchema,runOnce:z.boolean().default(false),startDelayMinutes:z.number().int().min(0).max(10080).optional()}).strict().parse(input);
     if(data.request.workflow==='mcp-tool'||data.request.workflow==='crm-enrich'||data.request.workflow==='zendesk-tickets')throw new OperationError('OFE_SCHEDULE_INTERACTIVE','Direct external tool, CRM and ticket lookups require interactive approval and cannot be scheduled.');
     const request=await this.jobs.validate(this.repository,data.request);
-    await this.repository.transaction((client)=>client.query(`
-      INSERT INTO task_schedules(workspace_id,user_id,id,name,request,interval_minutes,is_enabled,next_run_at,run_once)
-      VALUES($1,$2,$3,$4,$5,$6,$7,now()+make_interval(mins=>$8),$9)
+    await this.repository.transaction(async client=>{
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`${this.repository.principal.workspaceId}:${this.repository.principal.user.id}:schedule-order`]);
+      const id=data.id??randomUUID();
+      const existing=await client.query('SELECT order_position FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
+      const last=await client.query('SELECT coalesce(max(order_position),0)+1 AS position FROM task_schedules WHERE workspace_id=$1 AND user_id=$2',[this.repository.principal.workspaceId,this.repository.principal.user.id]);
+      const position=existing.rows[0]?.order_position??last.rows[0]?.position;
+      await client.query(`
+      INSERT INTO task_schedules(workspace_id,user_id,id,name,request,interval_minutes,is_enabled,next_run_at,run_once,order_position)
+      VALUES($1,$2,$3,$4,$5,$6,$7,now()+make_interval(mins=>$8),$9,$10)
       ON CONFLICT(workspace_id,user_id,id) DO UPDATE SET name=excluded.name,request=excluded.request,interval_minutes=excluded.interval_minutes,is_enabled=excluded.is_enabled,run_once=excluded.run_once,next_run_at=CASE WHEN excluded.is_enabled AND NOT task_schedules.is_enabled THEN excluded.next_run_at ELSE task_schedules.next_run_at END,pending_request=CASE WHEN excluded.is_enabled THEN task_schedules.pending_request ELSE NULL END,updated_at=now()
-    `,[this.repository.principal.workspaceId,this.repository.principal.user.id,data.id??randomUUID(),data.name,request,data.intervalMinutes,data.enabled,data.startDelayMinutes??data.intervalMinutes,data.runOnce]));
+    `,[this.repository.principal.workspaceId,this.repository.principal.user.id,id,data.name,request,data.intervalMinutes,data.enabled,data.startDelayMinutes??data.intervalMinutes,data.runOnce,position]);
+    });
     return this.list();
   }
   async run(id:string,manual=false){
@@ -97,6 +119,17 @@ export class ScheduleService{
       await this.repository.transaction((client)=>client.query('UPDATE task_schedules SET last_error=$4,pending_request=NULL,next_run_at=now()+make_interval(mins=>interval_minutes) WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,appError(error).message]));
       throw error;
     }
+  }
+  async move(id:string,direction:'up'|'down'){
+    await this.repository.transaction(async client=>{
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`${this.repository.principal.workspaceId}:${this.repository.principal.user.id}:schedule-order`]);
+      const current=(await client.query('SELECT order_position FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND id=$3 FOR UPDATE',[this.repository.principal.workspaceId,this.repository.principal.user.id,id])).rows[0];
+      if(!current)throw new OperationError('OFE_NOT_FOUND','The workflow schedule is unavailable.',404);
+      const other=(await client.query(`SELECT id,order_position FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND order_position ${direction==='up'?'<':'>'} $3 ORDER BY order_position ${direction==='up'?'DESC':'ASC'} LIMIT 1 FOR UPDATE`,[this.repository.principal.workspaceId,this.repository.principal.user.id,current.order_position])).rows[0];
+      if(!other)throw new OperationError('OFE_SCHEDULE_BOUNDARY','The workflow is already at this ordering boundary.',409);
+      await client.query('UPDATE task_schedules SET order_position=$4 WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,other.order_position]);
+      await client.query('UPDATE task_schedules SET order_position=$4 WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,other.id,current.order_position]);
+    });return this.list();
   }
   async remove(id:string){
     await this.repository.transaction(async(client)=>{const result=await client.query('DELETE FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);if(!result.rowCount)throw new OperationError('OFE_NOT_FOUND','Schedule not found.',404);});
@@ -128,7 +161,7 @@ export class Scheduler{
           const principal=await this.auth.principal({hash:'scheduler',user:userSummary(user.rows[0])},z.uuid().parse(row.workspace_id));
           const repo=new WorkspaceRepository(this.auth.database,principal,this.auth.secrets,this.auth.config);
           await this.jobs.reconcile(repo);
-          const due=await repo.transaction((client)=>client.query('SELECT id FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND ((is_enabled AND next_run_at<=now()) OR pending_request IS NOT NULL) ORDER BY next_run_at,id LIMIT 50',[principal.workspaceId,principal.user.id]));
+          const due=await repo.transaction((client)=>client.query('SELECT id FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND ((is_enabled AND next_run_at<=now()) OR pending_request IS NOT NULL) ORDER BY order_position,next_run_at,id LIMIT 50',[principal.workspaceId,principal.user.id]));
           for(const schedule of due.rows)await new ScheduleService(repo,this.jobs).run(z.uuid().parse(schedule.id));
         }catch(error){logFailure('Scheduled task admission',error);}
       }
