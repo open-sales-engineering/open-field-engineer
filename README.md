@@ -35,6 +35,8 @@ the private `.env.local` file. See setup for container deployment and desktop us
 - [Development, checks and packaging](docs/development.md)
 - [Privacy and current limits](docs/privacy.md)
 - [Functionality coverage and full UI evidence](docs/functionality-coverage.md)
+- [Open Sales Engineering website](sites/open-sales-engineering/index.html) and
+  [preview/publishing guide](docs/open-sales-engineering.md)
 
 Contributing: read [the contributor guide](AGENTS.md). Licensed under
 [MIT](LICENSE). No proprietary source or existing application profile is imported.

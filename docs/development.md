@@ -32,6 +32,10 @@ records, existing desktop profiles or live customer systems. PostgreSQL fixture
 creation is refused off loopback. Temporary database names are generated and
 only those exact databases are removed.
 
+The [standalone website checks](open-sales-engineering.md#checks) are the
+exception: they use local files and a loopback static server, without an app
+build or PostgreSQL.
+
 On Linux, use Xvfb for Electron. The isolated CI test launcher may use
 `--no-sandbox`; production never adds that flag. Browser testing does not need
 control of an existing desktop session.
