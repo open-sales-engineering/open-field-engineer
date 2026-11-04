@@ -42,8 +42,11 @@ Legacy API clients retain their existing authority model unless they request
 `readOnly: true`; API/MCP transport selection and no-failover behavior are
 unchanged.
 
-Optional relevant-source selection uses reviewed source labels/services, not
-unconditional all-enabled routing. Explicit selection remains available. Per-turn
+Default [semantic source planning](semantic-source-planning.md) uses actual saved
+reviewed capabilities before any integration connection. It is not label-keyword
+matching or unconditional all-enabled routing. Explicit/all selection remains
+available, every real call retains exact approval, and planning consumes one
+ordinary model step. Per-turn
 reasoning/output limits affect only that run, not saved provider configuration;
 unsupported provider/model choices fail explicitly.
 

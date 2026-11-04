@@ -13,7 +13,7 @@ import {navigation,type Page} from './navigation';
 import {SidebarNavigation} from './components/SidebarNavigation';
 import {AppLogo} from './components/AppLogo';
 import {ExperienceControls} from './components/ExperienceControls';
-import {uiExperienceSchema,notificationSchema,notificationInputSchema,shortcutActions,careerIntent,relevantConnectorIds} from '@ofe/contracts/domain';
+import {uiExperienceSchema,notificationSchema,notificationInputSchema,shortcutActions,careerIntent} from '@ofe/contracts/domain';
 import {appErrorSchema} from '@ofe/contracts/runtime';
 import {z} from 'zod';
 const initialPage=():Page=>navigation.find((item)=>item.id===new URL(location.href).searchParams.get('view'))?.id??'overview';
@@ -106,8 +106,8 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
   const [playbookId, setPlaybookId] = useState('');
   const [prompt, setPrompt] = useState('');
   const [connectorIds, setConnectorIds] = useState<string[]>([]);
-  const [allTools,setAllTools]=useState(true);
-  const [readOnly,setReadOnly]=useState(true),[autoSources,setAutoSources]=useState(false),[reasoning,setReasoning]=useState(''),[maxTokens,setMaxTokens]=useState('');
+  const [allTools,setAllTools]=useState(false);
+  const [readOnly,setReadOnly]=useState(true),[autoSources,setAutoSources]=useState(true),[reasoning,setReasoning]=useState(''),[maxTokens,setMaxTokens]=useState('');
   const [active, setActive] = useState<ActiveAssistantRun | undefined>(() => {
     const job = initial.jobs.find((item) => ['assistant','chat','research','career-chat'].includes(item.kind)&&['queued','running','waiting_approval'].includes(item.status));
     return job ? { request: job.request, progress: job.progress, approval: job.approval,restored:true } : undefined;
@@ -308,11 +308,12 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
     const existing=workspace.threads.find(thread=>thread.id===threadId);
     const privateCareer=!accountId&&(careerIntent(prompt)||existing?.purpose==='career');
     const enabled=state.connectors.filter((row)=>row.enabled&&(row.kind==='mcp'||row.kind==='api'||row.kind==='issues'));
-    const chosen=privateCareer||state.providers.find((row)=>row.id===providerId)?.toolsEnabled===false?[]:autoSources?relevantConnectorIds(prompt,enabled):allTools?enabled.map(row=>row.id):connectorIds;
+    const chosen=privateCareer||state.providers.find((row)=>row.id===providerId)?.toolsEnabled===false||autoSources?[]:allTools?enabled.map(row=>row.id):connectorIds;
     if(chosen.length>20){setNotice({error:true,message:'Select at most 20 integrations for one research run.'});return;}
     const request:import('@ofe/contracts').RunRequest = {
       runId: crypto.randomUUID(), threadId: existing&&existing.purpose!==(privateCareer?'career':'work')?crypto.randomUUID():threadId??crypto.randomUUID(),accountId,providerId,
       playbookId:privateCareer?undefined:playbookId||undefined,prompt:prompt.trim(),connectorIds:chosen,workflow:privateCareer?'career-chat':'research',readOnly,
+      sourceSelection:privateCareer||state.providers.find(row=>row.id===providerId)?.toolsEnabled===false?'none':autoSources?'semantic':allTools?'all':'explicit',
       modelOptions:{reasoningEffort:reasoning?z.enum(['none','low','medium','high']).parse(reasoning):undefined,maxOutputTokens:maxTokens?Number(maxTokens):undefined},
     };
     setThreadId(request.threadId); setPrompt(''); setNotice(undefined);

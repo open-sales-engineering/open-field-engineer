@@ -36,6 +36,7 @@ import {GenerationService} from './generation.js';
 import {PreparationService,PreparationRunner} from './preparation.js';
 import {CommercialHistoryService,CommercialHistoryRunner} from './commercial-history.js';
 import {SourceAdmissionService} from './source-admission.js';
+import {SourcePlanningService} from './source-planning.js';
 
 const jobRowSchema = z.object({
   id: z.uuid(), kind: z.string(), status: jobStatusSchema,
@@ -100,6 +101,9 @@ export class JobService {
         if(existing?.purpose==='work')request.threadId=request.runId;
       }
     }
+    if(request.workflow==='career-chat'&&request.sourceSelection){request.sourceSelection='none';request.connectorIds=[];}
+    if(request.sourceSelection&&!['chat','research','career-chat'].includes(request.workflow??'chat'))throw new OperationError('OFE_SOURCE_SELECTION','Source planning is a dedicated Chat/research control, not authority for another workflow.',403);
+    if(request.sourceSelection==='none'&&request.connectorIds.length)throw new OperationError('OFE_SOURCE_SELECTION','Source-free mode cannot carry selected integrations.',403);
     const direct=request.workflow==='crm-enrich'||request.workflow==='mcp-tool'||request.workflow==='zendesk-tickets'||request.workflow==='source-discover'||request.workflow==='meeting-inventory'||request.workflow==='release-refresh'||request.workflow==='vault-sync'||request.workflow==='daily-brief'||request.workflow==='native-source'||request.workflow==='native-action'||request.workflow==='mailbox-scan'||request.workflow==='week-analysis'||request.workflow==='calendar-alternate'||request.workflow==='career-gather'||request.workflow==='github-work'||request.workflow==='chat-scan'||request.workflow==='gong-read'||request.workflow==='prep-scout'||request.workflow==='commercial-read';
     if(request.playbookId==='cfp-suggestions'&&request.workflow!=='cfp-research')throw new OperationError('OFE_CFP_SCOPE','Start CFP research from the CFP suggestions workspace.',403);
     if(request.workflow==='cfp-research'){validateCfpRequest(request);request.playbookId='cfp-suggestions';}
@@ -206,6 +210,7 @@ export class JobService {
         const existing = await client.query('SELECT request FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3', [repository.principal.workspaceId, repository.principal.user.id, request.runId]);
         if (!existing.rowCount || !isDeepStrictEqual(existing.rows[0]?.request,JSON.parse(JSON.stringify(request)))) throw new OperationError('OFE_JOB_CONFLICT', 'The task identifier is already in use.', 409);
       }
+      if(inserted.rowCount)await new SourcePlanningService(repository).captureWith(client,request);
     });
     this.launch(repository,request);
     return this.get(repository, request.runId);

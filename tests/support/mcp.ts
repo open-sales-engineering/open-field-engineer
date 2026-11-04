@@ -6,6 +6,7 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
   let transportRequests=0;let unavailable=false;
   let delay = 0;
   let modelReply:string|undefined;
+  let sourcePlanReply:string|undefined;
   let readDescription='Read synthetic evidence.';
   let toolReply='Synthetic MCP source evidence.';
   const modelRequests: unknown[] = [];
@@ -26,6 +27,8 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
           messages:z.array(z.object({role:z.string()}).passthrough()),
           tools:z.array(z.object({function:z.object({name:z.string()})})).optional(),
         }).parse(body);
+        const planning=parsed.messages.some(message=>message.role==='system'&&typeof message.content==='string'&&message.content.startsWith('Choose relevant external integrations for this one field-engineering request.'));
+        if(planning){const send=()=>response.end(JSON.stringify({choices:[{finish_reason:'stop',message:{content:sourcePlanReply??JSON.stringify({selected:[],coverage:'Synthetic semantic fixture selected local evidence only; external facts were not acquired.'})}}]}));if(delay){const timer=setTimeout(send,delay);response.once('close',()=>clearTimeout(timer));}else send();return;}
         const external = parsed.tools?.find((tool) => tool.function.name.startsWith('mcp_')||tool.function.name.startsWith('api_'));
         const send = () => response.end(JSON.stringify({choices:[{
           finish_reason:external && !parsed.messages.some((message) => message.role==='tool') ? 'tool_calls':'stop',
@@ -74,6 +77,7 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
     toolRequests,
     setDelay(value:number){delay=value;},
     setModelReply(value:string|undefined){modelReply=value;},
+    setSourcePlanReply(value:string|undefined){sourcePlanReply=value;},
     setReadDescription(value:string){readDescription=value;},
     setToolReply(value:string){toolReply=value;},
     async close(){server.closeAllConnections();await new Promise<void>((resolve)=>server.close(()=>resolve()));},

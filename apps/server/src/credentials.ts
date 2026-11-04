@@ -6,9 +6,10 @@ import {apiToolMetadata,apiTargetFingerprint} from './api-tools.js';
 import {sourceField} from './source-fields.js';
 import {isDeepStrictEqual} from 'node:util';
 import type {PoolClient} from 'pg';
+import {createHash} from 'node:crypto';
 
 export class CredentialResolver {
-  constructor(readonly repository: WorkspaceRepository) {}
+  constructor(readonly repository: WorkspaceRepository,private readonly expectedKeyHashes?:ReadonlyMap<string,string>) {}
   get secureStorage() { return true; }
   private async key(config: ProviderConfig | ConnectorConfig, apiKey?: string): Promise<string | null | undefined> {
     if (config.keyMode === 'environment') {
@@ -66,6 +67,9 @@ export class CredentialResolver {
     await this.repository.saveConfig('connector', parsed.config, await this.key(parsed.config, parsed.apiKey), parsed.clientSecret);
   }
   async providerKey(config: ProviderConfig | ConnectorConfig): Promise<string | undefined> {
+    return this.repository.transaction(client=>this.providerKeyWith(client,config));
+  }
+  private environmentKey(config:ProviderConfig|ConnectorConfig):string|undefined{
     if (config.keyMode === 'none') return undefined;
     if (config.keyMode === 'environment') {
       if (!this.repository.principal.user.isPlatformAdmin || !config.keyEnv || !this.repository.config.allowedEnvironmentKeys.includes(config.keyEnv)) {
@@ -75,12 +79,23 @@ export class CredentialResolver {
       if (!value) throw new OperationError('OFE_KEY_MISSING', 'The allowlisted provider environment key is unset.');
       return value;
     }
-    const value = await this.repository.secret(config.id, 'api-key');
-    if (!value) throw new OperationError('OFE_KEY_MISSING', 'The provider key is missing. Replace it in Settings.');
-    return value;
+    throw new OperationError('OFE_KEY_MODE','Stored credentials must be captured in their checked target transaction.',409);
   }
+  async assertTargetWith(client:PoolClient,config:ProviderConfig|ConnectorConfig){
+    const kind='baseUrl'in config?'provider':'connector',row=(await client.query('SELECT body FROM configurations WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND kind=$4 FOR SHARE',[this.repository.principal.workspaceId,this.repository.principal.user.id,config.id,kind])).rows[0];
+    if(!row)throw new OperationError('OFE_CREDENTIAL_TARGET','The original private credential target was removed. No credential was sent.',409);
+    const fresh=kind==='provider'?providerSaveSchema.shape.config.parse(row.body):connectorSaveSchema.shape.config.parse(row.body);
+    if(!sameConfigurationTarget(fresh,config)||fresh.keyMode!==config.keyMode||fresh.keyEnv!==config.keyEnv)throw new OperationError('OFE_CREDENTIAL_TARGET','The original endpoint/authentication/key target changed before capture. No substitute credential was sent.',409);
+    const expected=this.expectedKeyHashes?.get(config.id);
+    if(expected){
+      const credential=(await client.query("SELECT ciphertext FROM credentials WHERE workspace_id=$1 AND user_id=$2 AND owner_id=$3 AND slot='api-key' FOR SHARE",[this.repository.principal.workspaceId,this.repository.principal.user.id,config.id])).rows[0],fingerprint=createHash('sha256').update(JSON.stringify(credential?.ciphertext??config.keyMode)).digest('hex');
+      if(fingerprint!==expected)throw new OperationError('OFE_SOURCE_PLAN_STALE','The original planned-source credential changed before connection. No substitute key was sent.',409);
+    }
+  }
+  async assertTarget(config:ProviderConfig|ConnectorConfig){await this.repository.transaction(client=>this.assertTargetWith(client,config));}
   async providerKeyWith(client:PoolClient,config:ProviderConfig|ConnectorConfig):Promise<string|undefined>{
-    if(config.keyMode!=='stored')return this.providerKey(config);
+    await this.assertTargetWith(client,config);
+    if(config.keyMode!=='stored')return this.environmentKey(config);
     const value=await this.repository.secretWith(client,config.id,'api-key');
     if(!value)throw new OperationError('OFE_KEY_MISSING','The provider key is missing. Replace it in Settings.');
     return value;

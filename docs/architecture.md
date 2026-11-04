@@ -238,6 +238,15 @@ completion. Cached tickets are not injected into general Chat or memory.
 
 ## Evidence and model controls
 
+Chat defaults to bounded semantic planning over saved reviewed integration
+capabilities before connection. The owner-private durable plan is routing, not
+evidence or a tool grant; one planning inference consumes the same run-step
+budget. Explicit/all/context-only modes remain available, private Career never
+uses the planner, and invalid plans have no lexical/all-source fallback.
+Provider/source creation stamps, catalogs, credentials and API routing
+dependencies are rechecked before connection/approval/execution. See
+[semantic source planning](semantic-source-planning.md).
+
 The adapters normalize OpenAI/compatible Chat Completions, Anthropic Messages
 and Gemini Generate Content. They preserve native tool-use/reasoning content
 within a run, reject redirects, cap responses and distinguish quota,

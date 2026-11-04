@@ -45,6 +45,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 - [Calendar corrections and reviewed meeting imports](docs/calendar-workflows.md)
 - [Personal navigation, setup, shortcuts and notifications](docs/personal-workspace.md)
 - [Reviewed writing, private Chat purposes and app help](docs/writing-research.md)
+- [Default semantic Chat source planning](docs/semantic-source-planning.md)
 - [Release values, metadata, queues and suppression](docs/release-intelligence.md)
 - [Recorded event dimensions and linked analytics](docs/recorded-analytics.md)
 - [Private reminder bulk actions and workflow timelines](docs/reminder-timeline.md)

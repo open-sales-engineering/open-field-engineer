@@ -63,6 +63,7 @@ import {GenerationService} from './generation.js';
 import {PreparationService} from './preparation.js';
 import {CommercialHistoryService} from './commercial-history.js';
 import {ReturnSourceService} from './return-sources.js';
+import {SourcePlanningService} from './source-planning.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -613,6 +614,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('post', '/api/v1/jobs', async (request, response) => json(response, await jobs.submit(await repository(request, true), request.body), 202));
   route('get','/api/v1/jobs',async(request,response)=>json(response,await jobs.list(await repository(request))));
   route('get', '/api/v1/jobs/:id', async (request, response) => json(response, await jobs.get(await repository(request), idSchema.parse(request.params.id))));
+  route('get','/api/v1/jobs/:id/source-plan',async(request,response)=>json(response,await new SourcePlanningService(await repository(request)).get(idSchema.parse(request.params.id))));
   route('post', '/api/v1/jobs/:id/cancellations', async (request, response) => {
     await jobs.cancel(await repository(request, true), idSchema.parse(request.params.id));
     return json(response, null);

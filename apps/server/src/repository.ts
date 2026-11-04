@@ -210,7 +210,7 @@ export class WorkspaceRepository {
         await this.entry(client, 'artifact', artifactSchema.parse(artifact),artifact.playbookId==='cfp-suggestions');
       }
       if (jobId) await client.query(`
-        UPDATE jobs SET status='completed',result=$4,progress='Completed',approval=NULL,approval_decision=NULL,updated_at=now()
+        UPDATE jobs SET status='completed',result=coalesce(result,'{}'::jsonb)||$4::jsonb,progress='Completed',approval=NULL,approval_decision=NULL,updated_at=now()
         WHERE workspace_id=$1 AND user_id=$2 AND id=$3
       `, [this.principal.workspaceId,this.principal.user.id,jobId,{threadId:id,artifactId:artifact?.id}]);
     }, true);

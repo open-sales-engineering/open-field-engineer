@@ -36,6 +36,7 @@ function toolMetadata(tool:Awaited<ReturnType<Client['listTools']>>['tools'][num
 }
 
 async function connectMcp(config: ConnectorConfig, credentials: CredentialResolver, signal: AbortSignal) {
+  await credentials.assertTarget(config);
   const key = config.authMode === 'oauth' ? undefined : await credentials.providerKey(config);
   const origin = new URL(config.url).origin;
   const client = new Client({ name: 'open-field-engineer', version: '0.2.0' }, { capabilities: {} });
