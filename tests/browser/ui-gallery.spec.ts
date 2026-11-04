@@ -1,5 +1,6 @@
 import {writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {randomUUID} from 'node:crypto';
 import type {Route} from '@playwright/test';
 import {test as base,expect} from './fixtures';
 import {testServer} from '../support/server';
@@ -8,6 +9,8 @@ import {galleryCapture,galleryNavigate,galleryJob,seedGallery,type UiCapture} fr
 import {navigation,type Page as AppPage} from '../../apps/web/src/navigation';
 import {nativeFixture,seedNativeConnections} from '../support/native';
 import {mailboxFixture,seedMailbox} from '../support/mailbox';
+import {githubWorkFixture,seedGitHubWork} from '../support/github-work';
+import {invitationFixture,seedInvitation} from '../support/calendar-responses';
 
 const test=base.extend({
   backend:async({browserName},use)=>{
@@ -253,6 +256,58 @@ test('captures every app destination and significant workflow/configuration surf
       await page.goto('about:blank');await client.request(`/api/v1/mailbox-drafts/${preview.id}/confirmations`,'POST',{expectedVersion:preview.version,confirmed:true});
       await page.goto(backend.origin);await go('followups');await page.getByText('Reviewed native mailbox drafts / never send mail',{exact:true}).click();await expect(page.getByText(/Verified native draft ID:/)).toBeVisible();await capture('native-mailbox-draft-history','Native-verified unsent draft and durable one-use outcome history','followups');expect(mailbox.drafts.size).toBe(1);
     }finally{mailbox.close();}
+    await page.goto('about:blank');
+    const github=await githubWorkFixture();
+    try{
+      const source=await seedGitHubWork(client,github,{feedbackChecks:true});
+      const feedback=(await(await client.request('/api/v1/feedback')).json()).value[0];
+      await client.request(`/api/v1/feedback/${feedback.id}`,'PATCH',{expectedVersion:feedback.version,status:'linked',issueUrl:github.issues.get(9)!.html_url});
+      await galleryJob(client,{workflow:'github-work',prompt:'Acquire synthetic native repository responsibilities and release-linked issue evidence.',githubWork:{sourceId:source.source.id,expectedVersion:source.source.version}});
+      await page.goto(backend.origin);await go('daily');await expect(page.getByRole('heading',{name:'Synthetic own PR needs CI repair',exact:true})).toBeVisible();
+      await capture('native-github-queue','Proved native self responsibilities, exact-commit CI, private scores and decisions','daily',panel('Native issue and PR responsibility queue'));
+      await page.getByRole('button',{name:'Edit native read policy',exact:true}).click();await capture('native-github-policy','Explicit fixed repository read consent without generic tool or external-write authority','daily',dialog());await close();
+      await go('feedback');await expect(page.getByText('Synthetic release with explicit issue reference',{exact:true})).toBeVisible();await capture('feedback-release-check','Private native closure and exact quoted release-note references awaiting review','feedback',panel('Native issue closure and release-reference checks'));
+      await page.getByRole('button',{name:'Review native closure as resolution',exact:true}).click();await capture('feedback-resolution-review','Human-reviewed issue-closure basis with fresh native and stale-feedback guards','feedback',dialog());await close();
+      await page.goto('about:blank');
+    }finally{await github.close();}
+    await seed.repo.transaction(db=>db.query('UPDATE calendar_connections SET is_connected=false WHERE workspace_id=$1 AND user_id=$2',[client.workspaceId,seed.repo.principal.user.id]));
+    const calendar=invitationFixture('google');
+    try{
+      const invitation=await seedInvitation(backend,client,'google');
+      await galleryJob(client,{workflow:'week-analysis',prompt:'Analyze the exact synthetic invitation week without writes.',weekAnalysis:{timezone:'UTC',mode:'selected-week',start:'2031-03-24',dueWeekday:5,dueHour:15}});
+      const alternateId=randomUUID();await client.request('/api/v1/discovery/profiles','POST',{id:alternateId,expectedVersion:0,name:'Synthetic self-participant alternate calendar',purpose:'meeting',connectorId:ids.mcp,toolName:'fixture_read',mapping:{records:'records',id:'id',title:'title',occurredAt:'start',end:'end',participants:'participants'},bindings:{query:'start'},extraArguments:{}});
+      remote.setToolReply(JSON.stringify({records:[{id:'synthetic-alternate-source-event',title:'Synthetic read-only alternate meeting',start:'2031-03-24T11:00:00Z',end:'2031-03-24T11:45:00Z',participants:['owner@example.test','customer@customer.example.test']}]}));
+      await galleryJob(client,{workflow:'calendar-alternate',prompt:'Read only the explicitly selected synthetic alternate week.',alternateCalendar:{profileId:alternateId,expectedVersion:1,start:'2031-03-24',timezone:'UTC'}},true);
+      await page.goto(backend.origin);await go('week');await page.getByLabel('Week starts',{exact:true}).fill('2031-03-24');await page.getByLabel('IANA timezone',{exact:true}).fill('UTC');await page.getByRole('button',{name:'Load cached week',exact:true}).click();
+      await expect(page.getByRole('heading',{name:'Synthetic self-participant alternate calendar / 2031-03-24 / UTC',exact:true})).toBeVisible();
+      await capture('calendar-alternate','Separate approved self-participant alternate week, never automatic API failover or native write proof','week',panel('Explicit alternate calendar source'));
+      await page.getByText('Configure automatic next-week analysis',{exact:true}).click();await capture('calendar-analysis','Persisted native availability analysis, acknowledgement and target-week schedule controls','week',panel('Native week analysis and acknowledgement'));
+      const responsePanel=panel('Confirmed invitation responses');await responsePanel.getByRole('combobox',{name:'Native invitation in this week',exact:true}).selectOption(invitation.event.id);
+      await responsePanel.getByRole('button',{name:'Preview this native invitation response',exact:true}).click();await capture('native-invitation-confirmation','Exact self-only invitation response, native organizer and unchanged guest authority','week',dialog());await close();
+      await page.goto('about:blank');const preview=(await(await client.request('/api/v1/calendars/responses')).json()).value[0];
+      const confirmed=await client.request(`/api/v1/calendars/responses/${preview.id}/confirmations`,'POST',{expectedVersion:preview.version,confirmed:true});expect(confirmed.status).toBe(200);expect(calendar.writes).toHaveLength(1);
+      await galleryJob(client,{workflow:'career-gather',prompt:'Gather synthetic native metadata only as explicitly private review proposals.',careerGather:{from:'2031-03-24',through:'2031-03-30',timezone:'UTC',calendar:true,mailboxIds:[],profiles:[],allowPartial:false,confirmedPrivatePurpose:true}});
+      const batch=(await(await client.request('/api/v1/career/evidence-batches')).json()).value[0];await client.request(`/api/v1/career/evidence-batches/${batch.id}/reviews`,'POST',{expectedVersion:batch.version,itemId:batch.items[0].id,action:'apply',replaceExistingSource:false,allowPreviouslyRemoved:false,confirmed:true});
+      await page.goto(backend.origin);await go('week');await expect(page.getByText(/accepted \/ completed \/ self/)).toBeVisible();await capture('native-invitation-history','Native-confirmed participant-only response and non-replayable outcome history','week',panel('Confirmed invitation responses'));
+      await go('career');await page.getByRole('button',{name:'Evidence',exact:true}).click();await page.getByText(/^Private evidence 2031-03-24 to 2031-03-30/).click();
+      await capture('native-career-evidence','Explicit private dated native metadata, review status and no-inferred-impact limitations','career',panel('Private native/source evidence gathering'));
+      await capture('career-source-provenance','Reviewed source versions/provenance and automatically mirrored private evidence ledger','career',panel('Reviewed private source provenance and limitations'));
+      await page.goto('about:blank');
+    }finally{calendar.close();}
+    const call=(await seed.repo.snapshot()).engagements.find(row=>row.id===ids.call)!;
+    expect((await client.request(`/api/v1/calls/${call.id}/note-scaffolds`,'POST',{expectedCallUpdatedAt:call.updatedAt,confirm:true})).status).toBe(201);
+    const note=(await(await client.request('/api/v1/documents')).json()).value.find((row:{path:string})=>row.path===`call-notes/${call.id}.md`),noteQuote='Please share a short synthetic migration checklist after this source-note review.';
+    expect((await client.request('/api/v1/documents','POST',{id:note.id,expectedVersion:note.version,accountId:call.accountId,title:note.title,path:note.path,content:`${note.content}\nSynthetic customer: ${noteQuote}`,kind:'call-notes'})).status).toBe(201);
+    remote.setModelReply(JSON.stringify({items:[{title:'Synthetic source-note checklist',body:'Draft the specifically requested synthetic migration checklist.',channel:'email',sourceQuote:noteQuote,tasks:[{title:'Prepare the checklist'}]}]}));
+    await galleryJob(client,{workflow:'note-scan',providerId:ids.provider,prompt:'Process the actual edited synthetic call note without inventing a transcript.',noteScan:{documentIds:[note.id],workflows:['followup-extract'],sync:false,limit:10,continueOnSourceError:false}});
+    await page.goto(backend.origin);await go('vault');await page.getByRole('button',{name:'Notes: Synthetic technical discovery',exact:false}).click();await page.getByText('Call-note action and feedback ingestion',{exact:true}).click();
+    await page.getByRole('combobox',{name:'Note-scan model provider',exact:true}).selectOption(ids.provider);await page.getByRole('combobox',{name:'Note source scope',exact:true}).selectOption('selected');
+    await capture('note-ingestion','Bound completed-call note ingestion, independent workflow receipts and automatic source controls','vault',page.locator('details.panel').filter({has:page.getByText('Call-note action and feedback ingestion',{exact:true})}));
+    await go('settings');await capture('note-template','Real safe-placeholder Markdown scaffold editor, independent from model instructions','settings',panel('AI customization and memory retention'));
+    await capture('portable-skills','Real neutral Agent Skill bundle export and private preference-only import controls','settings',panel('Portable workflow skills'));
+    await page.goto('about:blank');
+    await client.request('/api/v1/private-imports','POST',{confirmOwnedData:true,file:{format:'ofe-legacy-memory',schemaVersion:1,entries:[{content:'Use concise synthetic evidence-backed professional reflections.',kind:'preference',purposeHint:'career',label:'Synthetic private legacy preference'}]}});
+    await page.goto(backend.origin);await go('memory');await page.getByText(/^Private import .*version 1/).click();await capture('legacy-memory-review','Owner-private legacy quarantine and explicit Career/Work scope review, not automatic recall','memory',panel('Private legacy memory quarantine and history'));
     for(const item of navigation)expect(items.some(capture=>capture.page===item.id),`Missing UI evidence for ${item.id}`).toBe(true);
     expect(errors).toEqual([]);
     expect(browserExternalRequests).toEqual([]);

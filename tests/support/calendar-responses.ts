@@ -26,8 +26,11 @@ export function invitationFixture(provider:'google'|'outlook'){
   return{writes,get response(){return response;},change(){version++;},setUncertain(value:boolean){uncertain=value;},setOrganizer(value:boolean){organizer=value;},close(){globalThis.fetch=previous;}};
 }
 export async function seedInvitation(server:Awaited<ReturnType<typeof testServer>>,client:TestClient,provider:'google'|'outlook'){
+  const before=z.array(z.object({id:z.uuid()})).parse((await(await client.request('/api/v1/calendars/connections')).json()).value);
   const result=await client.request('/api/v1/calendars/connections','POST',{provider,label:`Synthetic ${provider} response calendar`,writeEnabled:true});if(result.status!==201)throw new Error('Synthetic invitation calendar setup failed.');
-  const id=z.uuid().parse((await result.json()).value[0].id),repo=await testRepository(server,client);
+  const created=z.array(z.object({id:z.uuid()})).parse((await result.json()).value).filter(row=>!before.some(previous=>previous.id===row.id));
+  if(created.length!==1)throw new Error('Synthetic invitation setup did not return one newly created connection.');
+  const id=created[0]!.id,repo=await testRepository(server,client);
   await repo.transaction(async db=>{
     await db.query('UPDATE calendar_connections SET is_connected=true WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[client.workspaceId,repo.principal.user.id,id]);
     await repo.saveSecretWith(db,id,'calendar-tokens',JSON.stringify({access_token:'synthetic-invitation-token',expires_at:Date.now()+3600_000}));

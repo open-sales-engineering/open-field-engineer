@@ -2,7 +2,7 @@
   "title": "Open Field Engineer functionality coverage",
   "referenceVersion": "0.0.12",
   "applicationVersion": "0.2.0",
-  "applicationCommit": "8f23b79021602394bfdf81bceea3beb7e54e3120",
+  "applicationCommit": "5bb1cce85b955f9c848e3c0fc7d33af20c037a9f",
   "assignmentExcluded": ["UX-02"],
   "baseline": {
     "applicationCommit": "f72ce9700e3c9dfe896966aaca386f302663ae0d",
@@ -95,12 +95,12 @@
     {
       "id": "DAY",
       "name": "Daily priorities, wrap-up and return briefs",
-      "code": ["apps/server/src/daily.ts", "apps/server/src/reminders.ts", "apps/server/src/mailboxes.ts", "apps/web/src/components/DailyBriefs.tsx"],
-      "screens": ["daily-priorities", "daily-scheduling", "reminders", "schedules"],
+      "code": ["apps/server/src/daily.ts", "apps/server/src/reminders.ts", "apps/server/src/mailboxes.ts", "apps/server/src/github-work.ts", "apps/web/src/components/GitHubWork.tsx", "apps/web/src/components/DailyBriefs.tsx"],
+      "screens": ["daily-priorities", "daily-scheduling", "reminders", "schedules", "native-github-queue", "native-github-policy"],
       "items": [
         ["01", "Deterministic morning call-preparation/follow-up priorities", "full", "Dedicated deterministic scoring of recorded upcoming unprepared calls, overdue/undrafted follow-ups and unsnoozed private reminders."],
         ["02", "Explanations, user overrides and historical morning snapshots", "full", "Owner-private saved daily runs, per-item reasons, explicit score overrides and historical export preserve the reviewed snapshot."],
-        ["03", "Issue/PR responsibility scoring with snooze/ignore", "missing", "Approved issue reads and manual reminders do not implement this queue."],
+        ["03", "Issue/PR responsibility scoring with snooze/ignore", "full", "Owner-private fixed repository reads prove native actor/assignee/author/reviewer and exact head-SHA CI metadata. Deterministic scores, durable ignore/snooze, bounded fair native rechecks, explicit partial coverage and deduplicated daily priorities form a real source-specific queue."],
         ["04", "End-of-day meeting wrap-up and missing-note backfill", "partial", "Saved completed-call wrap-up and human-reviewed missing-note creation/linking are implemented. Native attended-meeting proof/acquisition is still absent; acceptance is not treated as attendance."],
         ["05", "Weekday, leave and missed-run recovery rules for daily workflows", "full", "Timezone/due-hour admission skips weekends, explicit leave, cached native day-off events and saved kind/day runs; missed intervals coalesce."],
         ["06", "Return-from-leave brief with release/follow-up/source sections", "partial", "Dedicated private return-window history, cached release/follow-up sections and opt-in native mailbox triage exist. Complete live multi-source acquisition remains incomplete."],
@@ -111,8 +111,8 @@
     {
       "id": "FUP",
       "name": "Customer follow-ups",
-      "code": ["apps/server/src/calls.ts", "apps/server/src/writing.ts", "apps/server/src/mailboxes.ts", "apps/server/src/mailbox-drafts.ts", "apps/web/src/components/TranscriptOutputs.tsx", "apps/web/src/components/MailboxDraftControls.tsx", "apps/server/src/memory.ts"],
-      "screens": ["follow-ups", "follow-up-evidence", "follow-up-review", "native-inbox-review", "native-mailbox-policy", "native-mailbox-draft-confirmation", "native-mailbox-draft-history"],
+      "code": ["apps/server/src/calls.ts", "apps/server/src/writing.ts", "apps/server/src/mailboxes.ts", "apps/server/src/mailbox-drafts.ts", "apps/server/src/note-ingestion.ts", "apps/web/src/components/NoteIngestion.tsx", "apps/web/src/components/TranscriptOutputs.tsx", "apps/web/src/components/MailboxDraftControls.tsx", "apps/server/src/memory.ts"],
+      "screens": ["follow-ups", "follow-up-evidence", "follow-up-review", "native-inbox-review", "native-mailbox-policy", "native-mailbox-draft-confirmation", "native-mailbox-draft-history", "note-ingestion", "note-template"],
       "items": [
         ["01", "Grounded follow-up extraction from call evidence", "full", "Exact current-transcript quotations are required before storing generated items."],
         ["02", "Pending/sent/replied lifecycle", "full", "Manual state records actions; it does not send communications."],
@@ -127,23 +127,23 @@
         ["11", "Create a reviewed mailbox draft without sending", "full", "Native Gmail/Outlook owner OAuth, current customer-domain recipients, reviewed body/source versions, one-use exact confirmations and native unsent-draft proof. Unique markers and read-only reconciliation handle uncertainty; no send operation exists."],
         ["12", "Automatic actionable-inbox discovery", "full", "Explicit native self-inbox read grants and bounded automatic schedules, original sender/self-recipient/customer-domain admission, MIME/copy/automation guards, source dedup and reviewed follow-up import without fabricated calls."],
         ["13", "Automatic chat-request follow-up discovery", "partial", "Reviewed mapped chat sources enforce original requester, explicit self recipient, customer domain and copy/actionability guards. A dedicated native automatic chat scan is not yet implemented."],
-        ["14", "Automatic note-folder action-item scanning", "missing", "Transcript extraction is explicit, not a periodic vault scanner."],
+        ["14", "Automatic note-folder action-item scanning", "full", "Persisted bounded vault ingestion scans changed projected notes with exactly one completed same-customer call. Exact quotes, captured versions/hashes, per-workflow receipts, partial diagnostics and cancellation guards produce Pending drafts without invented transcripts or sends."],
         ["15", "Automatic reply detection", "full", "Separately opt-in native detection requires an owner-reviewed manually Sent follow-up, later same-thread original customer sender and self recipient. Processed, forwarded and automated messages cannot change status."],
-        ["16", "Configurable generated call-note scaffold", "missing", "Prompt additions do not provide a complete note-template editor and ingestion pipeline."]
+        ["16", "Configurable generated call-note scaffold", "full", "Owner-private validated Markdown template editor, safe literal placeholders and atomic rendered document/call attachment feed real external-edit synchronization and periodic ingestion. Untouched scaffolds cannot become customer request evidence."]
       ]
     },
     {
       "id": "FDB",
       "name": "Product feedback",
-      "code": ["apps/server/src/calls.ts", "apps/server/src/native-workflows.ts", "apps/web/src/components/TranscriptOutputs.tsx", "apps/web/src/components/NativeWorkflows.tsx"],
-      "screens": ["feedback"],
+      "code": ["apps/server/src/calls.ts", "apps/server/src/native-workflows.ts", "apps/server/src/note-ingestion.ts", "apps/server/src/github-work.ts", "apps/web/src/components/TranscriptOutputs.tsx", "apps/web/src/components/NativeWorkflows.tsx", "apps/web/src/components/GitHubWork.tsx"],
+      "screens": ["feedback", "note-ingestion", "feedback-release-check", "feedback-resolution-review"],
       "items": [
         ["01", "Extract classified feedback with current source quotes", "full", "Feature requests, pain points and bugs remain bound to the transcript/customer."],
         ["02", "Manual draft/review/link/resolution lifecycle", "full", "Explicit state controls and source identity are visible."],
         ["03", "Saved issue-link editing and navigation", "full", "Versioned dedicated issue-URL editor and safe navigation, separate from external issue creation."],
         ["04", "Type-aware issue find/create actions", "full", "Native repository-bound literal search, observed organization issue types, explicit source-bound result linking and redacted classified issue previews/creation. Exact-title duplicates and uncertain writes are guarded."],
-        ["05", "Automatic source-note feedback scan", "missing", "No unattended vault scanner."],
-        ["06", "Release matching and resolution checks", "missing", "Release feeds do not automatically reconcile feedback items."],
+        ["05", "Automatic source-note feedback scan", "full", "The periodic note scanner independently receipts feedback extraction per document/content hash, requires exact saved-note quotes and current customer/call bindings, and keeps outputs Draft. Failed sources remain retryable and visible."],
+        ["06", "Release matching and resolution checks", "full", "Scheduled native repository checks verify linked issue state and exact issue-URL references in published native release notes. Owner-private checks require fresh native closed-state proof and explicit versioned review before shared resolution; closure/reference is never relabeled shipment."],
         ["07", "Tentative cross-customer trend grouping", "full", "Normalized exact title/type groups require at least two distinct saved customers and remain explicitly tentative review hypotheses."],
         ["08", "Reject unsupported quotations instead of empty success", "full", "Invalid evidence fails and does not become a completed extraction ledger entry."]
       ]
@@ -170,8 +170,8 @@
     {
       "id": "CAL",
       "name": "Work week and calendar actions",
-      "code": ["apps/server/src/calendars.ts", "apps/server/src/native-oauth.ts", "apps/web/src/components/WorkWeek.tsx", "apps/web/src/components/WeekGrid.tsx"],
-      "screens": ["work-week", "calendar-connection", "calendar-block-editor", "calendar-confirmation", "calendar-reconciliation"],
+      "code": ["apps/server/src/calendars.ts", "apps/server/src/native-oauth.ts", "apps/server/src/calendar-responses.ts", "apps/server/src/calendar-analysis.ts", "apps/server/src/alternate-calendars.ts", "apps/web/src/components/WorkWeek.tsx", "apps/web/src/components/WeekGrid.tsx"],
+      "screens": ["work-week", "calendar-connection", "calendar-block-editor", "calendar-confirmation", "calendar-reconciliation", "calendar-analysis", "calendar-alternate", "native-invitation-confirmation", "native-invitation-history"],
       "items": [
         ["01", "Authenticated calendar event retrieval", "full", "Per-user native calendar OAuth and bounded structured API reads."],
         ["02", "Week/date and IANA timezone selection", "full", "Timezone-aware server queries and deterministic local date formatting."],
@@ -179,13 +179,13 @@
         ["04", "Focus-gap suggestions", "full", "Bounded deterministic weekday gaps; suggestions are not writes."],
         ["05", "Self-only block preview, conflict check and confirmation", "full", "Persisted single-use preview, fresh conflicts, no invited third parties."],
         ["06", "Dispatch idempotency and uncertain-outcome reconciliation", "full", "No automatic ambiguous-write retry; provider-verified manual reconciliation."],
-        ["07", "Dedicated calendar-source fallback", "partial", "Native calendars and generic MCP coexist; there is no equivalent dedicated alternate calendar source in Work Week."],
+        ["07", "Dedicated calendar-source fallback", "full", "Explicit reviewed read-only alternate API/MCP week profiles require observed authenticated-user participation, exact call approval and scope generations. This is separate selection, never an automatic retry after API/native failure or write/RSVP authority."],
         ["08", "Interactive week grid and overlap lanes", "full", "Seven-day native-event grid, deterministic overlapping lanes, keyboard editing and drag placement with DST ambiguity rejection."],
         ["09", "Local event corrections, drag/drop and deletion", "full", "Private version/source-hash-bound title/time/busy/day-off and hide/restore corrections; provider calendars and fresh remote conflict checks are never rewritten."],
         ["10", "Out-of-office/day-off classification", "full", "Observed all-day out-of-office markers and preserved local dates suppress workday/focus suggestions without inventing attendance."],
-        ["11", "Automatic next-week analysis and completion acknowledgement", "missing", "Week synchronization is explicit; generic schedules do not provide this complete workflow."],
+        ["11", "Automatic next-week analysis and completion acknowledgement", "full", "Native-only availability analysis clips/merges busy intervals, records scoped conflicts/gaps, persists per-target-week scheduled admission and explicit versioned acknowledgement, and rejects stale source/authorization generations."],
         ["12", "Strict week-scope asynchronous reconciliation", "full", "Client scope generations, server sync generations and authorization epochs reject stale week/identity results; stable event upserts preserve local corrections."],
-        ["13", "Invitation response actions with confirmation", "missing", "No dedicated accept/tentative/decline invitation workflow."]
+        ["13", "Invitation response actions with confirmation", "full", "Native owner/self-attendee/organizer proof, one-use accept/tentative/decline previews, preserved guest responses, source/auth guards, native post-read proof and non-replayable uncertainty history are distinct from focus blocks."]
       ]
     },
     {
@@ -211,14 +211,14 @@
     {
       "id": "REF",
       "name": "Private reflections",
-      "code": ["apps/server/src/career.ts", "apps/server/src/career-files.ts", "apps/web/src/components/Career.tsx"],
-      "screens": ["career-reflections", "career-period", "career-question", "career-evidence", "career-evidence-editor", "career-review"],
+      "code": ["apps/server/src/career.ts", "apps/server/src/career-files.ts", "apps/server/src/career-evidence.ts", "apps/web/src/components/Career.tsx", "apps/web/src/components/CareerEvidence.tsx"],
+      "screens": ["career-reflections", "career-period", "career-question", "career-evidence", "career-evidence-editor", "career-review", "native-career-evidence", "career-source-provenance"],
       "items": [
         ["01", "Saved review periods and reflection questions", "full", "Private versioned records and a focused selected-question workspace."],
         ["02", "Manual saved answers", "full", "Explicit save with original period/question and evidence bindings."],
         ["03", "Automatic answer saving, word counts and question navigation", "full", "Debounced autosave flushes to the original period/question, preserves failed drafts, shows word count and supports previous/next navigation with explicit retry/reload."],
         ["04", "Explicit evidence selection and private source library", "full", "Manual private evidence can be selected and kept out of customer workflows."],
-        ["05", "Dedicated external evidence gathering and automatic ledger-document refresh", "partial", "Private reviewed external-evidence source profiles/imports and committed impact Markdown projection exist. Complete native reflection evidence refresh/coordination remains incomplete."],
+        ["05", "Dedicated external evidence gathering and automatic ledger-document refresh", "full", "Explicit private-purpose dated native calendar/mailbox and approved-profile gathering creates owner-private review batches. Versioned replace/recapture, server provenance, source limitations and automatically mirrored evidence-ledger Markdown preserve manual changes and privacy."],
         ["06", "Tool-free generated proposal with explicit apply/discard", "full", "Generated text remains a private proposal until reviewed."],
         ["07", "Refinement with original answer and stale-result guards", "full", "Refinement binds original question/answer, edited current proposal and selected evidence versions; reviewed or changed sources cannot be overwritten."],
         ["08", "Work/career privacy separation", "full", "Owner-scoped records and purpose-separated memory; general research excludes private career data."],
@@ -228,17 +228,17 @@
     {
       "id": "IMP",
       "name": "Impact ledger, goals and weekly output",
-      "code": ["apps/server/src/career.ts", "apps/server/src/career-files.ts", "apps/server/src/career-catchup.ts", "apps/web/src/components/Career.tsx", "apps/web/src/components/CareerFiles.tsx", "apps/web/src/components/WeeklyCatchUp.tsx"],
+      "code": ["apps/server/src/career.ts", "apps/server/src/career-files.ts", "apps/server/src/career-catchup.ts", "apps/server/src/career-evidence.ts", "apps/web/src/components/Career.tsx", "apps/web/src/components/CareerFiles.tsx", "apps/web/src/components/WeeklyCatchUp.tsx"],
       "screens": ["career-impact", "career-impact-editor", "career-goals", "career-goal-editor", "career-contribution", "career-weekly", "career-files", "career-catch-up"],
       "items": [
         ["01", "Deduplicated impact capture and deletion tombstones", "full", "Recorded-work capture does not repeatedly recreate deliberately removed sources."],
         ["02", "Selection from calls, feedback, events and completed follow-ups", "full", "Owner-attributed completed calls/tasks, past events, reviewed feedback and sent/replied follow-ups feed deduplicated private impact capture."],
         ["03", "Editable impact entries and evidence links", "full", "Manual record editing and explicit evidence labels/URLs."],
         ["04", "Promotion goals and explicit progress contributions", "full", "Target dates, manual overrides and linked/manual evidence contributions."],
-        ["05", "Source-detachment and detailed attribution audit", "partial", "Broader source/goal association audit and explicit Brag-deletion contribution detachment are implemented. Complete original-source deletion/detachment reconciliation still needs completion."],
+        ["05", "Source-detachment and detailed attribution audit", "full", "Original work-source deletion is reconciled before private context/weekly use. Saved manual impact text and goal points remain, detached associations are labelled/audited once, and detached sources cannot drive automatic weekly/catch-up claims."],
         ["06", "Mirrored Markdown ledger and external-write history recovery", "full", "Owner-private committed-record Markdown, immutable record/external history, source/disk version checks, displaced-write journals and explicit full-version recovery preserve both intents without changing Career facts."],
         ["07", "Five-to-eight cited completed-week impact bullets", "full", "Private evidence IDs and completed Monday-Sunday UTC week are validated."],
-        ["08", "Week-timezone options and external weekly evidence", "partial", "IANA completed-week validation and explicitly imported dated private sources are implemented. Full native calendar/chat evidence acquisition remains incomplete."],
+        ["08", "Week-timezone options and external weekly evidence", "full", "IANA completed-week validation and selected reviewed dated native/calendar/mailbox or approved-profile sources feed weekly drafting with current source versions. Invitations/requests do not prove impact; insufficient evidence explicitly fails instead of inventing bullets."],
         ["09", "Automatic weekly catch-up, retries and vault artifacts", "full", "Private persistent coalesced queues batch eight completed evidence-backed weeks, cap admitted attempts at three, expose explicit retry/remaining work and project source-cited drafts to owner-private weekly Markdown."]
       ]
     },
@@ -261,8 +261,8 @@
     {
       "id": "MEM",
       "name": "Persistent memory",
-      "code": ["apps/server/src/memory.ts", "apps/server/src/writing.ts", "apps/web/src/components/Memory.tsx", "apps/web/src/components/AiCustomization.tsx"],
-      "screens": ["memory-work", "memory-career", "memory-editor", "memory-forget", "ai-customization"],
+      "code": ["apps/server/src/memory.ts", "apps/server/src/writing.ts", "apps/server/src/portability.ts", "apps/web/src/components/Memory.tsx", "apps/web/src/components/PortableTools.tsx", "apps/web/src/components/AiCustomization.tsx"],
+      "screens": ["memory-work", "memory-career", "memory-editor", "memory-forget", "ai-customization", "legacy-memory-review"],
       "items": [
         ["01", "Persistent purpose/customer-separated memory", "full", "Owner/private work and career scopes with explicit customer binding."],
         ["02", "Committed-source capture breadth", "full", "Committed account/call/task/opportunity/follow-up/feedback/RFI/Career facts plus past scoped events and user-authored completed-work conversation context are captured; unreviewed model assertions are excluded."],
@@ -273,15 +273,15 @@
         ["07", "Customer-aware bounded recall", "full", "Customer data does not become unrestricted global drafting context."],
         ["08", "Learned writing preferences and inherited exclusions", "full", "Reviewed generic style proposals become pinned work preferences only after approval; per-customer inherited exclusions and deliberate forgetting take precedence over recapture."],
         ["09", "Automatic career intent recognition in general Chat", "full", "Clear personal Career intent selects a separate owner-private tool-free conversation purpose without customer, shared-playbook or work-memory crossover."],
-        ["10", "Legacy profile/history memory administration", "missing", "No automated legacy-profile importer or legacy-purpose management."],
+        ["10", "Legacy profile/history memory administration", "full", "Neutral owned profile/history JSON enters a private expiring quarantine. Per-item Career/explicit Work-customer review, immutable receipts, dedup/forgetting/explicit recapture, scoped export and preview deletion prevent silent purpose or customer relabeling."],
         ["11", "Automatic memory injection across drafting workflows", "full", "Automatic bounded purpose/customer recall is wired into call prep, follow-up/feedback extraction/refinement, RFI and private reflection/weekly generation without substituting history for required current evidence."]
       ]
     },
     {
       "id": "CHAT",
       "name": "Research chat and model controls",
-      "code": ["apps/server/src/harness.ts", "apps/server/src/research.ts", "apps/server/src/providers.ts", "apps/server/src/app-help.ts", "packages/contracts/src/intent.ts", "apps/web/src/components/Assistant.tsx"],
-      "screens": ["chat", "app-help", "server-tasks", "providers", "provider-openai", "provider-anthropic", "provider-gemini", "provider-compatible", "model-list"],
+      "code": ["apps/server/src/harness.ts", "apps/server/src/research.ts", "apps/server/src/providers.ts", "apps/server/src/app-help.ts", "apps/server/src/portability.ts", "packages/contracts/src/playbooks.ts", "packages/contracts/src/intent.ts", "apps/web/src/components/Assistant.tsx"],
+      "screens": ["chat", "app-help", "server-tasks", "providers", "provider-openai", "provider-anthropic", "provider-gemini", "provider-compatible", "model-list", "portable-skills"],
       "items": [
         ["01", "Account/shared-workspace research conversation", "full", "Private durable threads and selected work context."],
         ["02", "Relevant-source planning across configured integrations", "partial", "Optional label/service relevance selection and explicit/all source controls are implemented. A complete default semantic source planner is still absent."],
@@ -295,7 +295,7 @@
         ["10", "Markdown, links and saved draft output", "full", "Inert Markdown/GFM rendering and real feature links."],
         ["11", "Per-message copy controls", "full", "Accessible per-message copy controls with explicit clipboard failure reporting."],
         ["12", "Progress, cancellation and configurable run budgets", "full", "Durable tasks, exact approvals, explicit time/step/tool limits and cancellation."],
-        ["13", "Portable workflow-skill bundles", "missing", "No independently packaged prompt/plugin distribution system."]
+        ["13", "Portable workflow-skill bundles", "full", "Real MIT Agent Skills ZIP directories and neutral manifests derive from the same independent runtime playbook catalog. Private additions need explicit export opt-in; owned JSON imports require per-item/versioned preference review and cannot import permissions, providers or budgets."]
       ]
     },
     {
@@ -317,15 +317,15 @@
     {
       "id": "REM",
       "name": "Personal reminders and scheduling",
-      "code": ["apps/server/src/reminders.ts", "apps/server/src/discovery.ts", "apps/server/src/mailboxes.ts", "apps/web/src/components/Reminders.tsx"],
-      "screens": ["reminders", "reminder-editor", "schedules", "schedule-editor", "source-discovery", "source-profile"],
+      "code": ["apps/server/src/reminders.ts", "apps/server/src/discovery.ts", "apps/server/src/mailboxes.ts", "apps/server/src/github-work.ts", "apps/web/src/components/Reminders.tsx", "apps/web/src/components/GitHubWork.tsx"],
+      "screens": ["reminders", "reminder-editor", "schedules", "schedule-editor", "source-discovery", "source-profile", "native-github-queue", "native-github-policy"],
       "items": [
         ["01", "Separate private prioritized work queue", "full", "Distinct from customer follow-ups and shared next steps."],
         ["02", "Due dates, complete/dismiss/reopen and snooze", "full", "Persisted manual lifecycle and urgency."],
         ["03", "Explicit ordering inside priority buckets", "full", "Server-owned move actions and stable positions."],
         ["04", "Deletion/source tombstones", "full", "Source identities remain suppressed after ordinary deletion."],
         ["05", "Automatic message-source reminder discovery", "partial", "Native mailbox schedules and copy-safe original-source review create private reminders; mapped chat sources also have requester guards. Dedicated native automatic chat/Teams discovery remains incomplete."],
-        ["06", "Automatic issue/PR work discovery", "partial", "Reviewed issue-work source profiles and tombstoned reminder import exist. Native automatic responsibility/review/CI scoring and discovery are still absent."],
+        ["06", "Automatic issue/PR work discovery", "full", "Explicit fixed native repository read grants and durable schedules acquire proved current self responsibilities/reviews and commit-bound CI. Optional private reminders preserve tombstones/decisions; absent search hits are not closure, and older checks rotate fairly within bounds."],
         ["07", "Reviewable source suggestions with partial-source diagnostics", "partial", "Dedicated source suggestions and native mailbox per-message/page partial diagnostics are implemented. A complete multi-source reminder admission coordinator remains incomplete."],
         ["08", "Bulk completed/reset operations", "full", "Explicit complete-all, clear-completed and reset, retaining source suppression unless recapture is separately confirmed."],
         ["09", "Configurable application heartbeat timeline", "full", "Private persisted workflow ordering, initial delay, one-shot mode, interval controls and coalesced stable admission identities."],

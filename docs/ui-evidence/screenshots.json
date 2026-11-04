@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-11-04T05:04:18.821Z",
+  "capturedAt": "2026-11-04T07:22:19.037Z",
   "synthetic": true,
   "liveExternalRequests": 0,
   "calendarTransport": "fixture-only",
@@ -850,6 +850,104 @@
       "page": "followups",
       "file": "121-native-mailbox-draft-history.png",
       "kind": "view"
+    },
+    {
+      "id": "native-github-queue",
+      "title": "Proved native self responsibilities, exact-commit CI, private scores and decisions",
+      "page": "daily",
+      "file": "122-native-github-queue.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-github-policy",
+      "title": "Explicit fixed repository read consent without generic tool or external-write authority",
+      "page": "daily",
+      "file": "123-native-github-policy.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "feedback-release-check",
+      "title": "Private native closure and exact quoted release-note references awaiting review",
+      "page": "feedback",
+      "file": "124-feedback-release-check.png",
+      "kind": "panel"
+    },
+    {
+      "id": "feedback-resolution-review",
+      "title": "Human-reviewed issue-closure basis with fresh native and stale-feedback guards",
+      "page": "feedback",
+      "file": "125-feedback-resolution-review.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "calendar-alternate",
+      "title": "Separate approved self-participant alternate week, never automatic API failover or native write proof",
+      "page": "week",
+      "file": "126-calendar-alternate.png",
+      "kind": "panel"
+    },
+    {
+      "id": "calendar-analysis",
+      "title": "Persisted native availability analysis, acknowledgement and target-week schedule controls",
+      "page": "week",
+      "file": "127-calendar-analysis.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-invitation-confirmation",
+      "title": "Exact self-only invitation response, native organizer and unchanged guest authority",
+      "page": "week",
+      "file": "128-native-invitation-confirmation.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-invitation-history",
+      "title": "Native-confirmed participant-only response and non-replayable outcome history",
+      "page": "week",
+      "file": "129-native-invitation-history.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-career-evidence",
+      "title": "Explicit private dated native metadata, review status and no-inferred-impact limitations",
+      "page": "career",
+      "file": "130-native-career-evidence.png",
+      "kind": "panel"
+    },
+    {
+      "id": "career-source-provenance",
+      "title": "Reviewed source versions/provenance and automatically mirrored private evidence ledger",
+      "page": "career",
+      "file": "131-career-source-provenance.png",
+      "kind": "panel"
+    },
+    {
+      "id": "note-ingestion",
+      "title": "Bound completed-call note ingestion, independent workflow receipts and automatic source controls",
+      "page": "vault",
+      "file": "132-note-ingestion.png",
+      "kind": "panel"
+    },
+    {
+      "id": "note-template",
+      "title": "Real safe-placeholder Markdown scaffold editor, independent from model instructions",
+      "page": "settings",
+      "file": "133-note-template.png",
+      "kind": "panel"
+    },
+    {
+      "id": "portable-skills",
+      "title": "Real neutral Agent Skill bundle export and private preference-only import controls",
+      "page": "settings",
+      "file": "134-portable-skills.png",
+      "kind": "panel"
+    },
+    {
+      "id": "legacy-memory-review",
+      "title": "Owner-private legacy quarantine and explicit Career/Work scope review, not automatic recall",
+      "page": "memory",
+      "file": "135-legacy-memory-review.png",
+      "kind": "panel"
     }
   ]
 }
