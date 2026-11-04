@@ -26,6 +26,7 @@ export const diagnosticsSchema=z.object({
   application:z.literal('Open Field Engineer'),version:z.string(),architecture:z.string(),generatedAt:z.iso.datetime(),node:z.string(),
   credentialStorage:z.string(),database:z.string(),jobs:z.record(z.string(),z.number().int().nonnegative()),coverage:z.string(),
   runtime:runtimeDiagnosticsSchema,logging:logHealthSchema,recovery:z.array(z.string()).max(10),
+  storage:z.object({mode:z.enum(['operator-protected','operator-unconfigured']),state:z.enum(['verified','unconfigured','fenced']),checkedAt:z.iso.datetime().optional(),coverage:z.string()}).strict(),
 }).strict();
 export const nativeDiagnosticsSchema=z.object({
   application:z.literal('Open Field Engineer'),version:z.string(),electron:z.string(),chromium:z.string(),

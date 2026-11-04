@@ -94,6 +94,16 @@ migration owner owns narrowly scoped security-definer functions for routing
 pending work and expiring private memory. No endpoint exposes raw SQL or those
 functions as model tools.
 
+An optional dedicated Linux deployment has a separate root-only loopback
+operator console, not an HTTP workspace role. Actual pinned LUKS2/kernel/mount
+proof admits immutable-image Compose services; fresh signed installation/
+generation/launch receipts and lifetime database fences gate runtime work.
+Full authenticated encrypted archives contain the stopped PostgreSQL cluster,
+server files and original keys/ownership. Isolated keep-both restoration
+invalidates execution authority and requires separate quarantine activation
+and normal startup. No Docker/admin credential reaches business HTTP. See
+[operator storage and recovery](operator-storage-recovery.md).
+
 ## Persistence
 
 Numbered SQL migrations have checksums and matching rollback scripts. The

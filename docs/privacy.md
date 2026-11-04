@@ -7,9 +7,14 @@ metrics, not telemetry. Providers and connectors are user-configured.
 ## Server and client data
 
 Business records, credentials, jobs and schedules live on the configured server.
-PostgreSQL and Markdown files are not encrypted as a whole by this application.
-Use encrypted disks/volumes, protected backups, TLS and appropriate operator
-access. Logical deletion is not forensic erasure from journals or backups.
+The conventional development deployment does not encrypt PostgreSQL/Markdown
+as a whole. The optional [Linux/LUKS operator
+profile](operator-storage-recovery.md) verifies real encrypted storage before
+starting protected Compose services and requires fresh signed runtime
+admission. It includes a separately authenticated privileged full-state
+encrypted backup/restore console. TLS, operator custody and independent
+offsite retention remain necessary. Logical deletion is not forensic erasure
+from journals or backups.
 
 Credential values use server AES-256-GCM with a separate master key and
 workspace/user/configuration/slot binding. Clients receive availability, not
@@ -119,15 +124,20 @@ customer/call drafts are internal records only, not calendar invitations or
 proof that a call occurred. Demo records require the full PostgreSQL backup;
 they are not included in the core JSON export.
 
-For a complete backup, preserve PostgreSQL, the server Note Vault and the master
-key using protected backup tooling. Store the key separately from the database.
-Restore into an isolated installation first and verify users, ownership,
-attachments, source bindings and credential decryption before serving traffic.
-Losing the master key makes saved integration credentials unreadable.
+The protected Linux operator archives the entire stopped PostgreSQL cluster,
+server files and original keys under independent authenticated encryption.
+It restores into a new isolated encrypted generation, preserves original
+ownership, invalidates sessions/approvals/jobs and disables schedules before
+separate activation/start. Its root authority never becomes a workspace API.
+Conventional deployments still need their own coherent protected backup
+tooling. Verify users, ownership, attachments, source bindings and credential
+decryption before serving traffic. Losing the master key or independent
+archive passphrase makes the corresponding protected data unreadable.
 
 Old desktop-only profiles are never opened, changed or automatically imported.
-This release does not provide an automated v0.1-profile importer or whole-server
-restore UI. Do not copy a SQLite profile over a PostgreSQL installation.
+This release does not provide an automated v0.1-profile importer. The
+Linux operator's full-server restore is separate from native offline recovery;
+neither copies a SQLite profile over a PostgreSQL installation.
 
 ## Current scope
 

@@ -55,6 +55,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 - [Native encrypted profiles, OS locking and offline recovery](docs/native-protection-recovery.md)
 - [Authenticated native updates and signed installer lifecycle](docs/native-signed-updates.md)
 - [Source-safe rotating logs and runtime recovery checks](docs/operations-diagnostics.md)
+- [Protected Linux/LUKS deployment and whole-state recovery](docs/operator-storage-recovery.md)
 - [Call-note scaffolds and periodic action/feedback ingestion](docs/note-ingestion.md)
 - [Recorded daily priorities, wrap-up and return windows](docs/daily-briefs.md)
 - [Live native account baselines and observed change history](docs/live-account-baselines.md)

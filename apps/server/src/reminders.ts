@@ -203,6 +203,7 @@ export class Scheduler{
   tick(){return this.inFlight??=withOperationalContext({logger:this.auth.database.operationalLog},()=>this.sweep().finally(()=>{this.inFlight=undefined;}));}
   private async sweep(){
     try{
+      await this.auth.database.assertAdmission();
       await this.auth.database.pool.query('SELECT ofe_expire_memory()');
       const refs=await this.auth.database.pool.query('SELECT * FROM ofe_worker_principals()');
       for(const row of refs.rows)await withOperationalContext({logger:this.auth.database.operationalLog,scope:{userId:z.uuid().parse(row.user_id),workspaceId:z.uuid().parse(row.workspace_id)}},async()=>{

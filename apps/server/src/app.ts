@@ -66,18 +66,22 @@ import {CommercialHistoryService} from './commercial-history.js';
 import {ReturnSourceService} from './return-sources.js';
 import {SourcePlanningService} from './source-planning.js';
 import {OfflineSnapshotService} from './offline.js';
+import {ProtectedStorage} from './protected-storage.js';
 import {OperationalLog,OperationalLogError,withOperationalContext,type OperationalContext} from '../../../packages/platform/src/operational-log.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   const logs=new OperationalLog(config.logDirectory,'server');
   const secrets = new SecretBox(config.OFE_MASTER_KEY);
   const auth = new AuthService(database, secrets, config);
+  const storage=new ProtectedStorage();
+  let loggingStarted=false;
   try{
-    await logs.initialize();database.operationalLog=logs;await logs.record({event:'runtime.started',level:'info',code:'OFE_RUNTIME_START',category:'Runtime'});
-    await database.assertRuntimeRole();await auth.initialize();
+    await database.assertRuntimeRole();await database.acquireRuntimeFence();await storage.initialize(database,config);database.storageAdmission=()=>storage.assert();
+    await logs.initialize();loggingStarted=true;database.operationalLog=logs;await logs.record({event:'runtime.started',level:'info',code:'OFE_RUNTIME_START',category:'Runtime'});
+    await auth.initialize();
   }catch(error){
-    withOperationalContext({logger:logs},()=>logFailure('Server initialization',error,'runtime.failed'));await logs.flush();
-    try{await database.close();}catch(cleanupError){withOperationalContext({logger:logs},()=>logFailure('Failed startup database cleanup',cleanupError));await logs.flush();}
+    if(loggingStarted){withOperationalContext({logger:logs},()=>logFailure('Server initialization',error,'runtime.failed'));await logs.flush();}else console.error('[OFE_STORAGE_STARTUP] Runtime/storage admission failed before any log or business file was initialized.');
+    try{await database.close();}catch(cleanupError){if(loggingStarted){withOperationalContext({logger:logs},()=>logFailure('Failed startup database cleanup',cleanupError));await logs.flush();}else console.error('[OFE_DATABASE_CLEANUP] Failed startup database cleanup did not complete.');}
     throw error;
   }
   const oidc = new OidcService(auth);
@@ -85,9 +89,13 @@ export async function createApplication(config: ServerConfig, database = new Dat
   const scheduler=new Scheduler(auth,jobs);
   if(config.NODE_ENV!=='test')scheduler.start();
   const app = express();
+  let draining=false;
+  const inFlight=new Set<Promise<unknown>>();
+  const closeStreams=new Set<()=>void>();
   const operationalScopes=new WeakMap<Request,OperationalContext>();
   app.disable('x-powered-by');
   if (config.OFE_TRUST_PROXY === '1') app.set('trust proxy', 1);
+  app.use((_request,_response,next)=>{if(draining){next(new OperationError('OFE_SERVER_DRAINING','The server is draining for trusted maintenance. New work is refused.',503));return;}void database.assertAdmission().then(()=>next(),next);});
   app.use(helmet({
     contentSecurityPolicy: { directives: {
       defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'"],
@@ -156,7 +164,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   }
   function json<T>(response: Response, value: T, status = 200) { return response.status(status).json({ ok: true, value } satisfies Result<T>); }
   function route(method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, handler: (request: Request, response: Response) => Promise<unknown>) {
-    app[method](path, (request, response, next) => { withOperationalContext(operationalScopes.get(request)??{logger:logs},()=>{void handler(request, response).catch(next);}); });
+    app[method](path, (request, response, next) => { withOperationalContext(operationalScopes.get(request)??{logger:logs},()=>{const task=handler(request,response).catch(next).finally(()=>{inFlight.delete(task);});inFlight.add(task);}); });
   }
 
   route('get', '/api/v1/health', async (_request, response) => {
@@ -214,7 +222,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   });
   route('get','/api/v1/operations',async(request,response)=>{
     const repo=await repository(request);const ownJobs=await jobs.list(repo);
-    return json(response,{application:'Open Field Engineer',version:'0.2.0',architecture:'client/server',generatedAt:new Date().toISOString(),node:process.version,credentialStorage:'Server AES-256-GCM',database:'PostgreSQL / row-level workspace isolation',jobs:ownJobs.reduce<Record<string,number>>((counts,job)=>({...counts,[job.status]:(counts[job.status]??0)+1}),{}),runtime:logs.runtime(),logging:logs.health(),recovery:['Use a request ID to correlate only your own scoped operational metadata.','Inspect durable task outcomes before retrying an external action.','Reconcile only expired/interrupted work; recovery never replays running effects.','Ask the trusted operator to repair private log/data storage or database admission if unavailable.'],coverage:'Counts cover this user most recent 100 tasks. No credentials, source text, customer records, environment values or endpoint configuration are included.'});
+    return json(response,{application:'Open Field Engineer',version:'0.2.0',architecture:'client/server',generatedAt:new Date().toISOString(),node:process.version,credentialStorage:'Server AES-256-GCM',database:'PostgreSQL / row-level workspace isolation',jobs:ownJobs.reduce<Record<string,number>>((counts,job)=>({...counts,[job.status]:(counts[job.status]??0)+1}),{}),runtime:logs.runtime(),logging:logs.health(),storage:storage.status(),recovery:['Use a request ID to correlate only your own scoped operational metadata.','Inspect durable task outcomes before retrying an external action.','Reconcile only expired/interrupted work; recovery never replays running effects.','Whole-state encrypted backup/restore belongs to the separately authenticated local operator console, never ordinary workspace HTTP.','Ask the trusted operator to repair private log/data storage or database admission if unavailable.'],coverage:'Counts cover this user most recent 100 tasks. No credentials, source text, customer records, environment values or endpoint configuration are included.'});
   });
   route('get','/api/v1/offline-snapshot',async(request,response)=>{
     const input=z.object({accountId:z.uuid().optional(),documentIds:z.string().max(800).optional()}).strict().parse(request.query);
@@ -678,9 +686,10 @@ export async function createApplication(config: ServerConfig, database = new Dat
         if (!closed) { response.write('event: disconnected\ndata: {}\n\n'); response.end(); }
       } finally { polling = false; }
     };
-    const interval = setInterval(() => { void poll(); }, 1500);
+    const interval = setInterval(() => { const task=poll().finally(()=>{inFlight.delete(task);});inFlight.add(task); }, 1500);
     interval.unref();
-    request.once('close', () => { closed = true; clearInterval(interval); });
+    const close=()=>{closed=true;clearInterval(interval);closeStreams.delete(close);if(!response.writableEnded)response.end();};closeStreams.add(close);
+    request.once('close',close);
     await poll();
   });
   route('get', '/api/v1/workspace/export', async (request, response) => {
@@ -715,8 +724,10 @@ export async function createApplication(config: ServerConfig, database = new Dat
     if (status === 429) response.setHeader('Retry-After', '60');
     response.status(status).json({ ok: false, error: { ...value, requestId: response.locals.requestId } });
   });
+  storage.watch(async error=>{draining=true;withOperationalContext({logger:logs},()=>logFailure('Encrypted storage admission',error));await scheduler.stop();await jobs.shutdown();});
+  let closing:Promise<void>|undefined;
   return {
     app, auth, oidc, jobs, scheduler, database, config,logs,
-    close: async () => { try{await scheduler.stop();await jobs.shutdown();}finally{try{await logs.record({event:'runtime.stopped',level:'info',code:'OFE_RUNTIME_STOP',category:'Runtime'});await logs.flush();}finally{await database.close();}} },
+    close: () => closing??=(async()=>{draining=true;storage.stop();for(const close of closeStreams)close();try{await scheduler.stop();await jobs.shutdown(true);await Promise.allSettled([...inFlight]);}finally{try{await logs.record({event:'runtime.stopped',level:'info',code:'OFE_RUNTIME_STOP',category:'Runtime'});await logs.flush();}finally{await database.close();}}})(),
   };
 }

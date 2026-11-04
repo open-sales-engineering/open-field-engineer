@@ -4,12 +4,13 @@ import pg from 'pg';
 import { z } from 'zod';
 import { readConfig } from './config.js';
 
-export async function migrate(connectionString: string, runtimePassword?: string, rollback = false): Promise<void> {
+export async function migrate(connectionString: string, runtimePassword?: string, rollback = false,protection?:{installationId:string;fingerprint:string}): Promise<void> {
   const pool = new pg.Pool({ connectionString, max: 1, connectionTimeoutMillis: 5000 });
   let client:pg.PoolClient;
   try{client=await pool.connect();}catch(error){await pool.end();throw error;}
   try {
     await client.query("SELECT pg_advisory_lock(426117, 1)");
+    if(!(await client.query('SELECT pg_try_advisory_lock(426117,9001) AS admitted')).rows[0]?.admitted)throw new Error('Stop this database application runtimes before trusted maintenance; their lifetime fences are still active.');
     const owner=await client.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user');
     if(!owner.rows[0]?.rolsuper&&!owner.rows[0]?.rolbypassrls)throw new Error('Use a trusted BYPASSRLS migration owner for the minimal background-worker routing functions. Never use that role for the HTTP server.');
     if(runtimePassword){
@@ -50,18 +51,26 @@ export async function migrate(connectionString: string, runtimePassword?: string
       await client.query('GRANT USAGE ON SCHEMA public TO ofe_app');
       await client.query('GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO ofe_app');
       await client.query('REVOKE ALL ON schema_migrations FROM ofe_app');
+      if((await client.query("SELECT to_regclass('public.installation_protection') AS table_name")).rows[0]?.table_name)await client.query('REVOKE INSERT,UPDATE,DELETE ON installation_protection FROM ofe_app');
       await client.query('GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO ofe_app');
     }
+    if(!rollback&&protection){
+      z.object({installationId:z.uuid(),fingerprint:z.string().regex(/^[a-f0-9]{64}$/)}).parse(protection);
+      const current=(await client.query('SELECT * FROM installation_protection WHERE singleton')).rows[0];
+      if(current?.protected&&(current.installation_id!==protection.installationId||current.signer_fingerprint!==protection.fingerprint))throw new Error('The existing database belongs to a different protected installation/operator.');
+      await client.query('UPDATE installation_protection SET installation_id=$1,protected=true,signer_fingerprint=$2 WHERE singleton',[protection.installationId,protection.fingerprint]);
+    }
   } finally {
-    try{await client.query('SELECT pg_advisory_unlock(426117, 1)');}
+    try{await client.query('SELECT pg_advisory_unlock_all()');}
     finally{client.release();await pool.end();}
   }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const config = readConfig();
+  const config = readConfig(process.env,true);
   try {
-    await migrate(config.MIGRATION_DATABASE_URL ?? config.DATABASE_URL, config.OFE_RUNTIME_DB_PASSWORD, process.argv.includes('--down'));
+    if(Boolean(config.OFE_PROTECTED_INSTALLATION_ID)!==Boolean(config.OFE_STORAGE_SIGNER_SHA256))throw new Error('Both protected installation identity fields are required.');
+    await migrate(config.MIGRATION_DATABASE_URL ?? config.DATABASE_URL, config.OFE_RUNTIME_DB_PASSWORD, process.argv.includes('--down'),config.OFE_PROTECTED_INSTALLATION_ID&&config.OFE_STORAGE_SIGNER_SHA256?{installationId:config.OFE_PROTECTED_INSTALLATION_ID,fingerprint:config.OFE_STORAGE_SIGNER_SHA256}:undefined);
   } catch {
     console.error('[OFE_MIGRATION] Database migration failed. Verify the migration connection, runtime role and migration checksums.');
     process.exitCode = 1;

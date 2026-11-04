@@ -17,6 +17,7 @@
     "db:migrate": "node --env-file-if-exists=.env.local --import tsx apps/server/src/migrate.ts",
     "server": "node --env-file-if-exists=.env.local apps/server/dist/index.js",
     "server:dev": "node --env-file-if-exists=.env.local --import tsx apps/server/src/index.ts",
+    "operator": "node apps/server/dist/operator.js",
     "postinstall": "patch-package",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/server/tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json && tsc --noEmit -p apps/desktop/tsconfig.json",
     "lint": "eslint . --max-warnings=0",

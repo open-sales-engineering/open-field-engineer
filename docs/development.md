@@ -24,6 +24,7 @@ committed npm lockfile and a dedicated local PostgreSQL installation.
 | `npm run desktop` | Open the built thin Electron client |
 | `npm run package` | Build and package the desktop client for the host OS |
 | `npm run package:built` | Package existing build outputs without rebuilding |
+| `npm run operator -- --config /srv/ofe-encrypted/operator.json` | Explicit root/Linux protected-storage console; never run against laptop storage |
 
 The browser and desktop tests require a preceding production build. They create
 temporary profiles, files, real disposable PostgreSQL databases, and loopback
@@ -77,6 +78,7 @@ OFE_CAPTURE_UI_GALLERY=1 npm run test:browser -- tests/browser/ui-gallery.spec.t
 OFE_CAPTURE_NATIVE_GALLERY=1 npm run test:desktop -- tests/desktop/native-files.spec.ts
 OFE_CAPTURE_NATIVE_CUSTODY=1 npm run test:desktop -- tests/desktop/custody.spec.ts
 OFE_CAPTURE_UPDATES_GALLERY=1 npm run test:browser -- tests/browser/native-updates.spec.ts
+OFE_CAPTURE_OPERATOR_GALLERY=1 npm run test:browser -- tests/browser/operator-recovery.spec.ts
 node scripts/build-coverage-report.mjs
 ```
 
@@ -103,6 +105,10 @@ The update capture adds two browser views driven by the actual TUF verifier and
 an explicitly synthetic native OS bridge. It does not certify signing,
 notarization or an actual installer run and does not increase native capture
 counts. Run it at that same committed snapshot.
+The operator capture adds three production-console views with real encrypted
+file recovery and explicitly synthetic Linux/Compose adapters. It is a
+separate privileged local destination, not a normal workspace route or proof
+of a live encrypted host.
 
 ## Database changes
 
@@ -180,5 +186,8 @@ development packaging. See [signed updates](native-signed-updates.md).
 
 For the server, build the Compose image with `--no-cache` before starting the
 migration/API services. The image prunes development dependencies; the runtime
-uses the non-root Node user. Keep PostgreSQL, files and the master key backed up
-separately. Do not give the HTTP process migration administrator credentials.
+uses the non-root Node user. Conventional deployments need their own coherent
+PostgreSQL/file/key backups. The optional [Linux/LUKS operator
+profile](operator-storage-recovery.md) enforces protected mounts and real
+whole-state encrypted recovery in a separate process. Never give the HTTP
+process migration administrator credentials.

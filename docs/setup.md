@@ -27,6 +27,10 @@ separate temporary databases and never clear the development database.
 
 ## Container deployment
 
+For an enforced encrypted-storage/full-recovery installation, use the separate
+[Linux/LUKS operator profile](operator-storage-recovery.md). The conventional
+development Compose setup below does not prove whole-volume encryption.
+
 Generate configuration as above, then:
 
 ```sh

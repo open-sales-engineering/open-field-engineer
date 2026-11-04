@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open Field Engineer operator recovery</title><link rel="stylesheet" href="/operator.css"><script type="module" src="/operator.js"></script></head>
+<body><main>
+<header><p class="eyebrow">Open Field Engineer / privileged local operator</p><h1>Encrypted storage and whole-state recovery</h1><p>This console is separate from workspace accounts. It can access every owner's database and files. Keep its port private and use only a trusted local terminal or authenticated SSH tunnel.</p></header>
+<p id="error" role="alert" hidden></p><p id="progress" role="status" aria-live="polite">Checking the operator session.</p>
+<section id="login"><h2>Operator sign-in</h2><form id="login-form"><label>One-time terminal token<input id="token" type="password" required autocomplete="off" minlength="32" maxlength="200"></label><button type="submit">Sign in to local operator console</button></form></section>
+<section id="workspace" hidden>
+<div class="heading"><h2>Dedicated deployment</h2><button id="refresh" type="button">Refresh verified storage status</button></div>
+<dl id="status"></dl><p id="outcome" class="notice"></p>
+<p class="help">Storage must be an already provisioned pinned LUKS2/ext4 mount with nodev/nosuid/noexec and no nested filesystems. This app never formats disks or mounts a filesystem. Loss of fresh signed storage proof fences normal server work, without an unencrypted fallback.</p>
+<div class="actions">
+<button type="button" data-action="initialize">Review new protected installation</button>
+<button type="button" data-action="start">Review protected service start</button>
+<button type="button" data-action="stop">Review deployment stop</button>
+<button type="button" data-action="backup">Review whole-state encrypted backup</button>
+<button type="button" data-action="activate">Review quarantined recovery activation</button>
+</div>
+<section><h2>Encrypted full-state archives</h2><p>Archives include the entire stopped PostgreSQL cluster, every server-owned document/private ledger, configuration, original keys and UID/GID ownership. They are not workspace/core JSON exports. Keep independent passphrases and encrypted copies outside the live storage failure boundary.</p><label for="backup">Exact encrypted archive</label><select id="backup"><option value="">No archive selected</option></select><div class="actions"><button type="button" data-action="restore">Review isolated whole-state restore</button><a id="download" hidden>Download selected encrypted archive</a></div><p id="limits" class="help"></p></section>
+<section id="plan" class="plan" hidden aria-labelledby="plan-heading"><h2 id="plan-heading">Exact operator action preview</h2><dl id="plan-details"></dl><ol id="effects"></ol>
+<form id="execute-form">
+<label id="passphrase-label" hidden>Independent backup passphrase<input id="passphrase" type="password" autocomplete="off" minlength="16" maxlength="1024"></label>
+<label id="source-label" class="check" hidden><input id="source-fenced" type="checkbox">I have fenced the original server and isolated this recovery target. I will review disabled schedules, invalidated sessions and uncertain external actions before a separate normal-service start.</label>
+<label>Type the exact confirmation shown above<input id="confirmation" required autocomplete="off" maxlength="200"></label>
+<div class="actions"><button id="execute" type="submit">Execute this exact reviewed action</button><button id="cancel-plan" type="button">Discard this preview</button></div>
+</form></section>
+<p class="help">Actions are single-use, version guarded and durable about uncertain outcomes. Backup/restore leaves services stopped. Restore retains the prior generation and starts only network-isolated PostgreSQL to quarantine sessions, OAuth, approvals, jobs and schedules. Activation does not start normal HTTP or external work.</p>
+</section></main></body></html>

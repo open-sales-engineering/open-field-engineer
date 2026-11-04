@@ -384,10 +384,11 @@ export class JobService {
       else running.harness.invalidateConnector(id);
     }
   }
-  async shutdown() {
+  async shutdown(drain=false) {
     this.shuttingDown = true;
     for (const running of this.running.values()) running.harness.cancelAll();
     const deadline = Date.now() + 10_000;
     while (this.executions.size && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+    if(drain)await Promise.allSettled([...this.executions]);
   }
 }
