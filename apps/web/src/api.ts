@@ -135,6 +135,12 @@ export class HttpClient implements FieldClient {
     anchor.href = url; anchor.download = filename; anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  downloadBytes(filename:string,bytes:Uint8Array,type:string){
+    const data=new Uint8Array(bytes);
+    const url=URL.createObjectURL(new Blob([data.buffer],{type}));
+    const anchor=document.createElement('a');anchor.href=url;anchor.download=filename;anchor.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
   async exportWorkspace(): Promise<Result<boolean>> {
     const result = await this.request('/workspace/export', z.object({
       format: z.literal('open-field-engineer-workspace'), schemaVersion: z.number(), exportedAt: z.string(), workspace: appStateSchema.shape.workspace,

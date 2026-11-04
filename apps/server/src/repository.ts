@@ -12,6 +12,8 @@ import { Database, requireWrite, type Principal } from './database.js';
 import { SecretBox } from './cryptography.js';
 import { OperationError } from './errors.js';
 import type { ServerConfig } from './config.js';
+import {CatalogService} from './catalog.js';
+import {catalogRecordSchema} from '@ofe/contracts/domain';
 
 const configRowSchema = z.object({
   id: z.uuid(), kind: z.enum(['provider', 'connector']), body: z.unknown(),
@@ -100,8 +102,28 @@ export class WorkspaceRepository {
         case 'save-account': {
           const account=accountSchema.parse(record);
           const before=previous.rowCount?accountSchema.parse(previousBody):undefined;
+          if(account.customStatusId){
+            const status=await client.query("SELECT body FROM workspace_catalog WHERE workspace_id=$1 AND id=$2 AND kind='status'",[this.principal.workspaceId,account.customStatusId]);
+            if(!status.rowCount)throw new OperationError('OFE_ACCOUNT_STATUS','The custom status is unavailable in this workspace.',409);
+            account.status=z.object({semanticStatus:accountSchema.shape.status.unwrap()}).parse(status.rows[0]?.body).semanticStatus;
+          }
           if(account.commercial&&!isDeepStrictEqual(account.commercial,before?.commercial))throw new OperationError('OFE_CRM_VERIFICATION','Commercial verification snapshots can only be applied from reviewed source evidence.',403);
           if(account.commercial&&account.crm?.accountId!==account.commercial.accountId)account.commercial=undefined;
+          for(const[category,response]of Object.entries(account.competitorResponses??{})){
+            if(response.status!=='selected')continue;
+            for(const id of response.competitorIds){
+              const competitor=await client.query("SELECT body FROM workspace_catalog WHERE workspace_id=$1 AND id=$2 AND kind='competitor'",[this.principal.workspaceId,id]);
+              if(!competitor.rowCount||(competitor.rows[0]?.body.category||'General')!==category)throw new OperationError('OFE_COMPETITOR_CATEGORY','A selected competitor must belong to the stated category in this workspace.',409);
+            }
+          }
+          if(mutation.competitorResponses){
+            const catalog=(await client.query("SELECT id,body FROM workspace_catalog WHERE workspace_id=$1 AND kind='competitor'",[this.principal.workspaceId])).rows;
+            const categories=new Set(Object.keys(mutation.competitorResponses));
+            account.competitorIds=[...new Set([
+              ...account.competitorIds?.filter(id=>!catalog.some(row=>row.id===id&&categories.has(row.body.category||'General')))??[],
+              ...Object.values(mutation.competitorResponses).flatMap(response=>response.status==='selected'?response.competitorIds:[]),
+            ])];
+          }
           if(account.crm?.verifiedAt&&(!before?.crm?.verifiedAt||account.crm.verifiedAt!==before.crm.verifiedAt||
             account.crm.accountId!==before.crm.accountId||account.crm.connectorId!==before.crm.connectorId||
             account.annualRevenue!==before.annualRevenue||account.currency!==before.currency)){
@@ -136,7 +158,9 @@ export class WorkspaceRepository {
             const doc=await client.query('SELECT 1 FROM workspace_documents WHERE workspace_id=$1 AND id=$2 AND (account_id=$3 OR account_id IS NULL)',[this.principal.workspaceId,documentId,call.accountId]);
             if(!doc.rowCount)throw new OperationError('OFE_DOCUMENT_SCOPE','The linked document belongs to a different account or workspace.',409);
           }
-          await this.entry(client,'engagement',call);break;
+          await this.entry(client,'engagement',call);
+          if(call.date)await new CatalogService(this).assignActivityWith(client,call.accountId,call.date);
+          break;
         }
         case 'save-task': await this.entry(client, 'task', taskSchema.parse(record)); break;
         case 'save-artifact': {
@@ -263,7 +287,7 @@ export class WorkspaceRepository {
       const keys = await client.query('SELECT owner_id,slot FROM credentials WHERE workspace_id=$1 AND user_id=$2', [this.principal.workspaceId, this.principal.user.id]);
       const present = new Set(keys.rows.map((row) => `${row.owner_id}:${row.slot}`));
       const catalogRows=await client.query('SELECT id,kind,body AS data,version FROM workspace_catalog WHERE workspace_id=$1 ORDER BY created_at,id',[this.principal.workspaceId]);
-      const catalog=z.array(z.object({id:z.uuid(),kind:z.enum(['period','executive','territory','topic','competitor','partner']),data:z.record(z.string(),z.unknown()),version:z.number().int().positive()})).parse(catalogRows.rows);
+      const catalog=z.array(catalogRecordSchema).parse(catalogRows.rows);
       const hasKey = (item: ProviderConfig | ConnectorConfig) => {
         if(item.kind==='calendar-google'||item.kind==='calendar-outlook')return present.has(`${item.id}:calendar-tokens`);
         if (item.kind === 'mcp' && item.authMode === 'oauth') return present.has(`${item.id}:oauth-tokens`);

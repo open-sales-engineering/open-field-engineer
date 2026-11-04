@@ -60,6 +60,7 @@ export class IntegrationWorkflowService{
           ...(candidate.annualRevenue!==undefined&&candidate.currency?{annualRevenue:candidate.annualRevenue,currency:candidate.currency}:{}),
           ...(candidate.website?{website:candidate.website}:{}),
           crm:{connectorId:row.connector_id,accountId:candidate.accountId,accountUrl:candidate.accountUrl,verifiedAt:new Date().toISOString()},
+          commercial:account.crm?.connectorId===row.connector_id&&account.crm.accountId===candidate.accountId?account.commercial:undefined,
           updatedAt:new Date().toISOString(),
         });
         await client.query('UPDATE accounts SET body=$3,updated_at=now() WHERE workspace_id=$1 AND id=$2',[this.repository.principal.workspaceId,row.account_id,updated]);

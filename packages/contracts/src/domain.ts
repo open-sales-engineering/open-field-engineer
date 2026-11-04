@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import {accountStatusSchema} from './index.js';
 export * from './discovery.js';
+export * from './customer-data.js';
 
 const id = z.uuid();
 const title = z.string().trim().min(1).max(200);
@@ -59,14 +61,15 @@ export type CareerRecord = z.infer<typeof careerRecordSchema>;
 export interface CareerState { records: CareerRecord[]; revision?:number }
 export const careerStateSchema = z.object({records:z.array(careerRecordSchema),revision:z.number().int().nonnegative().default(0)});
 export const careerReviewSchema = z.object({expectedVersion:z.number().int().positive(),action:z.enum(['apply','discard']),content:text.optional()}).strict();
-export const catalogKindSchema=z.enum(['period','executive','territory','topic','competitor','partner']);
+export const catalogKindSchema=z.enum(['period','executive','territory','topic','competitor','partner','status']);
 export const catalogFields={
   period:z.object({label:title,type:z.enum(['year','half','quarter']),start:z.iso.date(),end:z.iso.date(),parentId:id.optional()}),
   executive:z.object({name:title,email:z.union([z.literal(''),z.email()]),territoryId:id.optional(),active:z.boolean()}),
   territory:z.object({name:title}),
   topic:z.object({name:title,description:z.string().max(4000)}),
-  competitor:z.object({name:title,category:z.string().max(100),tier:z.number().int().min(1).max(10).optional()}),
+  competitor:z.object({name:title,category:z.string().max(100),tier:z.number().int().min(1).max(10).optional(),aliases:z.array(title).max(30).optional()}),
   partner:z.object({name:title,website:z.union([z.literal(''),z.url()])}),
+  status:z.object({name:title,semanticStatus:accountStatusSchema}),
 } as const;
 export const catalogRecordSchema=z.object({id,kind:catalogKindSchema,data:z.record(z.string(),z.unknown()),version:z.number().int().positive()});
 export const catalogMutationSchema=z.object({id:id.optional(),kind:catalogKindSchema,data:z.record(z.string(),z.unknown()),expectedVersion:z.number().int().positive().optional()}).strict();

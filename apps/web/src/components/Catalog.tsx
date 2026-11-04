@@ -9,7 +9,7 @@ import {Modal} from './Modal';
 import {today} from '../lib';
 
 type Kind=CatalogRecord['kind'];
-const kinds=['period','executive','territory','topic','competitor','partner'] as const;
+const kinds=['period','executive','territory','topic','competitor','partner','status'] as const;
 export function Catalog({state,onChange}:{state:AppState;onChange(state:AppState):void}){
   const [kind,setKind]=useState<Kind>('period');
   const [editing,setEditing]=useState<{record?:CatalogRecord}>();
@@ -27,8 +27,9 @@ export function Catalog({state,onChange}:{state:AppState;onChange(state:AppState
     }
     if(kind==='executive')data={name:text('name'),email:text('email'),territoryId:text('territoryId')||undefined,active:form.get('active')==='on'};
     else if(kind==='topic')data={name:text('name'),description:text('description')};
-    else if(kind==='competitor')data={name:text('name'),category:text('category'),tier:text('tier')?Number(text('tier')):undefined};
+    else if(kind==='competitor')data={name:text('name'),category:text('category'),tier:text('tier')?Number(text('tier')):undefined,aliases:text('aliases').split('\n').map(value=>value.trim()).filter(Boolean)};
     else if(kind==='partner')data={name:text('name'),website:text('website')};
+    else if(kind==='status')data={name:text('name'),semanticStatus:text('semanticStatus')};
     else data={name:text('name')};
     const parsed=catalogFields[kind].safeParse(data);
     if(!parsed.success){setError(parsed.error.issues.map((issue)=>issue.message).join(' '));return;}
@@ -55,6 +56,8 @@ export function Catalog({state,onChange}:{state:AppState;onChange(state:AppState
       {kind==='executive'&&<><label>Email<input name="email" type="email" defaultValue={value('email')}/></label><label>Territory<select name="territoryId" defaultValue={value('territoryId')}><option value="">No territory</option>{state.catalog.filter((row)=>row.kind==='territory').map((row)=><option key={row.id} value={row.id}>{String(row.data.name)}</option>)}</select></label><label className="check-label"><input type="checkbox" name="active" defaultChecked={data?.active!==false}/>Active executive</label></>}
       {kind==='topic'&&<label>Description<textarea name="description" rows={3} maxLength={4000} defaultValue={value('description')}/></label>}
       {kind==='competitor'&&<><label>Category<input name="category" maxLength={100} defaultValue={value('category')}/></label><label>Tier (optional)<input type="number" name="tier" min={1} max={10} defaultValue={typeof data?.tier==='number'?data.tier:''}/></label></>}
+      {kind==='competitor'&&<label>Exact matching aliases (one per line)<textarea name="aliases" rows={3} defaultValue={Array.isArray(data?.aliases)?data.aliases.join('\n'):''}/></label>}
+      {kind==='status'&&<label>Lifecycle meaning<select name="semanticStatus" defaultValue={value('semanticStatus')||'draft'}>{catalogFields.status.shape.semanticStatus.options.map(status=><option key={status}>{status}</option>)}</select><span className="help">The custom name is displayed while rollover and reporting retain this neutral lifecycle meaning.</span></label>}
       {kind==='partner'&&<label>Website<input type="url" name="website" defaultValue={value('website')}/></label>}
       <footer className="modal-footer"><button className="button secondary" type="button" onClick={()=>setEditing(undefined)} disabled={busy}>Cancel</button><button className="button" type="submit" disabled={busy}>{busy?'Saving...':'Save catalog'}</button></footer>
     </form></Modal>}

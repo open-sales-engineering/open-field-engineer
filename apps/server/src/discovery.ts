@@ -13,6 +13,7 @@ import {sourceField} from './source-fields.js';
 import {CredentialResolver} from './credentials.js';
 import {openExternalTools} from './connectors.js';
 import {resolveInvocation,type ExposedTool} from './context.js';
+import {CatalogService} from './catalog.js';
 
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const normalize=(value:string)=>value.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
@@ -181,6 +182,7 @@ export class DiscoveryService{
           if(!decision.allowSameDay&&(await client.query("SELECT 1 FROM entries WHERE workspace_id=$1 AND kind='engagement' AND account_id=$2 AND body->>'date'=$3 LIMIT 1",[this.repository.principal.workspaceId,account!.id,day])).rowCount)throw new OperationError('OFE_CALL_DUPLICATE','This customer already has a call on that day. Review it or explicitly allow a separate same-day call.',409);
           const body=engagementSchema.parse({id:targetId,accountId:account!.id,title:record.title,kind:'discovery',date:day,status:Date.parse(record.occurredAt)>Date.now()?'scheduled':'completed',notes:record.content,durationMinutes:Math.min(1440,Math.round((Date.parse(record.end!)-Date.parse(record.occurredAt))/60000)),attendees:record.participants.map(email=>({name:email,email})),meetingUrl:record.url,createdAt:now,updatedAt:now});
           await client.query("INSERT INTO entries(workspace_id,id,kind,account_id,body,created_by) VALUES($1,$2,'engagement',$3,$4,$5)",[this.repository.principal.workspaceId,targetId,account!.id,body,this.repository.principal.user.id]);
+          await new CatalogService(this.repository).assignActivityWith(client,account!.id,day);
         }else if(profile.purpose==='transcript'||profile.purpose==='call-intelligence'){
           if(!profile.callId)throw new OperationError('OFE_SOURCE_CALL','Select a saved call before attaching remote transcript evidence.');
           const calls=await client.query("SELECT body FROM entries WHERE workspace_id=$1 AND id=$2 AND kind='engagement' AND account_id=$3 FOR UPDATE",[this.repository.principal.workspaceId,profile.callId,account!.id]);

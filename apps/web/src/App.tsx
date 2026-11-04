@@ -10,8 +10,7 @@ import {CallWorkspace} from './components/CallWorkspace';
 import {Followups,Feedback} from './components/TranscriptOutputs';
 import { Assistant, type ActiveAssistantRun } from './components/Assistant';
 import { Modal } from './components/Modal';
-import { RecordEditor, type RecordDraft } from './components/RecordEditor';
-import { Settings } from './components/Settings';
+import type {RecordDraft} from './components/RecordEditor';
 import { AccountsView, Dashboard, DraftsView, EngagementsView, PipelineView, TasksView, type ViewActions } from './components/WorkspaceViews';
 import {navigation,type Page} from './navigation';
 import {SidebarNavigation} from './components/SidebarNavigation';
@@ -30,6 +29,9 @@ const CfpSuggestions=lazy(()=>import('./components/CfpSuggestions'));
 const Tickets=lazy(()=>import('./components/Tickets'));
 const Demos=lazy(()=>import('./components/Demos'));
 const SourceDiscovery=lazy(()=>import('./components/SourceDiscovery'));
+const CustomerDataTools=lazy(()=>import('./components/CustomerDataTools'));
+const Settings=lazy(()=>import('./components/Settings').then(module=>({default:module.Settings})));
+const RecordEditor=lazy(()=>import('./components/RecordEditor').then(module=>({default:module.RecordEditor})));
 type Confirmation =
   | { kind: 'record'; entity: Entity; id: string; label: string }
   | { kind: 'provider' | 'connector'; id: string; label: string };
@@ -316,7 +318,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
       <main id="main-content" tabIndex={-1}>
         {page === 'overview' && <Dashboard workspace={workspace} accountId={accountId} actions={actions} />}
         {page === 'career' && <Suspense fallback={<p role="status">Loading private Career workspace...</p>}><Career state={state} onOpenLink={actions.openLink}/></Suspense>}
-        {page === 'accounts' && <AccountsView accounts={workspace.accounts} catalog={state.catalog} selectedId={accountId} actions={actions} />}
+        {page === 'accounts' && <><Suspense fallback={<p role="status">Loading customer import/export...</p>}><CustomerDataTools state={state} onChange={applyState}/></Suspense><AccountsView accounts={workspace.accounts} catalog={state.catalog} selectedId={accountId} actions={actions} /></>}
         {page === 'pipeline' && <PipelineView opportunities={scope(workspace.opportunities)} accounts={workspace.accounts} actions={actions} />}
         {page === 'engagements' && <EngagementsView engagements={scope(workspace.engagements)} accounts={workspace.accounts} actions={actions} />}
         {page==='demos'&&<Suspense fallback={<p role="status">Loading demo registry...</p>}><Demos key={`${accountId??'all'}:${demoCallId??'all'}`} state={state} accountId={accountId} callId={demoCallId} onChange={applyState} onCustomer={id=>{if(active&&id!==accountId){setNotice({error:true,message:'Finish or cancel research before changing its customer scope.'});return;}selectAccount(id);setPage('accounts');}} onCall={actions.callWorkspace} onOpenLink={actions.openLink} onClearCall={()=>setDemoCallId(undefined)}/></Suspense>}
@@ -342,7 +344,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
           }}
           setThread={(id) => { setThreadId(id); }} setPlaybook={setPlaybookId} setPrompt={setPrompt} setConnectorIds={setConnectorIds}
           run={() => { void runAssistant(); }} cancel={() => { void cancelRun(); }} configure={() => setPage('settings')} openLink={actions.openLink} />}
-        {page === 'settings' && <Settings state={state} actions={{
+        {page === 'settings' && <Suspense fallback={<p role="status">Loading settings...</p>}><Settings state={state} actions={{
           saveProvider, saveConnector,applyState,
           removeProvider: (id) => { setConfirmError(''); setConfirmation({ kind: 'provider', id, label: state.providers.find((provider) => provider.id === id)?.label ?? 'Provider' }); },
           removeConnector: (id) => { setConfirmError(''); setConfirmation({ kind: 'connector', id, label: state.connectors.find((connector) => connector.id === id)?.label ?? 'Connector' }); },
@@ -357,10 +359,10 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
           invite: (email, role) => client.invite(email, role),
           linkSso: () => { void client.startSso(undefined, true).then((result) => { if (result.ok) location.assign(result.value.url); else report(result); }); },
           exportWorkspace: () => { void clientRequest(() => api.exportWorkspace()).then((result) => report(result, result.ok && result.value ? 'Core workspace exported without credentials.' : 'Export cancelled.')); },
-        }} />}
+        }} /></Suspense>}
       </main>
     </div>
-    {editor && <RecordEditor draft={editor} accounts={workspace.accounts} catalog={state.catalog} accountId={accountId} onSave={mutate} onClose={() => setEditor(undefined)} />}
+    {editor && <Suspense fallback={<p role="status">Opening record editor...</p>}><RecordEditor draft={editor} accounts={workspace.accounts} catalog={state.catalog} accountId={accountId} onSave={mutate} onClose={() => setEditor(undefined)} /></Suspense>}
     {enrichment&&<CrmEnrichment account={enrichment} state={state} onChange={applyState} onClose={()=>setEnrichment(undefined)}/>}
     {callWorkspace&&<CallWorkspace call={callWorkspace} state={state} onChange={applyState} onClose={()=>setCallWorkspace(undefined)} onDemos={()=>actions.demos(callWorkspace.accountId,callWorkspace.id)}/>}
     {confirmation && <Modal title={`Delete ${confirmation.label}?`} onClose={() => setConfirmation(undefined)} busy={confirmBusy}>

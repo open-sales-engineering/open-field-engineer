@@ -10,6 +10,7 @@ import {requestCompletion} from './providers.js';
 import {CredentialResolver} from './credentials.js';
 import {CustomizationService} from './customization.js';
 import {MemoryService} from './memory.js';
+import {csvCell} from './spreadsheet.js';
 
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const citedAnswer=z.object({answer:z.string().min(1).max(40_000),citations:z.array(z.object({sourceId:z.uuid(),quote:z.string().min(12).max(4000)})).max(30)});
@@ -146,8 +147,7 @@ export class RfiService{
   async export(documentId:string){
     const state=await this.list();const document=state.documents.find((row)=>row.id===documentId);if(!document)throw new OperationError('OFE_NOT_FOUND','RFI document not found.',404);
     const questions=state.questions.filter((row)=>row.documentId===documentId);
-    const cell=(value:string)=>`"${(/^[=+\-@\t\r]/.test(value)?`'${value}`:value).replaceAll('"','""')}"`;
-    return{title:document.title,csv:[['Question','Category','Answer','Status','Source IDs'],...questions.map((row)=>[row.question,row.category,row.answer,row.status,row.sourceIds.join(';')])].map((row)=>row.map(cell).join(',')).join('\r\n'),markdown:`# ${document.title}\n\n${questions.map((row)=>`## ${row.question}\n\n${row.answer||'Unanswered'}\n\nStatus: ${row.status}\nSources: ${row.sourceIds.join(', ')||'None'}`).join('\n\n')}`};
+    return{title:document.title,csv:[['Question','Category','Answer','Status','Source IDs'],...questions.map((row)=>[row.question,row.category,row.answer,row.status,row.sourceIds.join(';')])].map((row)=>row.map(csvCell).join(',')).join('\r\n'),markdown:`# ${document.title}\n\n${questions.map((row)=>`## ${row.question}\n\n${row.answer||'Unanswered'}\n\nStatus: ${row.status}\nSources: ${row.sourceIds.join(', ')||'None'}`).join('\n\n')}`};
   }
 }
 export class RfiRunner{

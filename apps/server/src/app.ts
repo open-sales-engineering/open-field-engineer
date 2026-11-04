@@ -36,6 +36,7 @@ import {memoryPurposeSchema} from '@ofe/contracts/domain';
 import {TicketService} from './tickets.js';
 import {DemoService} from './demos.js';
 import {DiscoveryService} from './discovery.js';
+import {CustomerDataService} from './customer-data.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -65,6 +66,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
     next();
   });
   app.use('/api/v1/rfi/imports',express.json({limit:'12mb',strict:true}));
+  app.use('/api/v1/customers/imports',express.json({limit:'12mb',strict:true}));
   app.use(express.json({ limit: '1mb', strict: true }));
   const sessionCookie = config.secureCookies ? '__Host-ofe_session' : 'ofe_session';
   const oauthCookie = config.secureCookies ? '__Host-ofe_oauth' : 'ofe_oauth';
@@ -146,6 +148,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('get', '/api/v1/state', async (request, response) => {
     const repo = await repository(request);
     await jobs.reconcile(repo);
+    if(repo.principal.role!=='viewer')await new CatalogService(repo).rollover();
     return json(response, await state(repo));
   });
   route('get','/api/v1/operations',async(request,response)=>{
@@ -153,6 +156,13 @@ export async function createApplication(config: ServerConfig, database = new Dat
     return json(response,{application:'Open Field Engineer',version:'0.2.0',architecture:'client/server',generatedAt:new Date().toISOString(),node:process.version,credentialStorage:'Server AES-256-GCM',database:'PostgreSQL / row-level workspace isolation',jobs:ownJobs.reduce<Record<string,number>>((counts,job)=>({...counts,[job.status]:(counts[job.status]??0)+1}),{}),coverage:'Counts cover this user’s most recent 100 tasks. No credentials, source text, customer records or endpoint configuration are included.'});
   });
   route('get','/api/v1/career',async(request,response)=>json(response,await new CareerService(await repository(request)).list()));
+  route('post','/api/v1/customers/imports/headers',async(request,response)=>json(response,await new CustomerDataService(await repository(request,true)).headers(request.body)));
+  route('post','/api/v1/customers/imports/previews',async(request,response)=>json(response,await new CustomerDataService(await repository(request,true)).preview(request.body),201));
+  route('get','/api/v1/customers/imports',async(request,response)=>json(response,await new CustomerDataService(await repository(request)).previews()));
+  route('post','/api/v1/customers/imports/:id/applications',async(request,response)=>{
+    const repo=await repository(request,true);await new CustomerDataService(repo).apply(idSchema.parse(request.params.id),request.body);return json(response,await state(repo));
+  });
+  route('get','/api/v1/customers/exports',async(request,response)=>json(response,await new CustomerDataService(await repository(request)).export(z.enum(['csv','xlsx']).parse(request.query.format))));
   route('get','/api/v1/career/exports/answers',async(request,response)=>json(response,await new CareerService(await repository(request)).exportAnswers(request.query.periodId?z.uuid().parse(request.query.periodId):undefined)));
   route('get','/api/v1/career/attribution',async(request,response)=>json(response,await new CareerService(await repository(request)).attribution()));
   route('get','/api/v1/discovery',async(request,response)=>json(response,await new DiscoveryService(await repository(request)).list()));

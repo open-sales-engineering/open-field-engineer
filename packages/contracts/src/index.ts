@@ -22,6 +22,7 @@ export const accountFields = z.object({
   website: z.union([z.literal(''), z.url().refine((value) => /^https?:\/\//.test(value), 'Use an HTTP or HTTPS website.')]),
   notes,
   status:accountStatusSchema.optional(),
+  customStatusId:idSchema.nullable().optional(),
   executiveId:idSchema.nullable().optional(),
   territoryId:idSchema.nullable().optional(),
   annualRevenue:z.number().finite().min(0).max(1e12).optional(),
@@ -32,6 +33,10 @@ export const accountFields = z.object({
   aliases:z.array(z.string().trim().min(1).max(200)).max(30).optional(),
   emailDomains:z.array(z.string().trim().toLowerCase().regex(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/)).max(30).optional(),
   competitorIds:z.array(idSchema).max(100).optional(),
+  competitorResponses:z.record(z.string().min(1).max(100).refine(value=>!['__proto__','prototype','constructor'].includes(value)),z.discriminatedUnion('status',[
+    z.object({status:z.literal('selected'),competitorIds:z.array(idSchema).min(1).max(100)}).strict(),
+    z.object({status:z.enum(['none','unknown','withheld'])}).strict(),
+  ])).optional(),
   partnerIds:z.array(idSchema).max(100).optional(),
   crm:z.object({connectorId:idSchema,accountId:z.string().max(200),accountUrl:z.url().optional(),verifiedAt:z.iso.datetime().optional()}).optional(),
   commercial:verifiedCommercialSchema.optional(),
@@ -285,7 +290,7 @@ export interface AppState {
 }
 export interface CatalogRecord {
   id:string;
-  kind:'period'|'executive'|'territory'|'topic'|'competitor'|'partner';
+  kind:'period'|'executive'|'territory'|'topic'|'competitor'|'partner'|'status';
   data:Record<string,unknown>;
   version:number;
 }
