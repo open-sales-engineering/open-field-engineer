@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-11-04T12:30:15.905Z",
+  "capturedAt": "2026-11-04T14:28:19.744Z",
   "synthetic": true,
   "liveExternalRequests": 0,
   "calendarTransport": "fixture-only",
@@ -1094,6 +1094,41 @@
       "title": "Actual parent-bound native source tasks complete before the private return snapshot, without old-cache substitution",
       "page": "daily",
       "file": "156-live-return-source-outcomes.png",
+      "kind": "panel"
+    },
+    {
+      "id": "chat-source-default",
+      "title": "Default semantic reviewed-capability planning with explicit/all/source-free controls",
+      "page": "assistant",
+      "file": "157-chat-source-default.png",
+      "kind": "view"
+    },
+    {
+      "id": "chat-source-plan",
+      "title": "Durable private semantic plan with actual selected capabilities, excluded scope and exact-call approval boundary",
+      "page": "assistant",
+      "file": "158-chat-source-plan.png",
+      "kind": "view"
+    },
+    {
+      "id": "model-capability-unknown",
+      "title": "Live catalog identity without fabricated reasoning support or automatic inference",
+      "page": "assistant",
+      "file": "159-model-capability-unknown.png",
+      "kind": "panel"
+    },
+    {
+      "id": "model-capability-consent",
+      "title": "Explicit bounded synthetic setting and invalid-value probe consent, without customer context or tools",
+      "page": "assistant",
+      "file": "160-model-capability-consent.png",
+      "kind": "panel"
+    },
+    {
+      "id": "model-capability-observed",
+      "title": "Private model-bound observed reasoning with real telemetry, parameter validation and independent expiry",
+      "page": "assistant",
+      "file": "161-model-capability-observed.png",
       "kind": "panel"
     }
   ]

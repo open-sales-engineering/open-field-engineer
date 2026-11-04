@@ -1,29 +1,29 @@
 # Functionality coverage and UI evidence
 
-Open Field Engineer 0.2.0 / code snapshot `6174ac21c834e9854cd06a7850368d3dbe925735`.
+Open Field Engineer 0.2.0 / code snapshot `cc9228e936b2afce3af3256fe938102f26d4d3c5`.
 Reference functional contract: local desktop reference 0.0.12, reviewed read-only.
 Generated 2026-11-04. This report is independently written in provider-neutral terms.
 
 ## Result
 
-**This is not 1:1 parity.** 178 full, 4 partial, 10 missing and 6 intentionally excluded capability bundles total **198** reference bundles. 14 independent enhancements are reported separately and do not inflate reference coverage.
+**This is not 1:1 parity.** 180 full, 2 partial, 10 missing and 6 intentionally excluded capability bundles total **198** reference bundles. 14 independent enhancements are reported separately and do not inflate reference coverage.
 
-The implementation assignment excludes **UX-02 (dashboard widget/layout customization)** in addition to the six organization-specific exclusions. Of the original 118 in-scope partial/missing bundles, 105 are now full and 13 remain partial/missing. The matrix states those remaining differences explicitly; generic connectors, fixture-only tenancy and visible menus are not completion claims.
+The implementation assignment excludes **UX-02 (dashboard widget/layout customization)** in addition to the six organization-specific exclusions. Of the original 118 in-scope partial/missing bundles, 107 are now full and 11 remain partial/missing. The matrix states those remaining differences explicitly; generic connectors, fixture-only tenancy and visible menus are not completion claims.
 
 | Classification | Count |
 | --- | ---: |
-| Full equivalents | 178 |
-| Partial foundations | 4 |
+| Full equivalents | 180 |
+| Partial foundations | 2 |
 | Missing equivalents | 10 |
 | Intentionally excluded assumptions | 6 |
 | Reference inventory total | 198 |
 | In-scope reference bundles | 191 |
 | Outside this assignment, still classified in the reference inventory | 1 |
 | Original in-scope gap bundles | 118 |
-| Resolved original gap bundles | 105 |
-| Remaining original gap bundles | 13 |
+| Resolved original gap bundles | 107 |
+| Remaining original gap bundles | 11 |
 | New/extended capabilities, separate from the denominator | 14 |
-| Captured UI surfaces | 156 |
+| Captured UI surfaces | 161 |
 | App destinations represented | 24 |
 
 ## Method and evidence limits
@@ -34,7 +34,7 @@ Each row counts one independently reviewable user outcome or closely related con
 
 The reference inventory covers its documented feature families and visible feature registry. It is not a certification of the reference build or a mathematically exhaustive count of all source functions. Private source text, identifiers, prompts and assets are not included. The independent app was inspected directly, including gaps where backend support has no equivalent UI.
 
-All 156 PNGs come from a running production web build with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. There were zero uncaught page errors and zero live external tenant requests. Calendar responses are transport fixtures, not a live vendor sign-in. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
+All 161 PNGs come from a running production web build with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. There were zero uncaught page errors and zero live external tenant requests. Calendar responses are transport fixtures, not a live vendor sign-in. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
 
 ## Neutrality check
 
@@ -44,7 +44,6 @@ First-party tracked source, documentation and generated report text were checked
 
 - Calls and transcripts: CALL-04 (Missing) Native editor launch and native attachment relinking.
 - Note Vault and call preparation: VLT-02 (Partial) Arbitrary local vault selection; VLT-07 (Missing) System/default/specialized note-editor launching.
-- Research chat and model controls: CHAT-02 (Partial) Relevant-source planning across configured integrations; CHAT-08 (Partial) Model and reasoning selection in the composer.
 - Desktop, data protection and operations: OPS-03 (Partial) Runtime/log diagnostics and support actions; OPS-05 (Missing) Whole business-database encryption at rest; OPS-06 (Missing) Local passphrase change, hint and single-use recovery kit; OPS-07 (Missing) Automatic lock on OS lock/suspend; OPS-08 (Missing) Tray, close-to-tray and launch-at-login preferences; OPS-10 (Missing) Recovery/offline startup mode; OPS-11 (Missing) Whole-state encrypted backup and restore UI; OPS-12 (Missing) Safer in-app updates and signed installer lifecycle.
 
 ## Coverage by family
@@ -65,7 +64,7 @@ First-party tracked source, documentation and generated report text were checked
 | Impact ledger, goals and weekly output | 9 | 0 | 0 | 0 | 9 |
 | Questionnaires and evidence-backed answers | 8 | 0 | 0 | 0 | 8 |
 | Persistent memory | 11 | 0 | 0 | 0 | 11 |
-| Research chat and model controls | 11 | 2 | 0 | 0 | 13 |
+| Research chat and model controls | 13 | 0 | 0 | 0 | 13 |
 | Events and analytics | 8 | 0 | 0 | 0 | 8 |
 | Personal reminders and scheduling | 10 | 0 | 0 | 0 | 10 |
 | Desktop, data protection and operations | 5 | 1 | 7 | 0 | 13 |
@@ -354,20 +353,20 @@ UI evidence: [memory-work](ui-evidence/screenshots/048-memory-work.png), [memory
 
 ## CHAT: Research chat and model controls
 
-Independent-app source evidence: `apps/server/src/harness.ts`, `apps/server/src/research.ts`, `apps/server/src/providers.ts`, `apps/server/src/app-help.ts`, `apps/server/src/portability.ts`, `packages/contracts/src/playbooks.ts`, `packages/contracts/src/intent.ts`, `apps/web/src/components/Assistant.tsx`.
+Independent-app source evidence: `apps/server/src/harness.ts`, `apps/server/src/source-planning.ts`, `apps/server/src/model-capabilities.ts`, `apps/server/src/research.ts`, `apps/server/src/providers.ts`, `apps/server/src/app-help.ts`, `apps/server/src/portability.ts`, `packages/contracts/src/playbooks.ts`, `packages/contracts/src/intent.ts`, `apps/web/src/components/Assistant.tsx`, `apps/web/src/components/ModelControls.tsx`.
 
-UI evidence: [chat](ui-evidence/screenshots/066-chat.png), [app-help](ui-evidence/screenshots/114-app-help.png), [server-tasks](ui-evidence/screenshots/069-server-tasks.png), [providers](ui-evidence/screenshots/085-providers.png), [provider-openai](ui-evidence/screenshots/086-provider-openai.png), [provider-anthropic](ui-evidence/screenshots/087-provider-anthropic.png), [provider-gemini](ui-evidence/screenshots/088-provider-gemini.png), [provider-compatible](ui-evidence/screenshots/089-provider-compatible.png), [model-list](ui-evidence/screenshots/090-model-list.png), [portable-skills](ui-evidence/screenshots/134-portable-skills.png).
+UI evidence: [chat](ui-evidence/screenshots/066-chat.png), [app-help](ui-evidence/screenshots/114-app-help.png), [server-tasks](ui-evidence/screenshots/069-server-tasks.png), [providers](ui-evidence/screenshots/085-providers.png), [provider-openai](ui-evidence/screenshots/086-provider-openai.png), [provider-anthropic](ui-evidence/screenshots/087-provider-anthropic.png), [provider-gemini](ui-evidence/screenshots/088-provider-gemini.png), [provider-compatible](ui-evidence/screenshots/089-provider-compatible.png), [model-list](ui-evidence/screenshots/090-model-list.png), [portable-skills](ui-evidence/screenshots/134-portable-skills.png), [chat-source-default](ui-evidence/screenshots/157-chat-source-default.png), [chat-source-plan](ui-evidence/screenshots/158-chat-source-plan.png), [model-capability-unknown](ui-evidence/screenshots/159-model-capability-unknown.png), [model-capability-consent](ui-evidence/screenshots/160-model-capability-consent.png), [model-capability-observed](ui-evidence/screenshots/161-model-capability-observed.png).
 
 | ID | Reference capability | Status | Implementation and material difference |
 | --- | --- | --- | --- |
 | CHAT-01 | Account/shared-workspace research conversation | Full | Private durable threads and selected work context. |
-| CHAT-02 | Relevant-source planning across configured integrations | Partial | Optional label/service relevance selection and explicit/all source controls are implemented. A complete default semantic source planner is still absent. |
+| CHAT-02 | Relevant-source planning across configured integrations | Full | Default bounded semantic planning uses actual saved reviewed capabilities before any integration connection. Owner-private durable selected/excluded plans, source/provider incarnations, exact credential/API-route guards, a shared model-step budget, private Career suppression and exact later call approvals preserve scope. Invalid plans stop without lexical/all-source fallback; explicit/all/context-only modes remain available. |
 | CHAT-03 | Links to dedicated feature workspaces | Full | Real app destinations preserve customer scope. |
 | CHAT-04 | Product-help knowledge and exact settings/bug-report cards | Full | Committed independent-app docs, exact Settings destinations and source-safe structured support cards replace private source-code help routes. |
 | CHAT-05 | Generic safe database schema/relationship inspection | Full | Bounded allowlisted physical business columns/relationships with safe pagination; no raw SQL, authentication tables, row data or environment access. |
 | CHAT-06 | Strict read-only general research mode | Full | The client defaults to read-only general research; writing transports are rejected before approval even when an MCP operation resolves to API. Legacy explicit API clients preserve their prior authority unless readOnly is requested. |
 | CHAT-07 | Separate automatically selected career chat purpose | Full | Career intent creates a distinct immutable private-purpose thread; existing work threads are not silently converted or captured into Career context. |
-| CHAT-08 | Model and reasoning selection in the composer | Partial | Per-turn provider, reasoning and output-token controls do not change saved provider defaults. Complete live per-model reasoning capability discovery remains incomplete. |
+| CHAT-08 | Model and reasoning selection in the composer | Full | Live native model metadata and separately consented fixed synthetic positive/invalid-value probes distinguish declared/observed controls from unknown support. Native reasoning telemetry plus parameter-specific rejection, independently expiring owner/model/endpoint/configuration/key/incarnation bindings, real cancellation and per-turn validation prevent HTTP-success/name-based inference. Native/adaptive effort and manual budgets remain distinct; visibly unverified expert/legacy choices and saved defaults are preserved. |
 | CHAT-09 | Restored conversation history and bounded replay | Full | Server-owned threads, owner scope and bounded recent context replace browser-local retention. |
 | CHAT-10 | Markdown, links and saved draft output | Full | Inert Markdown/GFM rendering and real feature links. |
 | CHAT-11 | Per-message copy controls | Full | Accessible per-message copy controls with explicit clipboard failure reporting. |
@@ -630,6 +629,11 @@ Full-size PNGs are supplied in the gallery and archive. Related actions can shar
 | [wrapup-backfill](ui-evidence/screenshots/154-wrapup-backfill.png) | daily | Human original notes replace only a pristine scaffold under current call/document guards |
 | [live-return-source-plan](ui-evidence/screenshots/155-live-return-source-plan.png) | daily | Exact private native/public-feed selection, authorization generations, partial policy and no shared write grant |
 | [live-return-source-outcomes](ui-evidence/screenshots/156-live-return-source-outcomes.png) | daily | Actual parent-bound native source tasks complete before the private return snapshot, without old-cache substitution |
+| [chat-source-default](ui-evidence/screenshots/157-chat-source-default.png) | assistant | Default semantic reviewed-capability planning with explicit/all/source-free controls |
+| [chat-source-plan](ui-evidence/screenshots/158-chat-source-plan.png) | assistant | Durable private semantic plan with actual selected capabilities, excluded scope and exact-call approval boundary |
+| [model-capability-unknown](ui-evidence/screenshots/159-model-capability-unknown.png) | assistant | Live catalog identity without fabricated reasoning support or automatic inference |
+| [model-capability-consent](ui-evidence/screenshots/160-model-capability-consent.png) | assistant | Explicit bounded synthetic setting and invalid-value probe consent, without customer context or tools |
+| [model-capability-observed](ui-evidence/screenshots/161-model-capability-observed.png) | assistant | Private model-bound observed reasoning with real telemetry, parameter validation and independent expiry |
 
 ## Reproduce the evidence
 
