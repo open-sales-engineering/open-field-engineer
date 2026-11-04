@@ -4,8 +4,8 @@ import {apiFixture} from './api';
 import {testRepository,type testServer,type TestClient} from './server';
 import {verifyCommercialSnapshot} from '../../apps/server/src/discovery';
 
-export async function gongFixture(){
-  const api=await apiFixture(),userId='101',workspaceId='201',remoteId='301',crmId='001000000000001',date=new Date(Date.now()-86400_000).toISOString().slice(0,10),started=`${date}T10:00:00Z`,meetingUrl='https://meet.example.test/synthetic-one';
+export async function gongFixture(identity:{remoteId?:string;crmId?:string;meetingUrl?:string}={}){
+  const api=await apiFixture(),userId='101',workspaceId='201',remoteId=identity.remoteId??'301',crmId=identity.crmId??'001000000000001',date=new Date(Date.now()-86400_000).toISOString().slice(0,10),started=`${date}T10:00:00Z`,meetingUrl=identity.meetingUrl??'https://meet.example.test/synthetic-one';
   let privateCall=false,wrongAccount=false,wrongIdentity=false,inviteOnly=false,partial=false,transcriptReads=0,transcriptLimit=Infinity;
   const native=()=>({metaData:{id:remoteId,url:`https://app.gong.io/call?id=${remoteId}`,title:'Synthetic native recorded evaluation',started,duration:1800,primaryUserId:userId,workspaceId,scope:'External',isPrivate:privateCall,meetingUrl},context:[{system:'Salesforce',objects:[{objectType:'Account',objectId:wrongAccount?'001000000000002':crmId}]}],parties:[{id:'401',userId,emailAddress:'owner@example.test',speakerId:inviteOnly?undefined:'501',affiliation:'Internal',methods:[inviteOnly?'Invitee':'Attendee']},{id:'402',emailAddress:'requester@customer.example.test',speakerId:inviteOnly?undefined:'502',affiliation:'External',methods:[inviteOnly?'Invitee':'Attendee']}]});
   api.setHandler(request=>{

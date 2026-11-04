@@ -16,6 +16,7 @@ import {slackChatFixture,seedSlackSource,teamsChatFixture,seedTeamsSource} from 
 import {gongFixture,seedGong} from '../support/gong';
 import {incidentFixture,seedIncident} from '../support/incidents';
 import {preparationFixture,seedPreparation} from '../support/preparation';
+import {commercialFixture,seedCommercialHistory} from '../support/commercial-history';
 
 const test=base.extend({
   backend:async({browserName},use)=>{
@@ -376,6 +377,38 @@ test('captures every app destination and significant workflow/configuration surf
       await page.goto(backend.origin);await go('engagements');await expect(page.getByText(/Preparation task: completed/)).toBeVisible();await capture('proactive-prep-outcomes','Actual claimed child task produces a projected linked briefing, not a duplicate call or placeholder','engagements',panel('Proactive calendar-led preparation').last());
       await page.goto('about:blank');
     }finally{upcoming.close();}
+    const portfolio=await commercialFixture();
+    try{
+      const observed=await seedCommercialHistory(backend,client,portfolio),baseline=await galleryJob(client,{workflow:'commercial-read',prompt:'Observe the actual synthetic native commercial baseline without backdating.',commercialRead:observed.ref});
+      await page.goto(backend.origin);await go('daily');await page.getByRole('button',{name:'Edit or renew native baseline policy',exact:true}).click();await capture('native-account-baseline-policy','Observed native actor, exact verified account pins and fixed amount/currency read consent','daily',dialog());await close();
+      await page.goto('about:blank');portfolio.setAmount(2100);
+      await galleryJob(client,{workflow:'daily-brief',prompt:'Compare actual native observed endpoints with unknown currencies left unknown.',daily:{kind:'return',timezone:'UTC',from:seed.today,through:seed.today,weekdaysOnly:false,dueHour:0,leave:[],commercialSources:[observed.ref],commercialBaselineIds:[baseline.result.observationId]}});
+      await page.goto(backend.origin);await go('daily');await expect(page.getByRole('heading',{name:'Ranked live native account changes',exact:true})).toBeVisible();await capture('native-account-changes','Actual native opportunity/currency endpoints, ranked deltas and explicit no-backdating/no-ARR limits','daily',panel('Ranked live native account changes'));
+      await page.goto('about:blank');
+    }finally{await portfolio.close();}
+    const attended=await gongFixture({remoteId:'302',crmId:'001000000000002',meetingUrl:'https://meet.example.test/synthetic-daily-wrapup'});
+    try{
+      const meeting=await seedGong(backend,client,attended);expect((await client.request(`/api/v1/calls/${meeting.callId}/note-scaffolds`,'POST',{expectedCallUpdatedAt:meeting.call.updatedAt,confirm:true})).status).toBe(201);
+      await galleryJob(client,{workflow:'daily-brief',prompt:'Prove actual native attended-meeting wrap-up without fetching a transcript.',daily:{kind:'wrap-up',date:attended.date,timezone:'UTC',weekdaysOnly:false,dueHour:0,leave:[],attendanceSources:[{sourceId:meeting.source.id,sourceGeneration:meeting.source.incarnation,expectedVersion:meeting.source.version}]}});
+      await page.goto(backend.origin);await go('daily');const nativeCard=page.locator('article.panel').filter({has:page.getByText('Actual self/customer attendance proved by the native recording.',{exact:true})});
+      await capture('native-daily-wrapup','Actual native recording attendance remains separate from recorded completion and calendar acceptance','daily',nativeCard);
+      await nativeCard.getByRole('button',{name:'Backfill explicitly reviewed notes',exact:true}).click();await dialog().getByRole('textbox',{name:'Human-reviewed call note content',exact:true}).fill('# Actual synthetic wrap-up notes\n\nThe customer discussed concrete evaluation goals and open technical questions.');await capture('wrapup-backfill','Human original notes replace only a pristine scaffold under current call/document guards','daily',dialog());await dialog().getByRole('button',{name:'Save and link reviewed call notes',exact:true}).click();await expect(dialog()).toHaveCount(0);expect(attended.api.requests.filter(request=>request.path==='/v2/calls/transcript')).toEqual([]);
+      await page.goto('about:blank');
+    }finally{await attended.close();}
+    const returnChat=await slackChatFixture(),returnFeed=await apiFixture();
+    try{
+      const liveChat=await seedSlackSource(client,returnChat,{privateTriage:true},'Synthetic live return Slack'),releaseId=randomUUID(),from=new Date(Date.now()-86400_000).toISOString().slice(0,10);
+      returnFeed.setReply({version:'https://jsonfeed.org/version/1.1',items:[{id:'synthetic-gallery-live-release',title:'Synthetic live return release',url:'https://releases.example.test/gallery-live',content_text:'Observed synthetic current public announcement.',date_published:`${seed.today}T08:00:00Z`}]});
+      expect((await client.request('/api/v1/releases/sources','POST',{id:releaseId,name:'Synthetic live return feed',url:returnFeed.url,format:'json-feed',enabled:true})).status).toBe(201);
+      await page.goto(backend.origin);await go('daily');await page.getByRole('combobox',{name:'Brief kind',exact:true}).selectOption('return');await page.getByLabel('Window from',{exact:true}).fill(from);await page.getByLabel('Window through',{exact:true}).fill(seed.today);await page.getByLabel('Review timezone',{exact:true}).fill('UTC');
+      await page.getByText('Acquire live sources for this private return review',{exact:true}).click();await page.getByRole('checkbox',{name:/Synthetic live return Slack \/ native chat/}).check();await page.getByRole('checkbox',{name:/Synthetic live return feed \/ policy 1/}).check();await page.getByRole('checkbox',{name:/I confirm these exact 2 source selections/}).check();
+      await capture('live-return-source-plan','Exact private native/public-feed selection, authorization generations, partial policy and no shared write grant','daily',page.locator('details.panel').filter({has:page.getByText('Acquire live sources for this private return review',{exact:true})}));
+      await page.goto('about:blank');const options=(await(await client.request('/api/v1/daily-source-options')).json()).value,source=options.workSources.find((choice:{source:{id:string}})=>choice.source.id===liveChat.source.id).source,release=options.releases.find((release:{id:string})=>release.id===releaseId);
+      const live=await galleryJob(client,{workflow:'daily-brief',prompt:'Acquire the exact live native/private return sources before compiling their owner-private report.',daily:{kind:'return',timezone:'UTC',from,through:seed.today,weekdaysOnly:false,dueHour:0,leave:[],returnSources:{workSources:[source],releases:[{id:release.id,version:release.version}],continueOnError:false,confirmed:true}}});
+      expect(live.result.sourceBatchId).toBe(live.id);expect(returnChat.api.requests.length).toBeGreaterThan(0);expect(returnFeed.requests).toHaveLength(1);
+      await page.goto(backend.origin);await go('daily');await expect(page.getByRole('heading',{name:'Live native return-source acquisition',exact:true})).toBeVisible();await capture('live-return-source-outcomes','Actual parent-bound native source tasks complete before the private return snapshot, without old-cache substitution','daily',panel('Live native return-source acquisition'));
+      await page.goto('about:blank');
+    }finally{await returnChat.close();await returnFeed.close();}
     for(const item of navigation)expect(items.some(capture=>capture.page===item.id),`Missing UI evidence for ${item.id}`).toBe(true);
     expect(errors).toEqual([]);
     expect(browserExternalRequests).toEqual([]);

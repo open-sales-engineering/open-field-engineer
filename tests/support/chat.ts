@@ -23,12 +23,12 @@ export async function slackChatFixture(){
   });
   return{api,self,customer,peer,team,publicId,privateId,messages,message,ts,setBot(value:boolean){bot=value;},setIncomplete(value:boolean){incomplete=value;},setUnknownPrivacy(value:boolean){unknownPrivacy=value;},setUnavailable(value:boolean){unavailable=value;},close:()=>api.close()};
 }
-export async function seedSlackSource(client:TestClient,fixture:Awaited<ReturnType<typeof slackChatFixture>>,settings:Record<string,unknown>={}){
+export async function seedSlackSource(client:TestClient,fixture:Awaited<ReturnType<typeof slackChatFixture>>,settings:Record<string,unknown>={},label='Synthetic native Slack requests'){
   const connectorId=randomUUID(),accountId=randomUUID(),config={id:connectorId,label:'Synthetic Slack user API',kind:'api',url:fixture.api.url,authMode:'token',keyMode:'stored',enabled:false,allowedTools:[] as string[],api:{service:'slack',authentication:'bearer'}};
   await client.request('/api/v1/workspace/mutations','POST',{type:'save-account',id:accountId,name:'Synthetic native chat customer',industry:'',website:'',notes:'',emailDomains:['customer.example.test']});
   if((await client.request(`/api/v1/connectors/${connectorId}`,'PUT',{config,apiKey:'synthetic-slack-user-token'})).status!==200)throw new Error('Synthetic native Slack configuration rejected.');
   await client.request(`/api/v1/connectors/${connectorId}/discoveries`,'POST');await client.request(`/api/v1/connectors/${connectorId}`,'PUT',{config:{...config,enabled:true,allowedTools:['channel_history']}});
-  const response=await client.request('/api/v1/chat-sources','POST',{provider:'slack',connectorId,label:'Synthetic native Slack requests',settings:{conversationIds:[fixture.publicId],discoverConversations:false,...settings},nativeReadsConfirmed:true,privateReadsConfirmed:settings.allowPrivate===true});
+  const response=await client.request('/api/v1/chat-sources','POST',{provider:'slack',connectorId,label,settings:{conversationIds:[fixture.publicId],discoverConversations:false,...settings},nativeReadsConfirmed:true,privateReadsConfirmed:settings.allowPrivate===true});
   if(response.status!==201)throw new Error(`Synthetic native chat source rejected: ${JSON.stringify(await response.json())}`);
   const data=(await response.json()).value;return{source:data.connections.find((row:{id:string})=>row.id===connectorId),connectorId,accountId,config:{...config,enabled:true,allowedTools:['channel_history']}};
 }

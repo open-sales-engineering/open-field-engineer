@@ -2,7 +2,7 @@
   "title": "Open Field Engineer functionality coverage",
   "referenceVersion": "0.0.12",
   "applicationVersion": "0.2.0",
-  "applicationCommit": "c2432c780b5aeb40ba8756015a5137fad0ee9330",
+  "applicationCommit": "6174ac21c834e9854cd06a7850368d3dbe925735",
   "assignmentExcluded": ["UX-02"],
   "baseline": {
     "applicationCommit": "f72ce9700e3c9dfe896966aaca386f302663ae0d",
@@ -95,17 +95,17 @@
     {
       "id": "DAY",
       "name": "Daily priorities, wrap-up and return briefs",
-      "code": ["apps/server/src/daily.ts", "apps/server/src/reminders.ts", "apps/server/src/mailboxes.ts", "apps/server/src/chats.ts", "apps/server/src/private-triage.ts", "apps/server/src/github-work.ts", "apps/web/src/components/GitHubWork.tsx", "apps/web/src/components/DailyBriefs.tsx"],
-      "screens": ["daily-priorities", "daily-scheduling", "reminders", "schedules", "native-github-queue", "native-github-policy", "private-native-triage"],
+      "code": ["apps/server/src/daily.ts", "apps/server/src/gong.ts", "apps/server/src/commercial-history.ts", "apps/server/src/return-sources.ts", "apps/server/src/source-admission.ts", "apps/web/src/components/CommercialHistory.tsx", "apps/web/src/components/ReturnSourceControls.tsx", "apps/server/src/reminders.ts", "apps/server/src/mailboxes.ts", "apps/server/src/chats.ts", "apps/server/src/private-triage.ts", "apps/server/src/github-work.ts", "apps/web/src/components/GitHubWork.tsx", "apps/web/src/components/DailyBriefs.tsx"],
+      "screens": ["daily-priorities", "daily-scheduling", "reminders", "schedules", "native-github-queue", "native-github-policy", "private-native-triage", "native-account-baseline-policy", "native-account-changes", "native-daily-wrapup", "wrapup-backfill", "live-return-source-plan", "live-return-source-outcomes"],
       "items": [
         ["01", "Deterministic morning call-preparation/follow-up priorities", "full", "Dedicated deterministic scoring of recorded upcoming unprepared calls, overdue/undrafted follow-ups and unsnoozed private reminders."],
         ["02", "Explanations, user overrides and historical morning snapshots", "full", "Owner-private saved daily runs, per-item reasons, explicit score overrides and historical export preserve the reviewed snapshot."],
         ["03", "Issue/PR responsibility scoring with snooze/ignore", "full", "Owner-private fixed repository reads prove native actor/assignee/author/reviewer and exact head-SHA CI metadata. Deterministic scores, durable ignore/snooze, bounded fair native rechecks, explicit partial coverage and deduplicated daily priorities form a real source-specific queue."],
-        ["04", "End-of-day meeting wrap-up and missing-note backfill", "partial", "Saved completed-call wrap-up and human-reviewed missing-note creation/linking are implemented. Native attended-meeting proof/acquisition is still absent; acceptance is not treated as attendance."],
+        ["04", "End-of-day meeting wrap-up and missing-note backfill", "full", "Metadata-only native recording reads prove exact trusted self/customer attendance, past non-private meeting/date/CRM/commercial scope and review-timezone instants under shared source budgets. Native-confirmed meetings stay distinct from human-recorded completion; invitees remain unknown. Human backfill atomically creates/links notes or updates only a current pristine scaffold, preserving original reviewed/external content."],
         ["05", "Weekday, leave and missed-run recovery rules for daily workflows", "full", "Timezone/due-hour admission skips weekends, explicit leave, cached native day-off events and saved kind/day runs; missed intervals coalesce."],
-        ["06", "Return-from-leave brief with release/follow-up/source sections", "partial", "Dedicated private return-window history, cached release/follow-up sections and opt-in native mailbox triage exist. Complete live multi-source acquisition remains incomplete."],
-        ["07", "Baseline/window account-change review and ranked numeric highlights", "partial", "Private recorded account snapshots and ranked comparable revenue/currency deltas are implemented. Missing currencies remain unknown; live warehouse/history acquisition is not implemented."],
-        ["08", "Private-message triage with copy-safe bounded summaries", "full", "Opt-in native Slack/Teams and mailbox sources prove original sender/self and privacy context. Exact local-date cache windows merge up to 100 candidates into 15 owner-private sender/text groups with 1,000-character Unicode-safe excerpts, copy/repeat observation counts and current native authorization checks; no general/customer-context crossover."]
+        ["06", "Return-from-leave brief with release/follow-up/source sections", "full", "Explicit native Slack/Teams/mailbox/issue and public release plans perform real bounded acquisition before the private return snapshot. Durable parent/batch/child identities, native authorization generations, queue draining, cancellation/reconciliation and replay gates preserve authority. Successful selected-source triage/feed windows, current follow-ups and explicit partial diagnostics never substitute failed/unselected old cache or certify complete upstream history."],
+        ["07", "Baseline/window account-change review and ranked numeric highlights", "full", "Native Salesforce self/account/opportunity parent/amount/stage/currency reads create owner-private actual-time baseline history and later live endpoint comparisons. Comparable account/currency numeric deltas are ranked without FX, absent-currency zero fill, shared CRM overwrite or ARR relabeling. Earlier unavailable/intervening/warehouse history is explicitly unknown; current observations are never backdated into a requested window."],
+        ["08", "Private-message triage with copy-safe bounded summaries", "full", "Opt-in native Slack/Teams and mailbox sources prove original sender/self and privacy context. Exact local-date windows merge up to 100 candidates into 15 owner-private sender/text groups with 1,000-character Unicode-safe excerpts, copy/repeat counts and current native authorization checks. Live plans restrict triage to successful selected sources; no failed/unselected cache substitution or general/customer-context crossover."]
       ]
     },
     {

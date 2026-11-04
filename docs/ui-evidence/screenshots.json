@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-11-04T10:49:33.927Z",
+  "capturedAt": "2026-11-04T12:30:15.905Z",
   "synthetic": true,
   "liveExternalRequests": 0,
   "calendarTransport": "fixture-only",
@@ -1052,6 +1052,48 @@
       "title": "Actual claimed child task produces a projected linked briefing, not a duplicate call or placeholder",
       "page": "engagements",
       "file": "150-proactive-prep-outcomes.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-account-baseline-policy",
+      "title": "Observed native actor, exact verified account pins and fixed amount/currency read consent",
+      "page": "daily",
+      "file": "151-native-account-baseline-policy.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-account-changes",
+      "title": "Actual native opportunity/currency endpoints, ranked deltas and explicit no-backdating/no-ARR limits",
+      "page": "daily",
+      "file": "152-native-account-changes.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-daily-wrapup",
+      "title": "Actual native recording attendance remains separate from recorded completion and calendar acceptance",
+      "page": "daily",
+      "file": "153-native-daily-wrapup.png",
+      "kind": "panel"
+    },
+    {
+      "id": "wrapup-backfill",
+      "title": "Human original notes replace only a pristine scaffold under current call/document guards",
+      "page": "daily",
+      "file": "154-wrapup-backfill.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "live-return-source-plan",
+      "title": "Exact private native/public-feed selection, authorization generations, partial policy and no shared write grant",
+      "page": "daily",
+      "file": "155-live-return-source-plan.png",
+      "kind": "panel"
+    },
+    {
+      "id": "live-return-source-outcomes",
+      "title": "Actual parent-bound native source tasks complete before the private return snapshot, without old-cache substitution",
+      "page": "daily",
+      "file": "156-live-return-source-outcomes.png",
       "kind": "panel"
     }
   ]

@@ -1,29 +1,29 @@
 # Functionality coverage and UI evidence
 
-Open Field Engineer 0.2.0 / code snapshot `c2432c780b5aeb40ba8756015a5137fad0ee9330`.
+Open Field Engineer 0.2.0 / code snapshot `6174ac21c834e9854cd06a7850368d3dbe925735`.
 Reference functional contract: local desktop reference 0.0.12, reviewed read-only.
 Generated 2026-11-04. This report is independently written in provider-neutral terms.
 
 ## Result
 
-**This is not 1:1 parity.** 175 full, 7 partial, 10 missing and 6 intentionally excluded capability bundles total **198** reference bundles. 14 independent enhancements are reported separately and do not inflate reference coverage.
+**This is not 1:1 parity.** 178 full, 4 partial, 10 missing and 6 intentionally excluded capability bundles total **198** reference bundles. 14 independent enhancements are reported separately and do not inflate reference coverage.
 
-The implementation assignment excludes **UX-02 (dashboard widget/layout customization)** in addition to the six organization-specific exclusions. Of the original 118 in-scope partial/missing bundles, 102 are now full and 16 remain partial/missing. The matrix states those remaining differences explicitly; generic connectors, fixture-only tenancy and visible menus are not completion claims.
+The implementation assignment excludes **UX-02 (dashboard widget/layout customization)** in addition to the six organization-specific exclusions. Of the original 118 in-scope partial/missing bundles, 105 are now full and 13 remain partial/missing. The matrix states those remaining differences explicitly; generic connectors, fixture-only tenancy and visible menus are not completion claims.
 
 | Classification | Count |
 | --- | ---: |
-| Full equivalents | 175 |
-| Partial foundations | 7 |
+| Full equivalents | 178 |
+| Partial foundations | 4 |
 | Missing equivalents | 10 |
 | Intentionally excluded assumptions | 6 |
 | Reference inventory total | 198 |
 | In-scope reference bundles | 191 |
 | Outside this assignment, still classified in the reference inventory | 1 |
 | Original in-scope gap bundles | 118 |
-| Resolved original gap bundles | 102 |
-| Remaining original gap bundles | 16 |
+| Resolved original gap bundles | 105 |
+| Remaining original gap bundles | 13 |
 | New/extended capabilities, separate from the denominator | 14 |
-| Captured UI surfaces | 150 |
+| Captured UI surfaces | 156 |
 | App destinations represented | 24 |
 
 ## Method and evidence limits
@@ -34,7 +34,7 @@ Each row counts one independently reviewable user outcome or closely related con
 
 The reference inventory covers its documented feature families and visible feature registry. It is not a certification of the reference build or a mathematically exhaustive count of all source functions. Private source text, identifiers, prompts and assets are not included. The independent app was inspected directly, including gaps where backend support has no equivalent UI.
 
-All 150 PNGs come from a running production web build with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. There were zero uncaught page errors and zero live external tenant requests. Calendar responses are transport fixtures, not a live vendor sign-in. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
+All 156 PNGs come from a running production web build with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. There were zero uncaught page errors and zero live external tenant requests. Calendar responses are transport fixtures, not a live vendor sign-in. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
 
 ## Neutrality check
 
@@ -43,7 +43,6 @@ First-party tracked source, documentation and generated report text were checked
 ## Largest remaining gaps
 
 - Calls and transcripts: CALL-04 (Missing) Native editor launch and native attachment relinking.
-- Daily priorities, wrap-up and return briefs: DAY-04 (Partial) End-of-day meeting wrap-up and missing-note backfill; DAY-06 (Partial) Return-from-leave brief with release/follow-up/source sections; DAY-07 (Partial) Baseline/window account-change review and ranked numeric highlights.
 - Note Vault and call preparation: VLT-02 (Partial) Arbitrary local vault selection; VLT-07 (Missing) System/default/specialized note-editor launching.
 - Research chat and model controls: CHAT-02 (Partial) Relevant-source planning across configured integrations; CHAT-08 (Partial) Model and reasoning selection in the composer.
 - Desktop, data protection and operations: OPS-03 (Partial) Runtime/log diagnostics and support actions; OPS-05 (Missing) Whole business-database encryption at rest; OPS-06 (Missing) Local passphrase change, hint and single-use recovery kit; OPS-07 (Missing) Automatic lock on OS lock/suspend; OPS-08 (Missing) Tray, close-to-tray and launch-at-login preferences; OPS-10 (Missing) Recovery/offline startup mode; OPS-11 (Missing) Whole-state encrypted backup and restore UI; OPS-12 (Missing) Safer in-app updates and signed installer lifecycle.
@@ -56,7 +55,7 @@ First-party tracked source, documentation and generated report text were checked
 | Customers, catalogs and fiscal scope | 12 | 0 | 0 | 0 | 12 |
 | CRM enrichment and commercial data | 10 | 0 | 0 | 0 | 10 |
 | Calls and transcripts | 10 | 0 | 1 | 0 | 11 |
-| Daily priorities, wrap-up and return briefs | 5 | 3 | 0 | 0 | 8 |
+| Daily priorities, wrap-up and return briefs | 8 | 0 | 0 | 0 | 8 |
 | Customer follow-ups | 16 | 0 | 0 | 0 | 16 |
 | Product feedback | 8 | 0 | 0 | 0 | 8 |
 | Release intelligence | 11 | 0 | 0 | 0 | 11 |
@@ -160,20 +159,20 @@ UI evidence: [engagements](ui-evidence/screenshots/011-engagements.png), [call-e
 
 ## DAY: Daily priorities, wrap-up and return briefs
 
-Independent-app source evidence: `apps/server/src/daily.ts`, `apps/server/src/reminders.ts`, `apps/server/src/mailboxes.ts`, `apps/server/src/chats.ts`, `apps/server/src/private-triage.ts`, `apps/server/src/github-work.ts`, `apps/web/src/components/GitHubWork.tsx`, `apps/web/src/components/DailyBriefs.tsx`.
+Independent-app source evidence: `apps/server/src/daily.ts`, `apps/server/src/gong.ts`, `apps/server/src/commercial-history.ts`, `apps/server/src/return-sources.ts`, `apps/server/src/source-admission.ts`, `apps/web/src/components/CommercialHistory.tsx`, `apps/web/src/components/ReturnSourceControls.tsx`, `apps/server/src/reminders.ts`, `apps/server/src/mailboxes.ts`, `apps/server/src/chats.ts`, `apps/server/src/private-triage.ts`, `apps/server/src/github-work.ts`, `apps/web/src/components/GitHubWork.tsx`, `apps/web/src/components/DailyBriefs.tsx`.
 
-UI evidence: [daily-priorities](ui-evidence/screenshots/106-daily-priorities.png), [daily-scheduling](ui-evidence/screenshots/107-daily-scheduling.png), [reminders](ui-evidence/screenshots/054-reminders.png), [schedules](ui-evidence/screenshots/056-schedules.png), [native-github-queue](ui-evidence/screenshots/122-native-github-queue.png), [native-github-policy](ui-evidence/screenshots/123-native-github-policy.png), [private-native-triage](ui-evidence/screenshots/141-private-native-triage.png).
+UI evidence: [daily-priorities](ui-evidence/screenshots/106-daily-priorities.png), [daily-scheduling](ui-evidence/screenshots/107-daily-scheduling.png), [reminders](ui-evidence/screenshots/054-reminders.png), [schedules](ui-evidence/screenshots/056-schedules.png), [native-github-queue](ui-evidence/screenshots/122-native-github-queue.png), [native-github-policy](ui-evidence/screenshots/123-native-github-policy.png), [private-native-triage](ui-evidence/screenshots/141-private-native-triage.png), [native-account-baseline-policy](ui-evidence/screenshots/151-native-account-baseline-policy.png), [native-account-changes](ui-evidence/screenshots/152-native-account-changes.png), [native-daily-wrapup](ui-evidence/screenshots/153-native-daily-wrapup.png), [wrapup-backfill](ui-evidence/screenshots/154-wrapup-backfill.png), [live-return-source-plan](ui-evidence/screenshots/155-live-return-source-plan.png), [live-return-source-outcomes](ui-evidence/screenshots/156-live-return-source-outcomes.png).
 
 | ID | Reference capability | Status | Implementation and material difference |
 | --- | --- | --- | --- |
 | DAY-01 | Deterministic morning call-preparation/follow-up priorities | Full | Dedicated deterministic scoring of recorded upcoming unprepared calls, overdue/undrafted follow-ups and unsnoozed private reminders. |
 | DAY-02 | Explanations, user overrides and historical morning snapshots | Full | Owner-private saved daily runs, per-item reasons, explicit score overrides and historical export preserve the reviewed snapshot. |
 | DAY-03 | Issue/PR responsibility scoring with snooze/ignore | Full | Owner-private fixed repository reads prove native actor/assignee/author/reviewer and exact head-SHA CI metadata. Deterministic scores, durable ignore/snooze, bounded fair native rechecks, explicit partial coverage and deduplicated daily priorities form a real source-specific queue. |
-| DAY-04 | End-of-day meeting wrap-up and missing-note backfill | Partial | Saved completed-call wrap-up and human-reviewed missing-note creation/linking are implemented. Native attended-meeting proof/acquisition is still absent; acceptance is not treated as attendance. |
+| DAY-04 | End-of-day meeting wrap-up and missing-note backfill | Full | Metadata-only native recording reads prove exact trusted self/customer attendance, past non-private meeting/date/CRM/commercial scope and review-timezone instants under shared source budgets. Native-confirmed meetings stay distinct from human-recorded completion; invitees remain unknown. Human backfill atomically creates/links notes or updates only a current pristine scaffold, preserving original reviewed/external content. |
 | DAY-05 | Weekday, leave and missed-run recovery rules for daily workflows | Full | Timezone/due-hour admission skips weekends, explicit leave, cached native day-off events and saved kind/day runs; missed intervals coalesce. |
-| DAY-06 | Return-from-leave brief with release/follow-up/source sections | Partial | Dedicated private return-window history, cached release/follow-up sections and opt-in native mailbox triage exist. Complete live multi-source acquisition remains incomplete. |
-| DAY-07 | Baseline/window account-change review and ranked numeric highlights | Partial | Private recorded account snapshots and ranked comparable revenue/currency deltas are implemented. Missing currencies remain unknown; live warehouse/history acquisition is not implemented. |
-| DAY-08 | Private-message triage with copy-safe bounded summaries | Full | Opt-in native Slack/Teams and mailbox sources prove original sender/self and privacy context. Exact local-date cache windows merge up to 100 candidates into 15 owner-private sender/text groups with 1,000-character Unicode-safe excerpts, copy/repeat observation counts and current native authorization checks; no general/customer-context crossover. |
+| DAY-06 | Return-from-leave brief with release/follow-up/source sections | Full | Explicit native Slack/Teams/mailbox/issue and public release plans perform real bounded acquisition before the private return snapshot. Durable parent/batch/child identities, native authorization generations, queue draining, cancellation/reconciliation and replay gates preserve authority. Successful selected-source triage/feed windows, current follow-ups and explicit partial diagnostics never substitute failed/unselected old cache or certify complete upstream history. |
+| DAY-07 | Baseline/window account-change review and ranked numeric highlights | Full | Native Salesforce self/account/opportunity parent/amount/stage/currency reads create owner-private actual-time baseline history and later live endpoint comparisons. Comparable account/currency numeric deltas are ranked without FX, absent-currency zero fill, shared CRM overwrite or ARR relabeling. Earlier unavailable/intervening/warehouse history is explicitly unknown; current observations are never backdated into a requested window. |
+| DAY-08 | Private-message triage with copy-safe bounded summaries | Full | Opt-in native Slack/Teams and mailbox sources prove original sender/self and privacy context. Exact local-date windows merge up to 100 candidates into 15 owner-private sender/text groups with 1,000-character Unicode-safe excerpts, copy/repeat counts and current native authorization checks. Live plans restrict triage to successful selected sources; no failed/unselected cache substitution or general/customer-context crossover. |
 
 ## FUP: Customer follow-ups
 
@@ -625,6 +624,12 @@ Full-size PNGs are supplied in the gallery and archive. Related actions can shar
 | [generation-source-coverage](ui-evidence/screenshots/148-generation-source-coverage.png) | followups | Real separately gathered profile, complete recording and native incident provenance with original-source guards |
 | [proactive-prep-policy](ui-evidence/screenshots/149-proactive-prep-policy.png) | engagements | Explicit customer/model/native-calendar lead-window policy with durable task and no-overwrite bounds |
 | [proactive-prep-outcomes](ui-evidence/screenshots/150-proactive-prep-outcomes.png) | engagements | Actual claimed child task produces a projected linked briefing, not a duplicate call or placeholder |
+| [native-account-baseline-policy](ui-evidence/screenshots/151-native-account-baseline-policy.png) | daily | Observed native actor, exact verified account pins and fixed amount/currency read consent |
+| [native-account-changes](ui-evidence/screenshots/152-native-account-changes.png) | daily | Actual native opportunity/currency endpoints, ranked deltas and explicit no-backdating/no-ARR limits |
+| [native-daily-wrapup](ui-evidence/screenshots/153-native-daily-wrapup.png) | daily | Actual native recording attendance remains separate from recorded completion and calendar acceptance |
+| [wrapup-backfill](ui-evidence/screenshots/154-wrapup-backfill.png) | daily | Human original notes replace only a pristine scaffold under current call/document guards |
+| [live-return-source-plan](ui-evidence/screenshots/155-live-return-source-plan.png) | daily | Exact private native/public-feed selection, authorization generations, partial policy and no shared write grant |
+| [live-return-source-outcomes](ui-evidence/screenshots/156-live-return-source-outcomes.png) | daily | Actual parent-bound native source tasks complete before the private return snapshot, without old-cache substitution |
 
 ## Reproduce the evidence
 
