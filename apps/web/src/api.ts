@@ -49,6 +49,7 @@ export class HttpClient implements FieldClient {
         const error = z.object({ ok: z.literal(false), error: appErrorSchema }).safeParse(value);
         if (error.success) {
           if (response.status === 401 && error.data.error.code === 'OFE_AUTH_REQUIRED') window.dispatchEvent(new Event('ofe:auth-required'));
+          else if(!path.startsWith('/notifications'))window.dispatchEvent(new CustomEvent('ofe:client-error',{detail:error.data.error}));
           return error.data;
         }
         return { ok: false, error: { code: 'OFE_HTTP', message: `The server returned HTTP ${response.status}. Check the server and try again.` } };

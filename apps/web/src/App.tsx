@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import {HardDrive,ShieldCheck,X} from 'lucide-react';
+import {Bell,HardDrive,ShieldCheck,X} from 'lucide-react';
 import { clientRequest } from './lib';
 import type { Account,AppState, AuthSession, ConnectorSave, FieldClient, Entity,Engagement, Mutation, ProviderSave, Result,RunEvent } from '@ofe/contracts';
 import {jobSummarySchema} from '@ofe/contracts/runtime';
@@ -15,6 +15,10 @@ import { AccountsView, Dashboard, DraftsView, EngagementsView, PipelineView, Tas
 import {navigation,type Page} from './navigation';
 import {SidebarNavigation} from './components/SidebarNavigation';
 import {AppLogo} from './components/AppLogo';
+import {ExperienceControls} from './components/ExperienceControls';
+import {uiExperienceSchema,notificationSchema,notificationInputSchema,shortcutActions} from '@ofe/contracts/domain';
+import {appErrorSchema} from '@ofe/contracts/runtime';
+import {z} from 'zod';
 const initialPage=():Page=>navigation.find((item)=>item.id===new URL(location.href).searchParams.get('view'))?.id??'overview';
 const Career=lazy(()=>import('./components/Career'));
 const NoteVault=lazy(()=>import('./components/NoteVault'));
@@ -109,6 +113,9 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
   const [approvalBusy, setApprovalBusy] = useState(false);
   const [approvalError, setApprovalError] = useState('');
   const [notice, setNotice] = useState<Notice>();
+  const [experience,setExperience]=useState(()=>initial.experience??uiExperienceSchema.parse({settings:{},version:0}));
+  const [setupOpen,setSetupOpen]=useState(false),[tourOpen,setTourOpen]=useState(false),[notificationsOpen,setNotificationsOpen]=useState(false);
+  const [notificationCount,setNotificationCount]=useState(0),[countdown,setCountdown]=useState(0);
   const [enrichment,setEnrichment]=useState<Account>();
   const [callWorkspace,setCallWorkspace]=useState<Engagement>();
   const [approvalQueue,setApprovalQueue]=useState<Extract<RunEvent,{type:'approval'}>[]>(()=>initial.jobs.flatMap((job)=>job.approval?[job.approval]:[]));
@@ -116,6 +123,34 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
   const restoredRunId=active?.restored?active.request.runId:undefined;
   const selectedPage = navigation.find((item) => item.id === page) ?? navigation[0];
   const workspace = state.workspace;
+  useEffect(()=>{
+    let alive=true;
+    const refresh=async()=>{const result=await client.request('/notifications',z.array(notificationSchema));if(alive&&result.ok)setNotificationCount(result.value.filter(row=>!row.read&&!row.dismissed).length);};
+    const error=(event:Event)=>{
+      if(!(event instanceof CustomEvent))return;
+      const parsed=appErrorSchema.safeParse(event.detail);if(!parsed.success)return;
+      const input=notificationInputSchema.safeParse({...parsed.data,level:'error',view:page});
+      if(!input.success){console.error('[OFE_NOTIFICATION_FORMAT] The error did not match the notification contract.');return;}
+      void client.request('/notifications',z.array(notificationSchema),'POST',input.data).then(result=>{if(!alive)return;if(result.ok)setNotificationCount(result.value.filter(row=>!row.read&&!row.dismissed).length);else console.error('[OFE_NOTIFICATION_STORAGE] The error could not be persisted.');});
+    };
+    const timer=setInterval(()=>{void refresh();},10_000);void refresh();window.addEventListener('ofe:client-error',error);
+    return()=>{alive=false;clearInterval(timer);window.removeEventListener('ofe:client-error',error);};
+  },[page]);
+  useEffect(()=>{
+    const handler=(event:KeyboardEvent)=>{
+      if(event.defaultPrevented||event.repeat||document.querySelector('dialog[open]')||event.target instanceof HTMLElement&&event.target.closest('input,textarea,select,[contenteditable=true]'))return;
+      const key=[event.ctrlKey?'Ctrl':undefined,event.metaKey?'Meta':undefined,event.altKey?'Alt':undefined,event.shiftKey?'Shift':undefined,event.key.toUpperCase()].filter(Boolean).join('+');
+      const action=shortcutActions.find(action=>experience.settings.shortcuts[action]===key);if(!action)return;
+      event.preventDefault();if(action==='notifications')setNotificationsOpen(true);else if(action==='tour')setTourOpen(true);else setPage(action);
+    };
+    document.addEventListener('keydown',handler);return()=>document.removeEventListener('keydown',handler);
+  },[experience.settings.shortcuts]);
+  useEffect(()=>{
+    if(!notice||!experience.settings.toastSeconds)return;
+    const deadline=Date.now()+experience.settings.toastSeconds*1000;
+    const timer=setInterval(()=>{const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));setCountdown(remaining);if(!remaining)setNotice(undefined);},500);
+    return()=>clearInterval(timer);
+  },[notice,experience.settings.toastSeconds]);
 
   useEffect(() => api.onRunEvent((event) => {
     if(event.type==='approval'){
@@ -307,16 +342,18 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
     <a href="#main-content" className="skip-link">Skip to main content</a>
     <aside className="sidebar">
       <div className="brand"><AppLogo decorative/><div><strong>Open Field Engineer</strong><span>Pre-sales / post-sales</span></div></div>
-      <SidebarNavigation page={page} onNavigate={setPage}/>
+      <SidebarNavigation page={page} onNavigate={setPage} preferences={experience.settings.navigation}/>
       <div className="sidebar-bottom"><div className="local-status"><HardDrive size={17} aria-hidden="true" /><span>{state.workspaceName}</span></div><p>{session.user.displayName} / {state.role}</p><p>{active ? 'Server task continues while you navigate.' : 'Provider keys and records stay on your server.'}</p><button className="button secondary small" type="button" onClick={signOut}>Sign out</button><small>Open Field Engineer {state.version}</small></div>
     </aside>
     <div className="workspace-shell">
-      <header className="topbar"><div><h1 id="page-heading" tabIndex={-1}>{selectedPage.label}</h1><p>{selectedPage.description}</p></div><div className="topbar-selectors">
+      <header className="topbar"><div><h1 id="page-heading" tabIndex={-1}>{experience.settings.navigation.items[page]?.label||selectedPage.label}</h1><p>{selectedPage.description}</p><button type="button" className="text-button" onClick={()=>{const section=['accounts','pipeline','engagements','demos','tickets'].includes(page)?'settings-catalog':['career','rfi','memory','assistant','followups','feedback','cfp'].includes(page)?'settings-ai':['week','runs','vault','reminders'].includes(page)?'settings-operations':page==='releases'?'settings-connectors':'settings-personal';history.replaceState(null,'',`?view=settings#${section}`);setPage('settings');}}>Settings for this feature</button></div><div className="topbar-selectors">
+        <button type="button" className="button secondary" aria-label="Open notification center" onClick={()=>setNotificationsOpen(true)}><Bell size={17} aria-hidden="true"/>Notifications {notificationCount||''}</button>
         <label className="context-select"><span>Workspace</span><select value={state.workspaceId} onChange={(event) => switchWorkspace(event.target.value)}>{session.workspaces.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="context-select"><span>Working account</span><select value={accountId ?? ''} disabled={Boolean(active)} onChange={(event) => selectAccount(event.target.value)}><option value="">All workspace customers / shared research</option>{workspace.accounts.map((account) => <option value={account.id} key={account.id}>{account.name}</option>)}</select></label>
+        <label className="context-select" id="tour-account"><span>Working account</span><select value={accountId ?? ''} disabled={Boolean(active)} onChange={(event) => selectAccount(event.target.value)}><option value="">All workspace customers / shared research</option>{workspace.accounts.map((account) => <option value={account.id} key={account.id}>{account.name}</option>)}</select></label>
       </div></header>
-      {notice && <div className={`notice ${notice.error ? 'notice-error' : ''}`} role={notice.error ? 'alert' : 'status'}><span>{notice.message}</span><button className="icon-button" type="button" aria-label="Dismiss notification" onClick={() => setNotice(undefined)}><X size={17} aria-hidden="true" /></button></div>}
+      {notice && <div className={`notice ${notice.error ? 'notice-error' : ''}`} role={notice.error ? 'alert' : 'status'}><span>{notice.message}{experience.settings.toastSeconds?` / Dismisses in ${countdown}s`:''}</span><button className="icon-button" type="button" aria-label="Dismiss notification" onClick={() => setNotice(undefined)}><X size={17} aria-hidden="true" /></button></div>}
       <main id="main-content" tabIndex={-1}>
+        <ExperienceControls state={state} experience={experience} onChange={setExperience} onNavigate={setPage} setupOpen={setupOpen} setSetupOpen={setSetupOpen} tourOpen={tourOpen} setTourOpen={setTourOpen} notificationsOpen={notificationsOpen} setNotificationsOpen={setNotificationsOpen}/>
         {page === 'overview' && <Dashboard workspace={workspace} accountId={accountId} actions={actions} />}
         {page === 'career' && <Suspense fallback={<p role="status">Loading private Career workspace...</p>}><Career state={state} onOpenLink={actions.openLink}/></Suspense>}
         {page === 'accounts' && <><Suspense fallback={<p role="status">Loading customer import/export...</p>}><CustomerDataTools state={state} onChange={applyState}/></Suspense><AccountsView accounts={workspace.accounts} catalog={state.catalog} selectedId={accountId} actions={actions} /></>}
@@ -346,6 +383,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
           setThread={(id) => { setThreadId(id); }} setPlaybook={setPlaybookId} setPrompt={setPrompt} setConnectorIds={setConnectorIds}
           run={() => { void runAssistant(); }} cancel={() => { void cancelRun(); }} configure={() => setPage('settings')} openLink={actions.openLink} />}
         {page === 'settings' && <Suspense fallback={<p role="status">Loading settings...</p>}><Settings state={state} actions={{
+          experience,updateExperience:setExperience,openSetup:()=>setSetupOpen(true),openTour:()=>{setExperience(current=>({...current,settings:{...current.settings,tour:{step:0,completed:false}}}));setTourOpen(true);},
           saveProvider, saveConnector,applyState,
           removeProvider: (id) => { setConfirmError(''); setConfirmation({ kind: 'provider', id, label: state.providers.find((provider) => provider.id === id)?.label ?? 'Provider' }); },
           removeConnector: (id) => { setConfirmError(''); setConfirmation({ kind: 'connector', id, label: state.connectors.find((connector) => connector.id === id)?.label ?? 'Connector' }); },

@@ -17,6 +17,7 @@ import {CustomizationService} from './customization.js';
 import {validateCfpRequest} from './cfp.js';
 import {DiscoveryService,DiscoveryRunner} from './discovery.js';
 import {MeetingService,MeetingRunner} from './meetings.js';
+import {NotificationService} from './experience.js';
 
 const jobRowSchema = z.object({
   id: z.uuid(), kind: z.string(), status: jobStatusSchema,
@@ -235,7 +236,7 @@ export class JobService {
           approval=NULL,approval_decision=NULL,lease_owner=NULL,lease_expires_at=NULL,updated_at=now()
         WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND lease_owner=$4
       `, [repository.principal.workspaceId, repository.principal.user.id, request.runId, leaseOwner, failure ? cancelled ? 'cancelled' : 'failed' : 'completed', failure ?? null, failure ? failure.message : 'Completed']);
-    });}finally{this.running.delete(key);}
+    });if(failure)await new NotificationService(repository).add({code:failure.code,message:failure.message,level:'error',view:'runs'});}finally{this.running.delete(key);}
   }
 
   async cancel(repository: WorkspaceRepository, id: string) {

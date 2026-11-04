@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {accountStatusSchema} from './index.js';
 export * from './discovery.js';
 export * from './customer-data.js';
+export * from './ui.js';
 
 const id = z.uuid();
 const title = z.string().trim().min(1).max(200);

@@ -38,6 +38,7 @@ import {DemoService} from './demos.js';
 import {DiscoveryService} from './discovery.js';
 import {CustomerDataService} from './customer-data.js';
 import {MeetingService} from './meetings.js';
+import {ExperienceService,NotificationService} from './experience.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -157,6 +158,11 @@ export async function createApplication(config: ServerConfig, database = new Dat
     return json(response,{application:'Open Field Engineer',version:'0.2.0',architecture:'client/server',generatedAt:new Date().toISOString(),node:process.version,credentialStorage:'Server AES-256-GCM',database:'PostgreSQL / row-level workspace isolation',jobs:ownJobs.reduce<Record<string,number>>((counts,job)=>({...counts,[job.status]:(counts[job.status]??0)+1}),{}),coverage:'Counts cover this user’s most recent 100 tasks. No credentials, source text, customer records or endpoint configuration are included.'});
   });
   route('get','/api/v1/career',async(request,response)=>json(response,await new CareerService(await repository(request)).list()));
+  route('get','/api/v1/experience',async(request,response)=>json(response,await new ExperienceService(await repository(request)).get()));
+  route('put','/api/v1/experience',async(request,response)=>json(response,await new ExperienceService(await repository(request,true)).save(request.body)));
+  route('get','/api/v1/notifications',async(request,response)=>json(response,await new NotificationService(await repository(request)).list()));
+  route('post','/api/v1/notifications',async(request,response)=>json(response,await new NotificationService(await repository(request,true)).add(request.body),201));
+  route('patch','/api/v1/notifications',async(request,response)=>json(response,await new NotificationService(await repository(request,true)).update(request.body)));
   route('get','/api/v1/calls/inventories',async(request,response)=>json(response,await new MeetingService(await repository(request)).list()));
   route('post','/api/v1/calls/inventories/:id/imports',async(request,response)=>{
     const repo=await repository(request,true);await new MeetingService(repo).import(idSchema.parse(request.params.id),request.body);return json(response,await state(repo));

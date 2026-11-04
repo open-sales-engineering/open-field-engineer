@@ -35,6 +35,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 - [Reflection writing and scoped memory](docs/career-memory.md)
 - [Customer catalogs, CSV imports and workbooks](docs/customer-data.md)
 - [Calendar corrections and reviewed meeting imports](docs/calendar-workflows.md)
+- [Personal navigation, setup, shortcuts and notifications](docs/personal-workspace.md)
 - [Architecture and safety boundaries](docs/architecture.md)
 - [Development, checks and packaging](docs/development.md)
 - [Privacy and current limits](docs/privacy.md)

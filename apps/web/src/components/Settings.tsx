@@ -1,4 +1,4 @@
-import {lazy,Suspense,useState,type FormEvent} from 'react';
+import {lazy,Suspense,useEffect,useState,type FormEvent} from 'react';
 import { Check, KeyRound, Pencil, Plug, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { z } from 'zod';
 import {
@@ -10,6 +10,8 @@ import { Modal } from './Modal';
 import { Catalog } from './Catalog';
 import {AppearanceSettings} from './AppearanceSettings';
 import {CredentialFields} from './CredentialFields';
+import {PersonalPreferences} from './PersonalPreferences';
+import {uiExperienceSchema,type UiExperience} from '@ofe/contracts/domain';
 const AiCustomization=lazy(()=>import('./AiCustomization'));
 const Operations=lazy(()=>import('./Operations'));
 const ApiIntegrationEditor=lazy(()=>import('./ApiIntegrationEditor'));
@@ -28,6 +30,10 @@ export interface SettingsActions {
   invite(email: string, role: string): Promise<Result<{ url: string; expiresAt: string }>>;
   linkSso(): void;
   applyState(state:AppState):void;
+  experience?:UiExperience;
+  updateExperience?(experience:UiExperience):void;
+  openSetup?():void;
+  openTour?():void;
 }
 
 const presets = {
@@ -204,6 +210,20 @@ function ToolSelection({ connector, tools, onSave, onClose }: {
 }
 
 export function Settings({ state, actions }: { state: AppState; actions: SettingsActions }) {
+  const [query,setQuery]=useState('');
+  useEffect(()=>{const target=document.getElementById(location.hash.slice(1));target?.scrollIntoView();target?.focus();},[]);
+  const sections=[
+    {id:'settings-appearance',label:'Appearance',terms:'theme dark light system'},
+    {id:'settings-personal',label:'Navigation, shortcuts and setup',terms:'keyboard hotkey groups rename hide order notification countdown onboarding tour'},
+    {id:'settings-catalog',label:'Customer catalogs and fiscal periods',terms:'fiscal year quarter half status executive territory competitor partner topic'},
+    {id:'settings-ai',label:'AI customization and memory',terms:'model tier prompts budget retention memory'},
+    {id:'settings-operations',label:'Operations and data export',terms:'diagnostics logs server backup connection export'},
+    {id:'settings-account',label:'Account and membership',terms:'user profile SSO invitation role'},
+    {id:'settings-mcp',label:'MCP integrations',terms:'Slack GitHub OAuth tools'},
+    {id:'settings-api',label:'API integrations',terms:'REST Slack GitHub Zendesk API-first routing pairing'},
+    {id:'settings-providers',label:'Model providers',terms:'OpenAI Anthropic Gemini compatible reasoning output tokens model key'},
+    {id:'settings-connectors',label:'External connectors',terms:'permissions allowed tools credentials endpoint API MCP OAuth'},
+  ];
   const [providerEditor, setProviderEditor] = useState<{ provider?: ProviderSummary }>();
   const [connectorEditor, setConnectorEditor] = useState<{ connector?: ConnectorSummary; preset?: 'slack' | 'github' }>();
   const [apiEditor,setApiEditor]=useState<{connector?:ConnectorSummary;service?:NonNullable<ConnectorConfig['api']>['service']}>();
@@ -253,13 +273,15 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
     if (result.ok) setInvitationUrl(result.value.url); else setError(result.error.message);
   }
   return <div className="settings-stack">
-    <AppearanceSettings/>
+    <nav aria-label="Searchable settings sections" className="panel panel-padding"><label>Search settings<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search sections and controls"/></label><div className="row-actions">{sections.filter(section=>`${section.label} ${section.terms}`.toLowerCase().includes(query.toLowerCase())).map(section=><a key={section.id} href={`#${section.id}`} onClick={()=>document.getElementById(section.id)?.focus()}>{section.label}</a>)}</div></nav>
+    <div id="settings-appearance" tabIndex={-1}><AppearanceSettings/></div>
+    {actions.updateExperience&&<PersonalPreferences experience={actions.experience??uiExperienceSchema.parse({settings:{},version:0})} onChange={actions.updateExperience} onSetup={()=>actions.openSetup?.()} onTour={()=>actions.openTour?.()}/>}
     <section className="privacy-strip"><ShieldCheck size={25} aria-hidden="true" /><div><strong>Shared workspace. Private integration credentials.</strong><p>PostgreSQL and encrypted credentials live on your server, not this client. Each user's provider and MCP credentials are isolated. Only selected evidence is sent to a model or an explicitly approved tool.</p></div></section>
-    <Catalog state={state} onChange={actions.applyState}/>
-    <Suspense fallback={<p role="status">Loading AI customization...</p>}><AiCustomization state={state}/></Suspense>
-    <Suspense fallback={<p role="status">Loading server operations...</p>}><Operations/></Suspense>
+    <div id="settings-catalog" tabIndex={-1}><Catalog state={state} onChange={actions.applyState}/></div>
+    <div id="settings-ai" tabIndex={-1}><Suspense fallback={<p role="status">Loading AI customization...</p>}><AiCustomization state={state}/></Suspense></div>
+    <div id="settings-operations" tabIndex={-1}><Suspense fallback={<p role="status">Loading server operations...</p>}><Operations/></Suspense></div>
     {error && <p role="alert" className="form-error">{error}</p>}
-    <section className="panel"><div className="panel-heading"><h3>Your account</h3></div><div className="settings-content backup-row">
+    <section className="panel" id="settings-account" tabIndex={-1}><div className="panel-heading"><h3>Your account</h3></div><div className="settings-content backup-row">
       <div><h4>{state.user.displayName}</h4><p>{state.user.email} / {state.workspaceName} / {state.role}. Career information and integration credentials are private to your user.</p></div>
       <button className="button secondary" type="button" onClick={actions.linkSso}>Link SSO identity</button>
     </div></section>
@@ -271,20 +293,20 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
         {invitationUrl && <label>Single-use invitation link<input readOnly value={invitationUrl} onFocus={(event) => event.target.select()} /><span className="help">Share this link privately. It expires in 72 hours and is bound to the invited email address.</span></label>}
       </form>
     </section>}
-    <section className="panel"><div className="panel-heading"><h3>Built-in MCP integrations</h3></div><div className="settings-content preset-grid">
+    <section className="panel" id="settings-mcp" tabIndex={-1}><div className="panel-heading"><h3>Built-in MCP integrations</h3></div><div className="settings-content preset-grid">
       {mcpPresets.map((preset) => <article className="preset-card" key={preset.id}><h4>{preset.name}</h4><p>{preset.description}</p><code>{preset.url}</code><button className="button secondary" type="button" disabled={Boolean(pending)} onClick={() => setConnectorEditor({ preset: preset.id })}>Connect {preset.name} MCP</button></article>)}
     </div></section>
-    <section className="panel"><div className="panel-heading"><h3>API integrations / API-first routing</h3></div><div className="settings-content preset-grid">
+    <section className="panel" id="settings-api" tabIndex={-1}><div className="panel-heading"><h3>API integrations / API-first routing</h3></div><div className="settings-content preset-grid">
       {(['slack','github','zendesk','generic']as const).map(service=><article className="preset-card" key={service}><h4>{service==='generic'?'Custom JSON REST':`${service[0]!.toUpperCase()}${service.slice(1)} API`}</h4><p>{service==='generic'?'Declare reviewed REST operations for another service without an MCP server.':'Native operations with server-encrypted credentials and exact request approvals.'}</p><button className="button secondary" type="button" disabled={Boolean(pending)} onClick={()=>setApiEditor({service})}>{service==='generic'?'Add REST API':`Connect ${service==='github'?'GitHub':service==='zendesk'?'Zendesk':'Slack'} API`}</button></article>)}
       <p className="help">Keep both connections. Use API-first pairings on an MCP connection for equivalent operations. Unsupported API variants remain MCP-only; API failures never trigger a second transport. Google/Outlook APIs remain in Work Week; release feeds already use HTTP directly.</p>
     </div></section>
-    <section className="panel"><div className="panel-heading"><div><span className="eyebrow">Bring your own model</span><h3>Model providers</h3></div><button className="button" type="button" disabled={Boolean(pending)} onClick={() => setProviderEditor({})}><Plus size={16} aria-hidden="true" />Add provider</button></div>
+    <section className="panel" id="settings-providers" tabIndex={-1}><div className="panel-heading"><div><span className="eyebrow">Bring your own model</span><h3>Model providers</h3></div><button className="button" type="button" disabled={Boolean(pending)} onClick={() => setProviderEditor({})}><Plus size={16} aria-hidden="true" />Add provider</button></div>
       <div className="settings-content">{state.providers.length ? state.providers.map((provider) => <article className="configuration-card" key={provider.id}>
         <span className="configuration-icon"><KeyRound size={21} aria-hidden="true" /></span><div className="configuration-body"><h4>{provider.label}<span className="tag">{presets[provider.kind].label}</span></h4><p>{provider.model}</p><code>{provider.baseUrl}</code><small>{keyDescription(provider)} / {provider.toolsEnabled === false ? 'Context-only mode' : 'Function calling enabled'}</small></div>
         <div className="configuration-actions"><button className="button secondary small" type="button" disabled={Boolean(pending)} onClick={() => { void modelList(provider); }}>{pending === provider.id ? 'Checking...' : 'Test and list models'}</button><button className="icon-button" type="button" disabled={Boolean(pending)} aria-label={`Edit ${provider.label}`} onClick={() => setProviderEditor({ provider })}><Pencil size={16} aria-hidden="true" /></button><button className="icon-button" type="button" disabled={Boolean(pending)} aria-label={`Delete ${provider.label}`} onClick={() => actions.removeProvider(provider.id)}><Trash2 size={16} aria-hidden="true" /></button></div>
       </article>) : <p className="settings-empty">Add OpenAI, Anthropic, Gemini, or an OpenAI-compatible endpoint. Local Ollama and LM Studio endpoints can run without a key.</p>}</div>
     </section>
-    <section className="panel"><div className="panel-heading"><div><span className="eyebrow">Optional and explicitly scoped</span><h3>External connectors</h3></div><button className="button secondary" type="button" disabled={Boolean(pending)} onClick={() => setConnectorEditor({})}><Plus size={16} aria-hidden="true" />Add connector</button></div>
+    <section className="panel" id="settings-connectors" tabIndex={-1}><div className="panel-heading"><div><span className="eyebrow">Optional and explicitly scoped</span><h3>External connectors</h3></div><button className="button secondary" type="button" disabled={Boolean(pending)} onClick={() => setConnectorEditor({})}><Plus size={16} aria-hidden="true" />Add connector</button></div>
       <div className="settings-content">{state.connectors.filter((row)=>row.kind==='mcp'||row.kind==='api'||row.kind==='issues').length ? state.connectors.filter((row)=>row.kind==='mcp'||row.kind==='api'||row.kind==='issues').map((connector) => <article className="configuration-card" key={connector.id}>
         <span className="configuration-icon"><Plug size={21} aria-hidden="true" /></span><div className="configuration-body"><h4>{connector.label}<span className="tag">{connector.kind === 'mcp' ? 'MCP' : 'API'}</span></h4><code>{connector.url}</code><small>{keyDescription(connector)}{connector.repository ? ` / ${connector.repository}` : ` / ${connector.allowedTools.length} allowed tools`}{connector.kind==='mcp'?` / ${Object.keys(connector.apiAlternatives??{}).length} API-first pairings`:''}</small>
           <label className="check-label"><input type="checkbox" checked={pendingToggle?.id === connector.id ? pendingToggle.enabled : connector.enabled} disabled={Boolean(pending) || ((connector.kind === 'mcp'||connector.kind==='api') && !connector.allowedTools.length)} onChange={() => { void toggleConnector(connector); }} />Enable for assistant selection</label>{pendingToggle?.id === connector.id && <small role="status">Saving connector selection...</small>}</div>

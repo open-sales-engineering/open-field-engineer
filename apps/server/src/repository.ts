@@ -13,7 +13,7 @@ import { SecretBox } from './cryptography.js';
 import { OperationError } from './errors.js';
 import type { ServerConfig } from './config.js';
 import {CatalogService} from './catalog.js';
-import {catalogRecordSchema} from '@ofe/contracts/domain';
+import {catalogRecordSchema,uiPreferencesSchema} from '@ofe/contracts/domain';
 
 const configRowSchema = z.object({
   id: z.uuid(), kind: z.enum(['provider', 'connector']), body: z.unknown(),
@@ -289,6 +289,7 @@ export class WorkspaceRepository {
       const present = new Set(keys.rows.map((row) => `${row.owner_id}:${row.slot}`));
       const catalogRows=await client.query('SELECT id,kind,body AS data,version FROM workspace_catalog WHERE workspace_id=$1 ORDER BY created_at,id',[this.principal.workspaceId]);
       const catalog=z.array(catalogRecordSchema).parse(catalogRows.rows);
+      const experience=(await client.query('SELECT body,version FROM user_experiences WHERE workspace_id=$1 AND user_id=$2',[this.principal.workspaceId,this.principal.user.id])).rows[0];
       const hasKey = (item: ProviderConfig | ConnectorConfig) => {
         if(item.kind==='calendar-google'||item.kind==='calendar-outlook')return present.has(`${item.id}:calendar-tokens`);
         if (item.kind === 'mcp' && item.authMode === 'oauth') return present.has(`${item.id}:oauth-tokens`);
@@ -308,6 +309,7 @@ export class WorkspaceRepository {
         role: this.principal.role, user: this.principal.user,
         allowedEnvironmentKeys: this.principal.user.isPlatformAdmin ? this.config.allowedEnvironmentKeys : [],
         catalog,
+        experience:{settings:uiPreferencesSchema.parse(experience?.body??{}),version:experience?.version??0},
       };
     });
   }

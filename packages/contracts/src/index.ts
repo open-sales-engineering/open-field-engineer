@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {verifiedCommercialSchema} from './discovery.js';
+import type {UiExperience} from './ui.js';
 
 export const idSchema = z.uuid();
 const shortText = z.string().trim().min(1).max(200);
@@ -288,6 +289,7 @@ export interface AppState {
   user: UserSummary;
   allowedEnvironmentKeys: string[];
   catalog:CatalogRecord[];
+  experience?:UiExperience;
 }
 export interface CatalogRecord {
   id:string;
