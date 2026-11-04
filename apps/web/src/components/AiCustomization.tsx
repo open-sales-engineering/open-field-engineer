@@ -1,7 +1,7 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import {z} from 'zod';
 import type {AppState} from '@ofe/contracts';
-import {customizationSchema,workflowKeySchema} from '@ofe/contracts/domain';
+import {customizationSchema,workflowKeySchema,memorySourceTypes} from '@ofe/contracts/domain';
 import {client} from '../api';
 
 const responseSchema=z.object({settings:customizationSchema,version:z.number().int().nonnegative()});
@@ -16,7 +16,7 @@ export default function AiCustomization({state}:{state:AppState}){
     const settings=customizationSchema.safeParse({
       modelTiers:{fast:String(form.get('fast'))||undefined,balanced:String(form.get('balanced'))||undefined,deep:String(form.get('deep'))||undefined},
       prompts,maxSteps:number('maxSteps'),maxToolCalls:number('maxToolCalls'),runTimeoutSeconds:number('runTimeoutSeconds'),requestTimeoutSeconds:number('requestTimeoutSeconds'),
-      memory:{enabled:form.get('memoryEnabled')==='on',workRetentionDays:number('workRetentionDays'),careerRetentionDays:number('careerRetentionDays')},
+      memory:{enabled:form.get('memoryEnabled')==='on',workRetentionDays:number('workRetentionDays'),careerRetentionDays:number('careerRetentionDays'),typePolicies:Object.fromEntries(memorySourceTypes.filter(type=>form.get(`retention-${type}`)).map(type=>[type,{retentionDays:number(`retention-${type}`),cap:number(`cap-${type}`)}]))},
     });
     if(!settings.success){setError(settings.error.issues.map((issue)=>issue.message).join(' '));return;}
     setBusy(true);setError('');setMessage('');
@@ -36,6 +36,7 @@ export default function AiCustomization({state}:{state:AppState}){
       <p className="help">These instructions customize output, not authority. They cannot change customer/career scope, source requirements, tool approvals, confirmations or result validation.</p>
       <label className="check-label"><input name="memoryEnabled" type="checkbox" defaultChecked={saved.settings.memory.enabled}/>Capture and recall committed-source memory</label>
       <div className="form-row"><label>Work memory retention (days)<input name="workRetentionDays" type="number" min={1} max={730} required defaultValue={saved.settings.memory.workRetentionDays}/></label><label>Career memory retention (days)<input name="careerRetentionDays" type="number" min={1} max={1095} required defaultValue={saved.settings.memory.careerRetentionDays}/></label></div>
+      <details><summary>Per-source retention and caps</summary><p className="help">Blank retention inherits the purpose policy. The default cap is 400 unpinned facts per source type; pinned memories are not evicted.</p>{memorySourceTypes.map(type=><div className="form-row" key={type}><label>{type} retention (days)<input type="number" name={`retention-${type}`} min={1} max={1095} defaultValue={saved.settings.memory.typePolicies[type]?.retentionDays??''}/></label><label>{type} unpinned cap<input type="number" name={`cap-${type}`} min={1} max={2000} defaultValue={saved.settings.memory.typePolicies[type]?.cap??400}/></label></div>)}</details>
       <p className="help">Retention is measured from the committed source update. Expired unpinned content is removed by bounded server maintenance or when this purpose is accessed. Pinned facts remain while their source exists; explicit preferences remain until forgotten. Disabling recall does not erase existing memories; use Forget in Memory.</p>
       <button className="button" type="submit" disabled={busy}>{busy?'Saving...':'Save AI customization'}</button>
     </form>

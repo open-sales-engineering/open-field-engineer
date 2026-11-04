@@ -247,7 +247,10 @@ export const runRequestSchema = z.object({
   connectorIds: z.array(idSchema).max(20).refine((ids) => new Set(ids).size === ids.length, 'Choose each connector once.'),
   workflow: z.enum(['chat','research','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','call-prep','followup-extract','feedback-extract','rfi-answer']).optional(),
   modelTier:z.enum(['fast','balanced','deep']).optional(),
-  career: z.object({periodId:idSchema.optional(),questionId:idSchema.optional(),sourceIds:z.array(idSchema).max(30),weekOf:z.iso.date().optional()}).optional(),
+  career: z.object({
+    periodId:idSchema.optional(),questionId:idSchema.optional(),sourceIds:z.array(idSchema).max(30),weekOf:z.iso.date().optional(),timezone:z.string().max(100).optional(),
+    refinement:z.object({proposalId:idSchema,expectedVersion:z.number().int().positive(),currentContent:z.string().max(40_000)}).strict().optional(),
+  }).optional(),
   integration:z.object({
     connectorId:idSchema,toolName:z.string().min(1).max(200),
     arguments:z.record(z.string(),z.unknown()).optional(),

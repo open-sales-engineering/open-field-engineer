@@ -1,7 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {z} from 'zod';
-import {accountSchema,engagementSchema,type Account,type RunRequest,type RunEvent} from '@ofe/contracts';
+import {accountSchema,connectorConfigSchema,engagementSchema,type Account,type RunRequest,type RunEvent} from '@ofe/contracts';
 import {
   discoveryProfileInputSchema,discoveryProfileSchema,discoveryCandidateSchema,discoveryRecordSchema,
   discoveryWindowSchema,commercialSnapshotSchema,type DiscoveryProfileInput,type DiscoveryRecord,
@@ -165,7 +165,7 @@ export class DiscoveryService{
       let targetId:string|undefined;
       if(decision.action==='apply'){
         const target=await client.query('SELECT body FROM configurations WHERE workspace_id=$1 AND user_id=$2 AND id=$3 FOR SHARE',[this.repository.principal.workspaceId,this.repository.principal.user.id,profile.connectorId]);
-        if(!target.rowCount||hash(target.rows[0]?.body)!==row.profile.targetHash)throw new OperationError('OFE_SOURCE_TARGET','The source connection changed since review. Review and scan its current target.',409);
+        if(!target.rowCount||hash(connectorConfigSchema.parse(target.rows[0]?.body))!==row.profile.targetHash)throw new OperationError('OFE_SOURCE_TARGET','The source connection changed since review. Review and scan its current target.',409);
         let account:Account|undefined;
         const accountId=decision.accountId??(record.accountIds.length===1?record.accountIds[0]:undefined);
         if(!['reminder','issue-work','career-evidence','release-contact','service-catalog'].includes(profile.purpose)){
@@ -196,7 +196,7 @@ export class DiscoveryService{
           if((await client.query('SELECT 1 FROM reminder_tombstones WHERE workspace_id=$1 AND user_id=$2 AND source_ref=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,sourceRef])).rowCount)throw new OperationError('OFE_REMINDER_FORGOTTEN','This source was deliberately deleted and remains suppressed.',409);
           await client.query("INSERT INTO internal_reminders(workspace_id,user_id,id,body,priority,status,position,source_ref) VALUES($1,$2,$3,$4,'medium','open',0,$5) ON CONFLICT DO NOTHING",[this.repository.principal.workspaceId,this.repository.principal.user.id,targetId,{title:record.title,description:record.content.slice(0,4000),priority:'medium',status:'open',sourceRef},sourceRef]);
         }else if(profile.purpose==='career-evidence'){
-          await client.query("INSERT INTO career_records(workspace_id,user_id,id,kind,body) VALUES($1,$2,$3,'source',$4)",[this.repository.principal.workspaceId,this.repository.principal.user.id,targetId,{title:record.title,content:record.content.slice(0,40000),sourceType:'external',url:record.url??''}]);
+          await client.query("INSERT INTO career_records(workspace_id,user_id,id,kind,body) VALUES($1,$2,$3,'source',$4)",[this.repository.principal.workspaceId,this.repository.principal.user.id,targetId,{title:record.title,content:record.content.slice(0,40000),sourceType:'external',url:record.url??'',occurredAt:record.occurredAt.slice(0,10)}]);
         }else if(profile.purpose==='crm-commercial'){
           if(!record.commercial||account!.crm?.accountId!==record.commercial.accountId)throw new OperationError('OFE_CRM_PIN','The verified commercial snapshot no longer matches this account identity.',409);
           await client.query('UPDATE accounts SET body=body||$3::jsonb,updated_at=now() WHERE workspace_id=$1 AND id=$2',[this.repository.principal.workspaceId,account!.id,JSON.stringify({commercial:record.commercial,updatedAt:now})]);

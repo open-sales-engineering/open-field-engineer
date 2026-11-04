@@ -32,7 +32,7 @@ export const careerFields = {
   question: z.object({ prompt:z.string().trim().min(1).max(4000),order:z.number().int().min(0).max(1000).default(0) }),
   source: z.object({
     title,content:text,sourceType:z.enum(['manual','engagement','artifact','brag','external']),sourceId:id.optional(),
-    url:z.union([z.literal(''),z.url()]).optional(),
+    url:z.union([z.literal(''),z.url()]).optional(),occurredAt:z.iso.date().optional(),
   }),
   answer: z.object({periodId:id,questionId:id,content:text,sourceIds:z.array(id).max(30)}),
   proposal: z.object({
@@ -40,12 +40,12 @@ export const careerFields = {
     questionHash:z.string(),periodHash:z.string(),sourceVersions:z.record(z.uuid(),z.number().int().positive()),status:z.enum(['pending','applied','discarded']),
   }),
   brag: z.object({
-    title,description:text,date:z.iso.date(),sourceType:z.enum(['manual','engagement','artifact','task']),
+    title,description:text,date:z.iso.date(),sourceType:z.enum(['manual','engagement','artifact','task','feedback','event','followup']),
     sourceId:id,evidenceUrl:z.union([z.literal(''),z.url()]),evidenceLabel:z.string().max(300),
   }),
   goal: z.object({title,description:text,targetDate:z.iso.date().optional(),manualProgress:z.number().min(0).max(100).optional(),status:z.enum(['active','achieved','archived'])}),
   contribution: z.object({goalId:id,bragId:id.optional(),description:z.string().min(1).max(4000),points:z.number().min(0).max(100),sourceDetached:z.boolean().default(false)}),
-  weekly: z.object({weekOf:z.iso.date(),title,bullets:z.array(z.object({text:z.string().min(1).max(2000),sourceIds:z.array(id).min(1).max(20)})).min(5).max(8)}),
+  weekly: z.object({weekOf:z.iso.date(),timezone:z.string().optional(),title,bullets:z.array(z.object({text:z.string().min(1).max(2000),sourceIds:z.array(id).min(1).max(20)})).min(5).max(8)}),
 } as const;
 export const careerMutationSchema = z.object({
   kind:careerKindSchema,id:id.optional(),expectedVersion:z.number().int().positive().optional(),
@@ -56,8 +56,8 @@ export const careerRecordSchema = z.object({
   createdAt:z.iso.datetime(),updatedAt:z.iso.datetime(),
 });
 export type CareerRecord = z.infer<typeof careerRecordSchema>;
-export interface CareerState { records: CareerRecord[] }
-export const careerStateSchema = z.object({records:z.array(careerRecordSchema)});
+export interface CareerState { records: CareerRecord[]; revision?:number }
+export const careerStateSchema = z.object({records:z.array(careerRecordSchema),revision:z.number().int().nonnegative().default(0)});
 export const careerReviewSchema = z.object({expectedVersion:z.number().int().positive(),action:z.enum(['apply','discard']),content:text.optional()}).strict();
 export const catalogKindSchema=z.enum(['period','executive','territory','topic','competitor','partner']);
 export const catalogFields={
@@ -195,6 +195,7 @@ export const rfiSourceSchema=rfiSourceInputSchema.extend({id,contentHash:z.strin
 export const rfiProposalSchema=z.object({id,documentId:id,questionId:id,answer:text,citations:z.array(z.object({sourceId:id,quote:z.string().min(12).max(4000)})).max(30),status:z.enum(['pending','applied','discarded']),version:z.number().int().positive()});
 export const rfiStateSchema=z.object({documents:z.array(rfiDocumentSchema),questions:z.array(rfiQuestionSchema),sources:z.array(rfiSourceSchema),proposals:z.array(rfiProposalSchema)});
 export const memoryPurposeSchema=z.enum(['work','career']);
+export const memorySourceTypes=['account','engagement','opportunity','task','followup','feedback','rfi-answer','event','chat','career-answer','career-brag'] as const;
 export const memoryEntrySchema=z.object({
   id,purpose:memoryPurposeSchema,accountId:id.optional(),kind:z.enum(['fact','preference']),content:z.string().max(12_000),sourceType:z.string(),sourceId:id,
   pinned:z.boolean(),expiresAt:z.string().optional(),version:z.number().int().positive(),updatedAt:z.string(),
@@ -207,7 +208,10 @@ export const customizationSchema=z.object({
   maxSteps:z.number().int().min(1).max(24).default(8),
   runTimeoutSeconds:z.number().int().min(60).max(1800).default(600),
   requestTimeoutSeconds:z.number().int().min(10).max(300).default(90),
-  memory:z.object({enabled:z.boolean().default(true),workRetentionDays:z.number().int().min(1).max(730).default(180),careerRetentionDays:z.number().int().min(1).max(1095).default(365)}).default({enabled:true,workRetentionDays:180,careerRetentionDays:365}),
+  memory:z.object({
+    enabled:z.boolean().default(true),workRetentionDays:z.number().int().min(1).max(730).default(180),careerRetentionDays:z.number().int().min(1).max(1095).default(365),
+    typePolicies:z.partialRecord(z.enum(memorySourceTypes),z.object({retentionDays:z.number().int().min(1).max(1095),cap:z.number().int().min(1).max(2000)}).strict()).default({}),
+  }).default({enabled:true,workRetentionDays:180,careerRetentionDays:365,typePolicies:{}}),
 });
 const fieldEventFields=z.object({
   id:id.optional(),title,kind:z.enum(['conference','onsite','workshop','executive-briefing','webinar','other']),

@@ -82,6 +82,8 @@ return a coherent full core snapshot. The client refuses older revisions.
 Dedicated workspaces use typed, versioned domain responses; optimistic version
 checks reject stale edits and reviewed proposals. Customer reassignment is
 blocked where it would invalidate transcript or RFI source scope.
+Private Career snapshots also carry the workspace revision, so autosave responses
+cannot replace newer private state after navigating between questions.
 
 Source-discovery profiles and suggestions are owner-private and connection-pinned.
 Bounded original meeting/message evidence can be explicitly imported into calls,

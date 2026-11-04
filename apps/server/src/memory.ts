@@ -1,7 +1,7 @@
 import {randomUUID,createHash} from 'node:crypto';
 import type {PoolClient} from 'pg';
 import {z} from 'zod';
-import {careerFields,memoryEntrySchema,memoryPurposeSchema} from '@ofe/contracts/domain';
+import {careerFields,memoryEntrySchema,memoryPurposeSchema,memorySourceTypes} from '@ofe/contracts/domain';
 import {WorkspaceRepository} from './repository.js';
 import {CustomizationService} from './customization.js';
 import {OperationError} from './errors.js';
@@ -46,10 +46,23 @@ export class MemoryService{
         for(const row of feedback.rows)facts.push({sourceType:'feedback',sourceId:z.uuid().parse(row.id),accountId:row.account_id,content:JSON.stringify({reviewedFeedback:row.body,sourceQuote:row.source_quote}).slice(0,12_000),committedAt:new Date(row.updated_at).toISOString()});
         const answers=await client.query("SELECT q.id,d.account_id,q.body,q.updated_at FROM rfi_questions q JOIN rfi_documents d ON d.workspace_id=q.workspace_id AND d.id=q.document_id WHERE q.workspace_id=$1 AND q.body->>'status'='reviewed' ORDER BY q.updated_at DESC,q.id",[this.repository.principal.workspaceId]);
         for(const row of answers.rows)facts.push({sourceType:'rfi-answer',sourceId:z.uuid().parse(row.id),accountId:row.account_id??undefined,content:JSON.stringify(row.body).slice(0,12_000),committedAt:new Date(row.updated_at).toISOString()});
+        const events=await client.query('SELECT id,body,updated_at FROM field_events WHERE workspace_id=$1 ORDER BY updated_at DESC,id',[this.repository.principal.workspaceId]);
+        for(const row of events.rows){
+          const body=z.object({title:z.string(),start:z.iso.date(),end:z.iso.date(),notes:z.string(),outcomes:z.string(),accountIds:z.array(z.uuid())}).parse(row.body);
+          if(body.end>=new Date().toISOString().slice(0,10))continue;
+          // Multi-customer evidence must not become unrestricted customer recall.
+          if(body.accountIds.length>1)continue;
+          facts.push({sourceType:'event',sourceId:z.uuid().parse(row.id),accountId:body.accountIds[0],content:JSON.stringify(body).slice(0,12_000),committedAt:new Date(row.updated_at).toISOString()});
+        }
+        const chats=await client.query("SELECT e.id,e.account_id,e.body,e.updated_at FROM entries e WHERE e.workspace_id=$1 AND e.owner_id=$2 AND e.kind='thread' AND EXISTS(SELECT 1 FROM jobs j WHERE j.workspace_id=e.workspace_id AND j.user_id=$2 AND j.status='completed' AND j.request->>'threadId'=e.id::text) AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.workspace_id=e.workspace_id AND j.user_id=$2 AND j.status IN ('queued','running','waiting_approval') AND j.request->>'threadId'=e.id::text) ORDER BY e.updated_at DESC,e.id",this.scope());
+        for(const row of chats.rows){
+          const body=z.object({title:z.string(),messages:z.array(z.object({role:z.string(),content:z.string()}))}).parse(row.body);
+          facts.push({sourceType:'chat',sourceId:z.uuid().parse(row.id),accountId:row.account_id??undefined,content:JSON.stringify({title:body.title,userAuthoredContext:body.messages.filter(message=>message.role==='user').slice(-3).map(message=>message.content)}).slice(0,12_000),committedAt:new Date(row.updated_at).toISOString()});
+        }
       }
       const days=purpose==='work'?settings.memory.workRetentionDays:settings.memory.careerRetentionDays;
       for(let offset=0;offset<facts.length;offset+=200){
-        const batch=facts.slice(offset,offset+200).map((fact)=>({id:randomUUID(),account_id:fact.accountId??null,source_type:fact.sourceType,source_id:fact.sourceId,content:fact.content,source_hash:hash(fact.content),expires_at:new Date(Date.parse(fact.committedAt)+days*86400_000).toISOString()}));
+        const batch=facts.slice(offset,offset+200).map((fact)=>({id:randomUUID(),account_id:fact.accountId??null,source_type:fact.sourceType,source_id:fact.sourceId,content:fact.content,source_hash:hash(fact.content),expires_at:new Date(Date.parse(fact.committedAt)+(settings.memory.typePolicies[z.enum(memorySourceTypes).parse(fact.sourceType)]?.retentionDays??days)*86400_000).toISOString()}));
         await client.query(`
           INSERT INTO memory_entries(workspace_id,user_id,id,purpose,account_id,kind,source_type,source_id,content,source_hash,expires_at)
           SELECT $1,$2,f.id,$3,f.account_id,'fact',f.source_type,f.source_id,f.content,f.source_hash,f.expires_at
@@ -60,6 +73,19 @@ export class MemoryService{
         `,[...this.scope(),purpose,JSON.stringify(batch)]);
       }
       await client.query("DELETE FROM memory_entries WHERE workspace_id=$1 AND user_id=$2 AND purpose=$3 AND source_type<>'manual' AND NOT ((source_type||':'||source_id::text)=ANY($4::text[]))",[...this.scope(),purpose,facts.map((fact)=>`${fact.sourceType}:${fact.sourceId}`)]);
+      for(const sourceType of memorySourceTypes){
+        const cap=settings.memory.typePolicies[sourceType]?.cap??400;
+        await client.query(`
+          WITH excess AS MATERIALIZED(
+            SELECT id,source_id,source_hash FROM memory_entries WHERE workspace_id=$1 AND user_id=$2 AND purpose=$3 AND source_type=$4 AND NOT is_pinned ORDER BY updated_at DESC,id OFFSET $5
+          ), suppressed AS(
+            INSERT INTO memory_suppressions(workspace_id,user_id,purpose,source_type,source_id,source_hash)
+            SELECT $1,$2,$3,$4,source_id,source_hash FROM excess
+            ON CONFLICT(workspace_id,user_id,purpose,source_type,source_id) DO UPDATE SET source_hash=excluded.source_hash WHERE memory_suppressions.source_hash IS NOT NULL
+          )
+          DELETE FROM memory_entries WHERE workspace_id=$1 AND user_id=$2 AND NOT is_pinned AND id IN (SELECT id FROM excess)
+        `,[...this.scope(),purpose,sourceType,cap]);
+      }
     });
   }
   async list(purpose:Purpose,query='',accountId?:string,workspaceWide=false){

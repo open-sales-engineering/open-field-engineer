@@ -66,6 +66,27 @@ describe('private Career workspace and reviewed proposals',()=>{
     const ordinary=(await(await owner.request('/api/v1/state')).json()).value;
     expect(JSON.stringify(ordinary.workspace)).not.toContain('Newer private answer.');
   });
+  it('refines the current edited proposal against its original question and guards reviewed parents',async()=>{
+    const proposal=await draft();
+    const runId=randomUUID();
+    const request={runId,threadId:randomUUID(),providerId,prompt:'Keep the synthetic answer concise.',connectorIds:[],workflow:'career-draft',career:{periodId,questionId,sourceIds:[sourceId],refinement:{proposalId:proposal.id,expectedVersion:proposal.version,currentContent:'Edited synthetic draft before refinement.'}}};
+    expect((await owner.request('/api/v1/jobs','POST',request)).status).toBe(202);
+    await expect.poll(async()=>(await(await owner.request(`/api/v1/jobs/${runId}`)).json()).value.status,{timeout:10_000}).toBe('completed');
+    expect(JSON.stringify(remote.modelRequests)).toContain('Edited synthetic draft before refinement.');
+    const original=(await state()).find((row:{id:string})=>row.id===proposal.id);
+    expect(original.data.status).toBe('discarded');
+    expect((await owner.request('/api/v1/jobs','POST',{...request,runId:randomUUID()})).status).toBe(409);
+    const replacement=(await state()).find((row:{kind:string;data:{status?:string}})=>row.kind==='proposal'&&row.data.status==='pending');
+    await owner.request(`/api/v1/career/proposals/${replacement.id}/reviews`,'POST',{expectedVersion:replacement.version,action:'discard'});
+  });
+  it('exports only committed reflection answers, without sources, pending proposals or impact records',async()=>{
+    const result=await owner.request(`/api/v1/career/exports/answers?periodId=${periodId}`);
+    expect(result.status).toBe(200);
+    const content=(await result.json()).value.content;
+    expect(content).toContain('Newer private answer.');
+    expect(content).not.toContain('Synthetic workshop preparation');
+    expect(content).not.toContain('Edited synthetic draft');
+  });
   it('deduplicates recorded work and keeps deletion tombstones and detached goal evidence',async()=>{
     const accountId=randomUUID();
     await owner.request('/api/v1/workspace/mutations','POST',{type:'save-account',id:accountId,name:'Synthetic career account',industry:'',website:'',notes:''});

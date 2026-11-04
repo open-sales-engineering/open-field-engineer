@@ -32,6 +32,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 - [Using the workbench](docs/workflows.md)
 - [API-first integrations and MCP](docs/integrations.md)
 - [Reviewed source discovery and imports](docs/discovery.md)
+- [Reflection writing and scoped memory](docs/career-memory.md)
 - [Architecture and safety boundaries](docs/architecture.md)
 - [Development, checks and packaging](docs/development.md)
 - [Privacy and current limits](docs/privacy.md)
