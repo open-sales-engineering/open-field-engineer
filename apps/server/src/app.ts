@@ -9,7 +9,7 @@ import {
   type Result,
 } from '@ofe/contracts';
 import type { ServerConfig } from './config.js';
-import { Database } from './database.js';
+import { Database,requireWrite } from './database.js';
 import { SecretBox, tokenHash } from './cryptography.js';
 import { AuthService, type AuthenticatedSession } from './auth.js';
 import { OidcService } from './oidc.js';
@@ -65,17 +65,26 @@ import {PreparationService} from './preparation.js';
 import {CommercialHistoryService} from './commercial-history.js';
 import {ReturnSourceService} from './return-sources.js';
 import {SourcePlanningService} from './source-planning.js';
+import {OperationalLog,OperationalLogError,withOperationalContext,type OperationalContext} from '../../../packages/platform/src/operational-log.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
-  await database.assertRuntimeRole();
+  const logs=new OperationalLog(config.logDirectory,'server');
   const secrets = new SecretBox(config.OFE_MASTER_KEY);
   const auth = new AuthService(database, secrets, config);
-  await auth.initialize();
+  try{
+    await logs.initialize();database.operationalLog=logs;await logs.record({event:'runtime.started',level:'info',code:'OFE_RUNTIME_START',category:'Runtime'});
+    await database.assertRuntimeRole();await auth.initialize();
+  }catch(error){
+    withOperationalContext({logger:logs},()=>logFailure('Server initialization',error,'runtime.failed'));await logs.flush();
+    try{await database.close();}catch(cleanupError){withOperationalContext({logger:logs},()=>logFailure('Failed startup database cleanup',cleanupError));await logs.flush();}
+    throw error;
+  }
   const oidc = new OidcService(auth);
   const jobs = new JobService();
   const scheduler=new Scheduler(auth,jobs);
   if(config.NODE_ENV!=='test')scheduler.start();
   const app = express();
+  const operationalScopes=new WeakMap<Request,OperationalContext>();
   app.disable('x-powered-by');
   if (config.OFE_TRUST_PROXY === '1') app.set('trust proxy', 1);
   app.use(helmet({
@@ -87,10 +96,11 @@ export async function createApplication(config: ServerConfig, database = new Dat
     } },
     strictTransportSecurity: config.secureCookies ? undefined : false,
   }));
-  app.use('/api', (_request, response, next) => {
+  app.use('/api', (request, response, next) => {
     response.setHeader('Cache-Control', 'no-store');
     response.locals.requestId = randomUUID();
     response.setHeader('X-Request-Id', response.locals.requestId);
+    operationalScopes.set(request,{logger:logs,requestId:response.locals.requestId});
     next();
   });
   app.use('/api/v1/rfi/imports',express.json({limit:'12mb',strict:true}));
@@ -118,6 +128,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
     const session = write ? await mutationSession(request) : await authenticated(request);
     const workspaceId = request.get('x-ofe-workspace') ?? request.query.workspace;
     const principal = await auth.principal(session, idSchema.parse(workspaceId));
+    const context=operationalScopes.get(request);if(context)context.scope={userId:principal.user.id,workspaceId:principal.workspaceId};
     return new WorkspaceRepository(database, principal, secrets, config);
   }
   const state = async (repo: WorkspaceRepository) => ({ ...await repo.state(), jobs: await jobs.list(repo) });
@@ -144,7 +155,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   }
   function json<T>(response: Response, value: T, status = 200) { return response.status(status).json({ ok: true, value } satisfies Result<T>); }
   function route(method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, handler: (request: Request, response: Response) => Promise<unknown>) {
-    app[method](path, (request, response, next) => { void handler(request, response).catch(next); });
+    app[method](path, (request, response, next) => { withOperationalContext(operationalScopes.get(request)??{logger:logs},()=>{void handler(request, response).catch(next);}); });
   }
 
   route('get', '/api/v1/health', async (_request, response) => {
@@ -202,7 +213,18 @@ export async function createApplication(config: ServerConfig, database = new Dat
   });
   route('get','/api/v1/operations',async(request,response)=>{
     const repo=await repository(request);const ownJobs=await jobs.list(repo);
-    return json(response,{application:'Open Field Engineer',version:'0.2.0',architecture:'client/server',generatedAt:new Date().toISOString(),node:process.version,credentialStorage:'Server AES-256-GCM',database:'PostgreSQL / row-level workspace isolation',jobs:ownJobs.reduce<Record<string,number>>((counts,job)=>({...counts,[job.status]:(counts[job.status]??0)+1}),{}),coverage:'Counts cover this user’s most recent 100 tasks. No credentials, source text, customer records or endpoint configuration are included.'});
+    return json(response,{application:'Open Field Engineer',version:'0.2.0',architecture:'client/server',generatedAt:new Date().toISOString(),node:process.version,credentialStorage:'Server AES-256-GCM',database:'PostgreSQL / row-level workspace isolation',jobs:ownJobs.reduce<Record<string,number>>((counts,job)=>({...counts,[job.status]:(counts[job.status]??0)+1}),{}),runtime:logs.runtime(),logging:logs.health(),recovery:['Use a request ID to correlate only your own scoped operational metadata.','Inspect durable task outcomes before retrying an external action.','Reconcile only expired/interrupted work; recovery never replays running effects.','Ask the trusted operator to repair private log/data storage or database admission if unavailable.'],coverage:'Counts cover this user most recent 100 tasks. No credentials, source text, customer records, environment values or endpoint configuration are included.'});
+  });
+  route('get','/api/v1/operations/logs',async(request,response)=>{
+    const repo=await repository(request),input=z.object({requestId:z.uuid().optional(),limit:z.coerce.number().int().min(1).max(2000).default(2000)}).strict().parse(request.query);
+    await repo.transaction(async()=>{});const exported=await logs.read({userId:repo.principal.user.id,workspaceId:repo.principal.workspaceId},input.requestId,input.limit);await repo.transaction(async()=>{});return json(response,exported);
+  });
+  route('post','/api/v1/operations/recoveries',async(request,response)=>{
+    const repo=await repository(request,true);z.object({confirm:z.literal(true)}).strict().parse(request.body);
+    requireWrite(repo.principal);
+    const logging=await logs.recheck({userId:repo.principal.user.id,workspaceId:repo.principal.workspaceId},response.locals.requestId);
+    const reconciled=await jobs.reconcile(repo,false);
+    return json(response,{checkedAt:new Date().toISOString(),interrupted:reconciled.interrupted,logging,coverage:'Only expired owned task leases and bounded log integrity/writability were checked. No queued task, provider request or uncertain external action was retried. Server/database/storage restart still requires its trusted operator.'});
   });
   route('get','/api/v1/career',async(request,response)=>json(response,await new CareerService(await repository(request)).list()));
   route('get','/api/v1/career/files',async(request,response)=>json(response,await new CareerFileService(await repository(request)).observed()));
@@ -674,22 +696,22 @@ export async function createApplication(config: ServerConfig, database = new Dat
     app.use(express.static(webDirectory.pathname, { index: false, maxAge: 0 }));
     app.get('/{*path}', (_request, response) => { response.sendFile(new URL('index.html', webDirectory).pathname); });
   }
-  app.use((error: unknown, _request: Request, response: Response, next: express.NextFunction) => {
+  app.use((error: unknown, request: Request, response: Response, next: express.NextFunction) => {
     const parser=z.object({type:z.string()}).safeParse(error);
     const failure=parser.success&&parser.data.type==='entity.parse.failed'
       ?new OperationError('OFE_JSON','The request body must be valid JSON.',400)
       :parser.success&&parser.data.type==='entity.too.large'
         ?new OperationError('OFE_REQUEST_TOO_LARGE','The request exceeds the upload limit for this endpoint. Use a smaller document or narrower source.',413)
         :error;
-    logFailure('HTTP request', failure);
+    withOperationalContext(operationalScopes.get(request)??{logger:logs},()=>logFailure('HTTP request',failure,'http.failed'));
     if (response.headersSent) { next(new OperationError('OFE_STREAM_INTERRUPTED','The response stream was interrupted.',503)); return; }
     const value = appError(failure);
-    const status = failure instanceof OperationError ? failure.status : failure instanceof z.ZodError ? 400 : 500;
+    const status = failure instanceof OperationError||failure instanceof OperationalLogError ? failure.status : failure instanceof z.ZodError ? 400 : 500;
     if (status === 429) response.setHeader('Retry-After', '60');
     response.status(status).json({ ok: false, error: { ...value, requestId: response.locals.requestId } });
   });
   return {
-    app, auth, oidc, jobs, scheduler, database, config,
-    close: async () => { await scheduler.stop();await jobs.shutdown(); await database.close(); },
+    app, auth, oidc, jobs, scheduler, database, config,logs,
+    close: async () => { try{await scheduler.stop();await jobs.shutdown();}finally{try{await logs.record({event:'runtime.stopped',level:'info',code:'OFE_RUNTIME_STOP',category:'Runtime'});await logs.flush();}finally{await database.close();}} },
   };
 }

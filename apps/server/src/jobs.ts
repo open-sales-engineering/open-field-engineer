@@ -38,6 +38,7 @@ import {CommercialHistoryService,CommercialHistoryRunner} from './commercial-his
 import {SourceAdmissionService} from './source-admission.js';
 import {SourcePlanningService} from './source-planning.js';
 import {ModelCapabilityService,ModelCapabilityRunner} from './model-capabilities.js';
+import {withOperationalContext} from '../../../packages/platform/src/operational-log.js';
 
 const jobRowSchema = z.object({
   id: z.uuid(), kind: z.string(), status: jobStatusSchema,
@@ -222,7 +223,7 @@ export class JobService {
     return this.get(repository, request.runId);
   }
   private launch(repository:WorkspaceRepository,request:RunRequest){
-    const execution=this.execute(repository,request).catch((error:unknown)=>logFailure('Task execution',error)).finally(()=>{this.executions.delete(execution);});
+    const execution=withOperationalContext({logger:repository.database.operationalLog,scope:{workspaceId:repository.principal.workspaceId,userId:repository.principal.user.id},requestId:request.runId,jobId:request.runId},()=>this.execute(repository,request).catch((error:unknown)=>logFailure('Task execution',error)).finally(()=>{this.executions.delete(execution);}));
     this.executions.add(execution);
   }
   private runner(repository:WorkspaceRepository,request:RunRequest):WorkflowRunner{
@@ -318,7 +319,7 @@ export class JobService {
     heartbeat.unref();
     let failure: AppError | undefined;
     try { await harness.run(request); }
-    catch (error) { failure = appError(error); }
+    catch (error) { failure = appError(error);if(!['OFE_CANCELLED','OFE_TOOL_DENIED'].includes(failure.code))logFailure('Task execution',error,'job.failed'); }
     finally { clearInterval(heartbeat);await ticking; }
     try{const children=await repository.transaction(async (client) => {
       const cancelled = failure?.code === 'OFE_CANCELLED' || failure?.code === 'OFE_TOOL_DENIED';
@@ -359,18 +360,20 @@ export class JobService {
       await client.query("INSERT INTO audit_events(workspace_id,user_id,action,target_id,metadata) VALUES($1,$2,$3,$4,$5)", [repository.principal.workspaceId, repository.principal.user.id, approved ? 'tool.approved' : 'tool.denied', id, { callId }]);
     });
   }
-  async reconcile(repository: WorkspaceRepository) {
+  async reconcile(repository: WorkspaceRepository,resumeQueued=true) {
     const cancelled=await repository.transaction(async (client) => {
-      await client.query(`
+      const interrupted=await client.query(`
         UPDATE jobs SET status='failed',error=$3,progress='Interrupted server task; review external effects before retrying.',approval=NULL,lease_owner=NULL,lease_expires_at=NULL,updated_at=now()
         WHERE workspace_id=$1 AND user_id=$2 AND status IN ('running','waiting_approval') AND lease_expires_at < now()
+        RETURNING id
       `, [repository.principal.workspaceId, repository.principal.user.id, { code: 'OFE_JOB_INTERRUPTED', message: 'The server task was interrupted. Check any approved external effects before retrying; it was not automatically replayed.' }]);
       const parents=(await client.query("SELECT j.id FROM jobs j WHERE j.workspace_id=$1 AND j.user_id=$2 AND j.status IN ('failed','cancelled') AND EXISTS(SELECT 1 FROM source_admission_batches b JOIN source_admission_entries e ON e.workspace_id=b.workspace_id AND e.user_id=b.user_id AND e.batch_id=b.id JOIN task_schedules s ON s.workspace_id=e.workspace_id AND s.user_id=e.user_id AND s.id=e.schedule_id LEFT JOIN jobs c ON c.workspace_id=s.workspace_id AND c.user_id=s.user_id AND c.id=s.last_job_id WHERE b.workspace_id=j.workspace_id AND b.user_id=j.user_id AND b.parent_job_id=j.id AND b.status<>'cancelled' AND (s.is_enabled OR s.pending_request IS NOT NULL OR c.status IN ('queued','running','waiting_approval'))) FOR UPDATE OF j",[repository.principal.workspaceId,repository.principal.user.id])).rows,children:string[]=[];
       for(const parent of parents)children.push(...await new SourceAdmissionService(repository,this).cancelForParentWith(client,z.uuid().parse(parent.id)));
-      return children;
+      return{children,interrupted:interrupted.rowCount??0};
     });
-    for(const id of cancelled)this.notifyCancellation(repository,id);
-    for (const job of await this.list(repository)) if (job.status === 'queued') this.launch(repository,job.request);
+    for(const id of cancelled.children)this.notifyCancellation(repository,id);
+    if(resumeQueued)for (const job of await this.list(repository)) if (job.status === 'queued') this.launch(repository,job.request);
+    return{interrupted:cancelled.interrupted};
   }
   invalidate(repository: WorkspaceRepository, kind: 'record' | 'provider' | 'connector', id: string) {
     for (const running of this.running.values()) {

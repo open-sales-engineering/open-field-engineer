@@ -209,6 +209,10 @@ main { padding: 30px 34px 42px; }
 .configuration-actions { display: flex; align-items: center; gap: 5px; }
 .backup-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-top: 24px; padding-bottom: 24px; }
 .backup-row p { font-size: 11px; max-width: 720px; margin-top: 8px; line-height: 1.8; color: var(--muted); }
+.operations-panel .backup-row > div { min-width: 0; }
+.operations-panel .form-stack { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.operations-panel .button { white-space: normal; overflow-wrap: anywhere; }
+.operations-panel dd { margin-inline-start: 0; overflow-wrap: anywhere; }
 .notice { display: flex; align-items: center; justify-content: space-between; margin: 20px 34px -10px; padding: 10px 15px; border: 1px solid var(--teal-line); border-radius: 6px; background: var(--teal-wash); color: var(--teal-dark); font-size: 12px; }
 .notice-error { background: var(--danger-wash); color: var(--danger); border-color: var(--danger-line); }
 .modal { width: min(570px, calc(100vw - 40px)); max-height: calc(100vh - 70px); border: 1px solid var(--line-dark); border-radius: 12px; padding: 0; background: var(--surface-elevated); color: var(--ink); box-shadow: 0 24px 80px var(--modal-shadow); }

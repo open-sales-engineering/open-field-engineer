@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import type {Result} from './index.js';
+import {nativeDiagnosticsSchema} from './diagnostics.js';
 
 export const desktopScopeSchema=z.object({userId:z.uuid(),workspaceId:z.uuid()}).strict();
 export const nativeEditorSchema=z.enum(['system','vscode','obsidian']);
@@ -26,6 +27,7 @@ export const desktopRequestSchema=z.discriminatedUnion('action',[
   z.object({action:z.literal('resource-bind'),...scope,fileId:z.uuid(),resource:desktopResourceSchema}).strict(),
   z.object({action:z.literal('resource-file'),...scope,resource:desktopResourceSchema}).strict(),
   z.object({action:z.literal('document-export'),...scope,folderId:z.uuid(),documentId:z.uuid(),expectedVersion:z.number().int().positive(),keepBoth:z.boolean().default(false)}).strict(),
+  z.object({action:z.literal('diagnostics'),...scope}).strict(),
   z.object({action:z.literal('session-forget')}).strict(),
 ]);
 export type DesktopScope=z.infer<typeof desktopScopeSchema>;
@@ -46,4 +48,5 @@ export interface DesktopBridge{
   resourceFile(scope:DesktopScope,resource:DesktopResource):Promise<Result<DesktopFile|null>>;
   exportDocument(scope:DesktopScope,folderId:string,documentId:string,expectedVersion:number,keepBoth?:boolean):Promise<Result<DesktopContent>>;
   forgetSession():Promise<Result<null>>;
+  diagnostics(scope:DesktopScope):Promise<Result<z.infer<typeof nativeDiagnosticsSchema>>>;
 }

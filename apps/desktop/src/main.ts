@@ -1,6 +1,8 @@
 import { app, BrowserWindow, Menu,shell,dialog,ipcMain } from 'electron';
 import {join} from 'node:path';
-import {desktopRequestSchema} from '@ofe/contracts/domain';
+import {desktopRequestSchema,type OperationalScope} from '@ofe/contracts/domain';
+import {OperationalLog,OperationalLogError} from '../../../packages/platform/src/operational-log.js';
+import {randomUUID} from 'node:crypto';
 import {NativeFiles,NativeError} from './native-files.js';
 import {NativeSessionGate,assertNativeSender} from './native-session.js';
 
@@ -21,7 +23,9 @@ const nativeFiles=new NativeFiles({
   openExternal:url=>shell.openExternal(url),
 });
 let nativeGate:NativeSessionGate|undefined;
+let nativeLogs:OperationalLog|undefined;
 ipcMain.handle('ofe:desktop',async(event,input:unknown)=>{
+  const requestId=randomUUID();let scope:OperationalScope|undefined;
   try{
     if(!window||!nativeGate)throw new NativeError('OFE_NATIVE_WINDOW','The configured application window is unavailable.');
     assertNativeSender(target.origin,window.webContents.id,{contentsId:event.sender.id,frameUrl:event.senderFrame?.url??'',mainFrame:event.senderFrame===event.sender.mainFrame});
@@ -29,6 +33,7 @@ ipcMain.handle('ofe:desktop',async(event,input:unknown)=>{
     const request=parsed.data;
     if(request.action==='session-forget'){nativeGate.forget();return{ok:true,value:null};}
     const authority=await nativeGate.authority(request.scope);let value:unknown;
+    scope=authority.scope;
     switch(request.action){
       case 'folder-current':value=await nativeFiles.currentFolder(authority);break;
       case 'folder-select':value=await nativeFiles.selectFolder(authority);break;
@@ -39,11 +44,14 @@ ipcMain.handle('ofe:desktop',async(event,input:unknown)=>{
       case 'resource-bind':value=await nativeFiles.bindResource(authority,request.fileId,request.resource);break;
       case 'resource-file':value=await nativeFiles.resourceFile(authority,request.resource);break;
       case 'document-export':value=await nativeFiles.exportDocument(authority,request.folderId,request.documentId,request.expectedVersion,request.keepBoth);break;
+      case 'diagnostics':if(!nativeLogs)throw new NativeError('OFE_LOG_UNAVAILABLE','Native operational logging has not initialized.');value={application:'Open Field Engineer',version:app.getVersion(),electron:process.versions.electron,chromium:process.versions.chrome,runtime:nativeLogs.runtime(),logs:await nativeLogs.read(authority.scope)};await authority.verify();break;
     }
     return{ok:true,value};
   }catch(error){
-    const failure=error instanceof NativeError?{code:error.code,message:error.message}:{code:'OFE_NATIVE_STORAGE',message:'The selected native file operation failed. Check local file permissions, supported storage and the source-safe desktop log; no existing local file was overwritten.'};
-    console.error(`[${failure.code}] Native file operation failed.`);return{ok:false,error:failure};
+    const failure=error instanceof NativeError||error instanceof OperationalLogError?{code:error.code,message:error.message}:{code:'OFE_NATIVE_STORAGE',message:'The selected native operation failed. Check local permissions, supported storage and source-safe diagnostics; existing local files were not overwritten.'};
+    console.error(`[${failure.code}] Native operation failed.`);
+    if(nativeLogs)await nativeLogs.record({event:'native.failed',level:'error',category:error instanceof NativeError?'NativeError':'Error',code:failure.code,scope,requestId}).catch(()=>console.error('[OFE_LOG_STORAGE] Native error metadata could not be persisted.'));
+    return{ok:false,error:{...failure,requestId}};
   }
 });
 async function openWindow() {
@@ -62,6 +70,7 @@ async function openWindow() {
     if(!['http:','https:'].includes(destination.protocol)||destination.username||destination.password)return{action:'deny'};
     void shell.openExternal(destination.toString()).catch(()=>{
       console.error('[OFE_CLIENT_LINK] The system browser could not open this HTTP(S) link.');
+      if(nativeLogs)void nativeLogs.record({event:'runtime.failed',level:'error',category:'Runtime',code:'OFE_CLIENT_LINK'}).catch(()=>console.error('[OFE_LOG_STORAGE] Native link failure metadata could not be persisted.'));
       if(window)void dialog.showMessageBox(window,{type:'error',title:'Could not open link',message:'The system browser could not open this link. Copy its address and open it manually.'});
     });
     return{action:'deny'};
@@ -76,6 +85,7 @@ async function openWindow() {
   try{await window.loadURL(target.toString());}
   catch{
     console.error('[OFE_CLIENT_CONNECTION] The configured server could not be reached.');
+    if(nativeLogs)await nativeLogs.record({event:'runtime.failed',level:'error',category:'Runtime',code:'OFE_CLIENT_CONNECTION'}).catch(()=>console.error('[OFE_LOG_STORAGE] Native startup failure metadata could not be persisted.'));
     const escaped=target.toString().replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
     await window.loadURL(`data:text/html,${encodeURIComponent(`<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'"><title>Open Field Engineer</title><h1>Server unavailable</h1><p>Your workspace and tasks remain on the configured server. Check its address and network connection.</p><a href="${escaped}">Retry server connection</a></html>`)}`);
   }
@@ -84,6 +94,11 @@ Menu.setApplicationMenu(Menu.buildFromTemplate([
   ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
   { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' },
 ]));
-void app.whenReady().then(openWindow).catch(() => { console.error('[OFE_CLIENT] Could not reach the configured server.'); app.exit(1); });
+void app.whenReady().then(async()=>{nativeLogs=new OperationalLog(join(app.getPath('userData'),'logs'),'desktop');await nativeLogs.initialize();await nativeLogs.record({event:'runtime.started',level:'info',category:'Runtime',code:'OFE_RUNTIME_START'});await openWindow();}).catch(() => { console.error('[OFE_CLIENT] Could not initialize source-safe logs or reach the configured server.'); app.exit(1); });
 app.on('activate', () => { if (!window) void openWindow().catch(() => console.error('[OFE_CLIENT] Could not reopen the server client.')); });
 app.on('window-all-closed', () => app.quit());
+let quitting=false;
+app.on('before-quit',event=>{
+  if(quitting)return;event.preventDefault();quitting=true;nativeGate?.forget();
+  void(async()=>{try{if(nativeLogs){await nativeLogs.record({event:'runtime.stopped',level:'info',category:'Runtime',code:'OFE_RUNTIME_STOP'});await nativeLogs.flush();}}catch{console.error('[OFE_LOG_STORAGE] Native shutdown logs could not be persisted.');}finally{app.quit();}})();
+});

@@ -1,6 +1,6 @@
 import {contextBridge,ipcRenderer} from 'electron';
 import {z} from 'zod';
-import {desktopFolderSchema,desktopFileSchema,desktopContentSchema,type DesktopBridge,type DesktopRequest} from '@ofe/contracts/domain';
+import {desktopFolderSchema,desktopFileSchema,desktopContentSchema,nativeDiagnosticsSchema,type DesktopBridge,type DesktopRequest} from '@ofe/contracts/domain';
 import {appErrorSchema} from '@ofe/contracts/runtime';
 import type {Result} from '@ofe/contracts';
 
@@ -27,6 +27,7 @@ const bridge:DesktopBridge={
   resourceFile:(scope,resource)=>request({action:'resource-file',scope,resource},desktopFileSchema.nullable()),
   exportDocument:(scope,folderId,documentId,expectedVersion,keepBoth=false)=>request({action:'document-export',scope,folderId,documentId,expectedVersion,keepBoth},desktopContentSchema),
   forgetSession:()=>request({action:'session-forget'},z.null()),
+  diagnostics:scope=>request({action:'diagnostics',scope},nativeDiagnosticsSchema),
 };
 const origin=process.argv.find(argument=>argument.startsWith('--ofe-server-origin='))?.slice('--ofe-server-origin='.length);
 if(process.isMainFrame&&origin&&location.origin===origin)contextBridge.exposeInMainWorld('fieldEngineerDesktop',Object.freeze(bridge));

@@ -428,6 +428,11 @@ test('captures every app destination and significant workflow/configuration surf
     await page.getByRole('button',{name:'Run confirmed synthetic probe',exact:true}).click();
     await expect(page.getByRole('combobox',{name:'Per-turn reasoning',exact:true}).locator('option[value="native:low"]')).toHaveCount(1);
     await capture('model-capability-observed','Private model-bound observed reasoning with real telemetry, parameter validation and independent expiry','assistant',modelControls);
+    await go('settings');await page.getByRole('button',{name:'Check server connection',exact:true}).click();await expect(page.getByText('Server and database are responding.',{exact:true})).toBeVisible();
+    await capture('rotating-runtime-diagnostics','Actual runtime health, bounded private source-safe rotating logs and explicit degraded/recovery guidance','settings',panel('Client and server operations'));
+    const failure=await client.request(`/api/v1/calls/${randomUUID()}`);expect(failure.status).toBe(404);const correlation=failure.headers.get('x-request-id');if(!correlation)throw new Error('Synthetic failed request has no correlation ID.');
+    await page.getByLabel('Operational log request ID',{exact:true}).fill(correlation);await page.getByRole('checkbox',{name:/Confirm an integrity\/writability and expired-task check only/}).check();await page.getByRole('button',{name:'Check interrupted-task recovery without retries',exact:true}).click();await expect(page.getByText(/expired owned tasks reconciled\. No queued task or uncertain external action was retried\./)).toBeVisible();
+    await capture('operational-log-recovery','Exact request correlation and real interrupted-lease/log integrity recovery without queued or uncertain-action replay','settings',panel('Client and server operations'));
     for(const item of navigation)expect(items.some(capture=>capture.page===item.id),`Missing UI evidence for ${item.id}`).toBe(true);
     expect(errors).toEqual([]);
     expect(browserExternalRequests).toEqual([]);

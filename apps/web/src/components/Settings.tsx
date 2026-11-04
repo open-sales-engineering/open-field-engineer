@@ -282,7 +282,7 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
     <section className="privacy-strip"><ShieldCheck size={25} aria-hidden="true" /><div><strong>Shared workspace. Private integration credentials.</strong><p>PostgreSQL and encrypted credentials live on your server, not this client. Each user's provider and MCP credentials are isolated. Only selected evidence is sent to a model or an explicitly approved tool.</p></div></section>
     <div id="settings-catalog" tabIndex={-1}><Catalog state={state} onChange={actions.applyState}/></div>
     <div id="settings-ai" tabIndex={-1}><Suspense fallback={<p role="status">Loading AI customization...</p>}><AiCustomization state={state}/></Suspense></div>
-    <div id="settings-operations" tabIndex={-1}><Suspense fallback={<p role="status">Loading server operations...</p>}><Operations/></Suspense></div>
+    <div id="settings-operations" tabIndex={-1}><Suspense fallback={<p role="status">Loading server operations...</p>}><Operations state={state}/></Suspense></div>
     {error && <p role="alert" className="form-error">{error}</p>}
     <section className="panel" id="settings-account" tabIndex={-1}><div className="panel-heading"><h3>Your account</h3></div><div className="settings-content backup-row">
       <div><h4>{state.user.displayName}</h4><p>{state.user.email} / {state.workspaceName} / {state.role}. Career information and integration credentials are private to your user.</p></div>

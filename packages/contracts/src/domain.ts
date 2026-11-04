@@ -23,6 +23,7 @@ export * from './return-sources.js';
 export * from './source-planning.js';
 export * from './model-capabilities.js';
 export * from './desktop.js';
+export * from './diagnostics.js';
 import {callNoteTemplateSchema,defaultCallNoteTemplate} from './notes.js';
 
 const id = z.uuid();

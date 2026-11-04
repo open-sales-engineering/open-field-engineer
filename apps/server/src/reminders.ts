@@ -4,6 +4,7 @@ import {runRequestSchema,type RunRequest} from '@ofe/contracts';
 import {reminderInputSchema,reminderSchema,scheduleSchema} from '@ofe/contracts/domain';
 import {WorkspaceRepository} from './repository.js';
 import {OperationError,appError,logFailure} from './errors.js';
+import {withOperationalContext} from '../../../packages/platform/src/operational-log.js';
 import {JobService} from './jobs.js';
 import {AuthService,userSummary} from './auth.js';
 import {Temporal} from '@js-temporal/polyfill';
@@ -199,21 +200,21 @@ export class Scheduler{
   private timer?:ReturnType<typeof setInterval>;private inFlight?:Promise<void>;
   constructor(private readonly auth:AuthService,private readonly jobs:JobService){}
   start(){this.timer=setInterval(()=>{void this.tick();},60_000);this.timer.unref();void this.tick();}
-  tick(){return this.inFlight??=this.sweep().finally(()=>{this.inFlight=undefined;});}
+  tick(){return this.inFlight??=withOperationalContext({logger:this.auth.database.operationalLog},()=>this.sweep().finally(()=>{this.inFlight=undefined;}));}
   private async sweep(){
     try{
       await this.auth.database.pool.query('SELECT ofe_expire_memory()');
       const refs=await this.auth.database.pool.query('SELECT * FROM ofe_worker_principals()');
-      for(const row of refs.rows){
+      for(const row of refs.rows)await withOperationalContext({logger:this.auth.database.operationalLog,scope:{userId:z.uuid().parse(row.user_id),workspaceId:z.uuid().parse(row.workspace_id)}},async()=>{
         try{
-          const user=await this.auth.database.pool.query('SELECT * FROM users WHERE id=$1 AND is_active=true',[row.user_id]);if(!user.rowCount)continue;
+          const user=await this.auth.database.pool.query('SELECT * FROM users WHERE id=$1 AND is_active=true',[row.user_id]);if(!user.rowCount)return;
           const principal=await this.auth.principal({hash:'scheduler',user:userSummary(user.rows[0])},z.uuid().parse(row.workspace_id));
           const repo=new WorkspaceRepository(this.auth.database,principal,this.auth.secrets,this.auth.config);
           await this.jobs.reconcile(repo);
           const due=await repo.transaction((client)=>client.query('SELECT id FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND ((is_enabled AND next_run_at<=now()) OR pending_request IS NOT NULL) ORDER BY order_position,next_run_at,id LIMIT 50',[principal.workspaceId,principal.user.id]));
           for(const schedule of due.rows)await new ScheduleService(repo,this.jobs).run(z.uuid().parse(schedule.id));
         }catch(error){logFailure('Scheduled task admission',error);}
-      }
+      });
     }catch(error){logFailure('Scheduler tick',error);}
   }
   async stop(){if(this.timer)clearInterval(this.timer);await this.inFlight;}

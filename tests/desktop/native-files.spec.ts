@@ -76,6 +76,8 @@ test('hidden native client selects local files, reviews imports, preserves confl
     const other=await apiFixture();try{await page.goto(other.url);expect(await page.evaluate(()=>typeof window.fieldEngineerDesktop)).toBe('undefined');}finally{await other.close();}
     await page.goto(backend.origin);await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();expect(await page.evaluate(()=>typeof window.require)).toBe('undefined');
     const state=(await(await owner.request('/api/v1/state')).json()).value,scope={userId:state.user.id,workspaceId:state.workspaceId};
+    const diagnostic=await page.evaluate(async scope=>window.fieldEngineerDesktop?.diagnostics(scope),scope);expect(diagnostic?.ok).toBe(true);
+    if(diagnostic?.ok){expect(diagnostic.value.logs.events.some(event=>event.code==='OFE_NATIVE_CONFLICT')).toBe(true);expect(JSON.stringify(diagnostic.value)).not.toContain(folder);}
     await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page.getByRole('heading',{name:'Sign in to your workspace',exact:true})).toBeVisible();
     const denied=await page.evaluate(async scope=>window.fieldEngineerDesktop?.selectFile(scope,'markdown'),scope);expect(denied).toMatchObject({ok:false,error:{code:'OFE_NATIVE_AUTH'}});
     expect(await app.evaluate(()=>Reflect.get(globalThis,'ofeNativeExternalRequests'))).toEqual([]);expect(pageErrors).toEqual([]);

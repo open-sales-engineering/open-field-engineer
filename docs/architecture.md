@@ -26,6 +26,7 @@ Browser React client             Thin sandboxed Electron client
 | `apps/web` | React presentation and authenticated HTTP/SSE client |
 | `apps/desktop` | Sandboxed shell, safe links and explicitly selected scoped native file handles |
 | `packages/contracts` | Zod-validated API/domain contracts and independent playbooks |
+| `packages/platform` | Bundled Node-only source-safe logging shared by server and native main |
 | `tests` | Synthetic Node, PostgreSQL, browser and desktop fixtures |
 
 The web client never imports server services. Electron has a narrow typed native
@@ -190,6 +191,12 @@ Provider/MCP/calendar credentials use context-bound AES-256-GCM. The 32-byte
 server master key is not stored in PostgreSQL or sent to the client. AAD binds
 ciphertext to workspace, user, configuration and credential slot. Arbitrary
 environment-variable credential access is forbidden.
+
+Server/native operational logs share a bounded Node-only primitive, not a
+browser or database API. Allowlisted metadata, per-owner export filtering,
+complete-record validation and visible degraded storage protect support
+downloads. Recovery checks reconcile only expired leases and never replay
+external effects. See [runtime diagnostics](operations-diagnostics.md).
 
 ## Jobs and external effects
 

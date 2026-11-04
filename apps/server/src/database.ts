@@ -2,6 +2,7 @@ import pg, { type PoolClient } from 'pg';
 import { z } from 'zod';
 import { OperationError } from './errors.js';
 import {roleSchema,type WorkspaceRole,type UserSummary} from '@ofe/contracts';
+import type {OperationalLog} from '../../../packages/platform/src/operational-log.js';
 
 export interface Principal {
   user: UserSummary;
@@ -12,6 +13,7 @@ export interface Principal {
 
 export class Database {
   readonly pool: pg.Pool;
+  operationalLog?:OperationalLog;
   private closing=false;
   constructor(connectionString: string) {
     this.pool = new pg.Pool({

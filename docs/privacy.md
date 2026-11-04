@@ -89,8 +89,11 @@ undo the decision. Disabling capture/recall does not erase existing memories.
 Provider error bodies and unknown exception text are not returned or logged.
 Server logs use error codes/categories and safe SQLSTATE codes. Diagnostics
 exclude credentials, source text, customer records and integration endpoints.
-Request IDs help correlate API failures. Standard server/container log retention
-and backup policy belong to the operator.
+Request IDs help correlate API/native/task failures. Bounded rotating logs keep
+only allowlisted operational metadata; ordinary downloads filter the actual
+user/workspace and omit peer-private records. Corrupt/unavailable logs fail
+explicitly. External server/container retention and backup policy remain an
+operator responsibility. See [runtime diagnostics](operations-diagnostics.md).
 
 ## Exports and recovery
 

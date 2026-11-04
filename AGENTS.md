@@ -9,6 +9,7 @@ See [architecture](docs/architecture.md) and [development](docs/development.md).
 - `apps/server` owns PostgreSQL, authentication, credentials, integrations and jobs.
 - `apps/web` is a React HTTP client. `apps/desktop` is a thin Electron shell.
 - `packages/contracts` defines validated API/domain contracts, not server access.
+- `packages/platform` contains bundled Node-only local primitives, never renderer APIs.
 - Every operation checks user identity, workspace membership and record ownership.
 - Career records and credentials remain private to their owner within a workspace.
 - Server sessions use HttpOnly cookies; OAuth state and PKCE stay server-owned.

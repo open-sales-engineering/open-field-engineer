@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { resolve,join } from 'node:path';
 import { z } from 'zod';
 
 const configSchema = z.object({
@@ -9,6 +9,7 @@ const configSchema = z.object({
   OFE_HOST: z.string().default('127.0.0.1'),
   OFE_PORT: z.coerce.number().int().min(1).max(65535).default(4310),
   OFE_DATA_DIR: z.string().default('.ofe-data'),
+  OFE_LOG_DIR:z.string().optional(),
   OFE_BOOTSTRAP_EMAIL: z.email().optional(),
   OFE_BOOTSTRAP_PASSWORD: z.string().min(12).optional(),
   OFE_RUNTIME_DB_PASSWORD: z.string().regex(/^[A-Za-z0-9_-]{32,}$/).optional(),
@@ -27,7 +28,7 @@ const configSchema = z.object({
 
 export function readConfig(environment: NodeJS.ProcessEnv = process.env) {
   const normalized={...environment};
-  for(const name of ['MIGRATION_DATABASE_URL','OFE_RUNTIME_DB_PASSWORD','OFE_BOOTSTRAP_EMAIL','OFE_BOOTSTRAP_PASSWORD','OFE_OIDC_ISSUER','OFE_OIDC_CLIENT_ID','OFE_OIDC_CLIENT_SECRET','OFE_GOOGLE_CLIENT_ID','OFE_GOOGLE_CLIENT_SECRET','OFE_MICROSOFT_CLIENT_ID','OFE_MICROSOFT_CLIENT_SECRET'])if(normalized[name]==='')delete normalized[name];
+  for(const name of ['MIGRATION_DATABASE_URL','OFE_RUNTIME_DB_PASSWORD','OFE_BOOTSTRAP_EMAIL','OFE_BOOTSTRAP_PASSWORD','OFE_OIDC_ISSUER','OFE_OIDC_CLIENT_ID','OFE_OIDC_CLIENT_SECRET','OFE_GOOGLE_CLIENT_ID','OFE_GOOGLE_CLIENT_SECRET','OFE_MICROSOFT_CLIENT_ID','OFE_MICROSOFT_CLIENT_SECRET','OFE_LOG_DIR'])if(normalized[name]==='')delete normalized[name];
   const parsed = configSchema.safeParse(normalized);
   if (!parsed.success) throw new Error(`Server configuration is invalid: ${parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')}`);
   const config = parsed.data;
@@ -47,6 +48,7 @@ export function readConfig(environment: NodeJS.ProcessEnv = process.env) {
     ...config,
     publicOrigin: publicUrl.origin,
     dataDirectory: resolve(config.OFE_DATA_DIR),
+    logDirectory:resolve(config.OFE_LOG_DIR??join(config.OFE_DATA_DIR,'logs')),
     secureCookies: publicUrl.protocol === 'https:',
     allowedEnvironmentKeys,
   };
