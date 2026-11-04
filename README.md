@@ -52,6 +52,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 - [Call-note scaffolds and periodic action/feedback ingestion](docs/note-ingestion.md)
 - [Recorded daily priorities, wrap-up and return windows](docs/daily-briefs.md)
 - [Live native account baselines and observed change history](docs/live-account-baselines.md)
+- [Native attended-meeting wrap-up and original-note backfill](docs/native-daily-wrap-up.md)
 - [Native issue/PR responsibilities and feedback resolution checks](docs/native-github-work.md)
 - [Architecture and safety boundaries](docs/architecture.md)
 - [Development, checks and packaging](docs/development.md)

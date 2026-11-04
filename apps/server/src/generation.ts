@@ -42,7 +42,7 @@ export class GenerationService{
   private scope(){return[this.repository.principal.workspaceId,this.repository.principal.user.id];}
   async catalog(){
     const profiles=await this.repository.transaction(async client=>(await client.query("SELECT id,incarnation,version,body FROM discovery_profiles WHERE workspace_id=$1 AND user_id=$2 AND body->>'purpose'='prep-context' ORDER BY id",this.scope())).rows.map(row=>({id:row.id,incarnation:row.incarnation,version:row.version,name:row.body.name,accountId:row.body.accountId})));
-    const recordings=(await new GongService(this.repository).list()).sources.map(source=>({id:source.id,incarnation:source.incarnation,version:source.version,label:source.label}));
+    const recordings=(await new GongService(this.repository).sources()).map(source=>({id:source.id,incarnation:source.incarnation,version:source.version,label:source.label}));
     return generationCatalogSchema.parse({profiles,recordings,incidents:await new IncidentService(this.repository).list()});
   }
   async prepare(request:RunRequest,account:Account,callId?:string){

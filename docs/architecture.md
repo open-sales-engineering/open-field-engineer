@@ -162,6 +162,15 @@ credentials and customer versions remain pinned. This metric is observed
 opportunity value, never inferred ARR or a warehouse-history certification.
 See [live account baselines](live-account-baselines.md).
 
+Daily wrap-up can separately acquire metadata-only actual native recording
+attendance under the original commercial/customer/self/meeting policy. Native
+proof is never inferred from calendar acceptance and remains distinct from
+human-recorded completion. Review-timezone instants, source budgets and current
+record/credential/lease guards fence private snapshots. Original human note
+backfill atomically updates a pristine scaffold or creates/links notes without
+overwriting reviewed content. See
+[native daily wrap-up](native-daily-wrap-up.md).
+
 Provider/MCP/calendar credentials use context-bound AES-256-GCM. The 32-byte
 server master key is not stored in PostgreSQL or sent to the client. AAD binds
 ciphertext to workspace, user, configuration and credential slot. Arbitrary

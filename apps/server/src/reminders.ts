@@ -116,12 +116,19 @@ export class ScheduleService{
     `,[this.repository.principal.workspaceId,this.repository.principal.user.id,id,data.name,request,data.intervalMinutes,data.enabled,data.startDelayMinutes??data.intervalMinutes,data.runOnce,position]);
   }
   async run(id:string,manual=false){
-    let blockedMessage:string|undefined;
+    let blockedMessage:string|undefined,blockedCode:string|undefined;
     const request=await this.repository.transaction(async(client)=>{
       const result=await client.query('SELECT request,pending_request,attempts,last_job_id FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND ($4 OR (is_enabled AND next_run_at<=now()) OR pending_request IS NOT NULL) FOR UPDATE',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,manual]);
       if(!result.rowCount)return undefined;
       if(result.rows[0]?.pending_request)return runRequestSchema.parse(result.rows[0].pending_request);
       const template=runRequestSchema.parse(result.rows[0]?.request);
+      if(template.workflow==='daily-brief'&&template.daily&&(template.daily.attendanceSources.length||template.daily.commercialSources.length)&&result.rows[0]?.last_job_id){
+        const last=(await client.query('SELECT status,error FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,result.rows[0].last_job_id])).rows[0];
+        if(last?.status==='failed'&&['OFE_GONG_STALE','OFE_GONG_IDENTITY','OFE_COMMERCIAL_STALE','OFE_COMMERCIAL_ACTOR','OFE_COMMERCIAL_PIN','OFE_API_AUTH'].includes(last.error?.code)){
+          blockedMessage='A selected native daily source changed identity, credentials or authorization. Explicitly renew/review this schedule before another automatic run.';blockedCode='OFE_DAILY_SOURCE_REVIEW';
+          await client.query('UPDATE task_schedules SET is_enabled=false,pending_request=NULL,last_error=$4 WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,blockedMessage]);return undefined;
+        }
+      }
       if(template.workflow==='week-analysis'&&template.weekAnalysis&&!manual){
         const now=Temporal.Now.zonedDateTimeISO(template.weekAnalysis.timezone),start=analysisWeek(template.weekAnalysis);
         const existing=await client.query('SELECT 1 FROM calendar_analyses WHERE workspace_id=$1 AND user_id=$2 AND week_start=$3 AND timezone=$4',[this.repository.principal.workspaceId,this.repository.principal.user.id,start,template.weekAnalysis.timezone]);
@@ -149,7 +156,7 @@ export class ScheduleService{
       await client.query('UPDATE task_schedules SET pending_request=$4,last_error=NULL,updated_at=now() WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,admitted]);
       return admitted;
     });
-    if(!request){if(manual)throw new OperationError(blockedMessage?'OFE_CAREER_QUEUE_BLOCKED':'OFE_NOT_FOUND',blockedMessage??'Schedule not found.',blockedMessage?409:404);return;}
+    if(!request){if(manual)throw new OperationError(blockedCode??(blockedMessage?'OFE_CAREER_QUEUE_BLOCKED':'OFE_NOT_FOUND'),blockedMessage??'Schedule not found.',blockedMessage?409:404);return;}
     try{
       const job=await this.jobs.submit(this.repository,request);
       await this.repository.transaction((client)=>client.query("UPDATE task_schedules SET last_job_id=$4::uuid,last_error=NULL,pending_request=NULL,attempts=attempts+1,is_enabled=CASE WHEN run_once THEN false ELSE is_enabled END,next_run_at=now()+make_interval(mins=>interval_minutes) WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND pending_request->>'runId'=$4::text",[this.repository.principal.workspaceId,this.repository.principal.user.id,id,job.id]));
@@ -157,7 +164,8 @@ export class ScheduleService{
     }catch(error){
       const noEvidence=error instanceof OperationError&&error.code==='OFE_CAREER_EVIDENCE'&&request.workflow==='weekly-impact'&&request.career?.catchUp===true;
       const capacity=error instanceof OperationError&&error.code==='OFE_JOB_LIMIT';
-      await this.repository.transaction((client)=>client.query('UPDATE task_schedules SET last_error=$4,pending_request=NULL,is_enabled=CASE WHEN $5 THEN false ELSE is_enabled END,next_run_at=now()+make_interval(mins=>CASE WHEN $6 THEN 1 ELSE interval_minutes END) WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,appError(error).message,noEvidence||Boolean((request.sourceBatch||request.prepAdmission||request.prepScout)&&!capacity),capacity]));
+      const staleDaily=request.workflow==='daily-brief'&&Boolean(request.daily?.attendanceSources.length||request.daily?.commercialSources.length)&&error instanceof OperationError&&['OFE_GONG_STALE','OFE_GONG_IDENTITY','OFE_COMMERCIAL_STALE','OFE_COMMERCIAL_ACTOR','OFE_COMMERCIAL_PIN','OFE_NOT_FOUND','OFE_API_AUTH'].includes(error.code);
+      await this.repository.transaction((client)=>client.query('UPDATE task_schedules SET last_error=$4,pending_request=NULL,is_enabled=CASE WHEN $5 THEN false ELSE is_enabled END,next_run_at=now()+make_interval(mins=>CASE WHEN $6 THEN 1 ELSE interval_minutes END) WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,appError(error).message,noEvidence||staleDaily||Boolean((request.sourceBatch||request.prepAdmission||request.prepScout)&&!capacity),capacity]));
       throw error;
     }
   }

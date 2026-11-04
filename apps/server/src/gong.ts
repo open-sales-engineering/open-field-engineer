@@ -4,7 +4,7 @@ import {Temporal} from '@js-temporal/polyfill';
 import {z} from 'zod';
 import type {PoolClient} from 'pg';
 import {accountSchema,engagementSchema,connectorConfigSchema,type RunRequest,type RunEvent,type Account,type Engagement} from '@ofe/contracts';
-import {gongSettingsSchema,gongSourceSchema,gongEvidenceSchema,gongReadRequestSchema} from '@ofe/contracts/domain';
+import {gongSettingsSchema,gongSourceSchema,gongEvidenceSchema,gongReadRequestSchema,attendanceEvidenceSchema} from '@ofe/contracts/domain';
 import {WorkspaceRepository} from './repository.js';
 import {requireWrite} from './database.js';
 import {OperationError,appError,logFailure} from './errors.js';
@@ -24,6 +24,7 @@ export class GongService{
   private scope(){return[this.repository.principal.workspaceId,this.repository.principal.user.id];}
   private sourceRow(row:Record<string,unknown>){return gongSourceSchema.parse({id:row.id,incarnation:row.incarnation,connectorId:row.connector_id,version:row.version,label:row.label,settings:row.settings,self:row.self_identity??undefined,lastScanAt:row.last_scan_at?new Date(String(row.last_scan_at)).toISOString():undefined});}
   private evidenceRow(row:Record<string,unknown>){return gongEvidenceSchema.parse({...z.record(z.string(),z.unknown()).parse(row.body),id:row.id,sourceId:row.source_id,accountId:row.account_id,callId:row.call_id??undefined,remoteCallId:row.remote_call_id,status:row.status,version:row.version,transcriptId:row.transcript_id??undefined,createdAt:new Date(String(row.created_at)).toISOString()});}
+  async sources(){return this.repository.transaction(async client=>(await client.query('SELECT * FROM gong_sources WHERE workspace_id=$1 AND user_id=$2 ORDER BY label,id',this.scope())).rows.map(row=>this.sourceRow(row)));}
   async list(){return this.repository.transaction(async client=>({sources:(await client.query('SELECT * FROM gong_sources WHERE workspace_id=$1 AND user_id=$2 ORDER BY label,id',this.scope())).rows.map(row=>this.sourceRow(row)),evidence:(await client.query('SELECT * FROM native_call_evidence WHERE workspace_id=$1 AND user_id=$2 ORDER BY created_at DESC LIMIT 100',this.scope())).rows.map(row=>this.evidenceRow(row))}));}
   private async configurationWith(client:PoolClient,id:string){
     const raw=(await client.query("SELECT body FROM configurations WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND kind='connector' FOR SHARE",[...this.scope(),id])).rows[0];
@@ -77,12 +78,7 @@ export class GongService{
   async accountContext(request:RunRequest,window:{start:string;end:string},signal:AbortSignal){
     const context=await this.prepare(request);
     if(context.input.mode!=='account-context'||!context.account)throw new OperationError('OFE_GONG_SCOPE','Historical generation evidence requires one exact current customer, never a substitute meeting transcript.');
-    const read=this.reader(context,signal,request.runId),user=await this.self(context,read),native=await this.details(context,user,read),eligible:Native[]=[];
-    for(const entry of native){
-      if(Date.parse(entry.metaData.started)<Date.parse(window.start)||Date.parse(entry.metaData.started)>=Date.parse(window.end))continue;
-      try{qualifyGongCall(entry,context.source.settings,user,context.account);eligible.push(entry);}
-      catch(error){if(error instanceof OperationError&&['OFE_GONG_PRIVATE','OFE_GONG_HOST','OFE_GONG_ACCOUNT','OFE_GONG_PARTICIPANT','OFE_GONG_MEETING'].includes(error.code))continue;throw error;}
-    }
+    const read=this.reader(context,signal,request.runId),user=await this.self(context,read),native=await this.details(context,user,read),eligible=this.matching(context,user,context.account,undefined,native.filter(entry=>Date.parse(entry.metaData.started)>=Date.parse(window.start)&&Date.parse(entry.metaData.started)<Date.parse(window.end)));
     const selected=eligible.toSorted((a,b)=>Date.parse(b.metaData.started)-Date.parse(a.metaData.started)).slice(0,context.source.settings.maxCalls),records=[];
     for(const entry of selected){const text=await this.transcript(read,entry),proof=qualifyGongCall(entry,context.source.settings,user,context.account);records.push({remoteCallId:entry.metaData.id,title:entry.metaData.title,url:entry.metaData.url,started:entry.metaData.started,content:text.content,unknownSpeakers:text.unknownSpeakers,customerEmails:proof.customerEmails,crmAccountId:proof.crmId,nativeHash:hash(entry),scope:'Historical account recording, not the selected meeting or evidence of a new request/commitment.'});}
     if(hash(await this.self(context,read))!==hash(user))throw new OperationError('OFE_GONG_IDENTITY','Native trusted identity changed during account evidence acquisition.',409);
@@ -148,6 +144,40 @@ export class GongService{
     if(page.records.totalRecords!==1||page.records.currentPageSize!==1||page.records.cursor||page.callTranscripts.length!==1)throw new OperationError('OFE_GONG_TRANSCRIPT','The exact native transcript is unavailable, incomplete or ambiguous. Nothing was marked processed.',409);
     return gongTranscript(page.callTranscripts[0],native);
   }
+  private matching(context:Context,user:User,account:Account,call:Engagement|undefined,records:Native[]){
+    const eligible:Native[]=[];
+    for(const native of records){
+      try{qualifyGongCall(native,context.source.settings,user,account,call,Boolean(context.input.remoteCallId));eligible.push(native);}
+      catch(error){if(error instanceof OperationError&&['OFE_GONG_PRIVATE','OFE_GONG_HOST','OFE_GONG_ACCOUNT','OFE_GONG_PARTICIPANT','OFE_GONG_MEETING','OFE_GONG_RECORDING_TIME'].includes(error.code))continue;throw error;}
+    }
+    return eligible;
+  }
+  async attendanceForCalls(request:RunRequest,source:{sourceId:string;sourceGeneration:string;expectedVersion:number},targets:{account:Account;call:Engagement}[],signal:AbortSignal){
+    const context=await this.prepare({...request,accountId:undefined,connectorIds:[],workflow:'gong-read',gong:{...source,mode:'scout',importTranscript:false}}),read=this.reader(context,signal,request.runId),user=await this.self(context,read);
+    const selected:{account:Account;call:Engagement}[]=[],skipped:{callId:string;reason:string}[]=[],failures:{callId:string;code:string;message:string}[]=[],verified:{account:Account;call:Engagement;evidence:z.infer<typeof attendanceEvidenceSchema>}[]=[],cache=new Map<string,Promise<Native[]>>();
+    for(const target of targets){
+      try{qualifiedGongAccount(target.account);}catch(error){if(error instanceof OperationError&&error.code==='OFE_GONG_COMMERCIAL'){skipped.push({callId:target.call.id,reason:error.message});continue;}throw error;}
+      if(selected.length>=context.source.settings.maxCalls){skipped.push({callId:target.call.id,reason:'Beyond the explicit saved-call attendance budget; attendance is unknown, not absence.'});continue;}selected.push(target);
+    }
+    for(const target of selected){
+      try{
+        const key=`${target.call.date}:${target.call.calendarSource?.timezone??context.source.settings.timezone}`;
+        let response=cache.get(key);if(!response){response=this.details(context,user,read,target.call.date,undefined,target.call.calendarSource?.timezone);cache.set(key,response);}
+        const native=this.matching(context,user,target.account,target.call,await response);
+        if(native.length!==1){skipped.push({callId:target.call.id,reason:native.length?'Multiple native recordings prove this saved identity; attendance remains ambiguous.':'No complete non-private native recording proves actual self/customer attendance for this exact saved meeting.'});continue;}
+        await this.repository.transaction(client=>this.currentWith(client,context,target.account,target.call,request.runId));signal.throwIfAborted();
+        verified.push({...target,evidence:attendanceEvidenceSchema.parse({sourceId:context.source.id,sourceGeneration:context.source.incarnation,sourceVersion:context.source.version,sourceLabel:context.source.label,remoteCallId:native[0]!.metaData.id,url:native[0]!.metaData.url,startedAt:Temporal.Instant.from(native[0]!.metaData.started).toString(),checkedAt:new Date().toISOString(),actorId:user.id,trustedEmail:user.trustedEmailAddress.toLowerCase(),coverage:'Native completed past recording, exact meeting/date/workspace/CRM/commercial customer and actual self/customer attendee or spoken-party evidence. No calendar acceptance, invitee-only or title/name inference; no transcript was acquired or shared.'})});
+      }catch(error){signal.throwIfAborted();if(!context.source.settings.allowPartial||!(error instanceof OperationError)||['OFE_GONG_STALE','OFE_GONG_IDENTITY','OFE_CANCELLED'].includes(error.code))throw error;logFailure('Native daily attendance acquisition',error);failures.push({callId:target.call.id,...appError(error)});}
+    }
+    if(hash(await this.self(context,read))!==hash(user))throw new OperationError('OFE_GONG_IDENTITY','The native trusted user changed during daily attendance checks.',409);
+    if(failures.length&&!verified.length)throw new OperationError('OFE_GONG_ATTENDANCE_EMPTY','All selected native attendance acquisition targets failed. No successful empty attendance source was recorded.',409);
+    const result={context,verified,skipped,failures,coverage:`${context.source.label}: ${verified.length} native-confirmed saved meetings; ${skipped.length} explicit unknown/budget limitations and ${failures.length} source failures. At most ${context.source.settings.maxCalls} saved-call checks, ${context.source.settings.metadataPages} metadata page(s) per date and twenty-four fixed native requests. No transcript read, call creation, attendance guess or shared update was performed.`};
+    await this.repository.transaction(client=>this.verifyAttendanceWith(client,result));signal.throwIfAborted();return result;
+  }
+  async verifyAttendanceWith(client:PoolClient,result:{context:Context;verified:{account:Account;call:Engagement}[]}){
+    await this.liveWith(client,result.context,result.context.request.runId);
+    for(const target of result.verified)await this.currentWith(client,result.context,target.account,target.call,result.context.request.runId);
+  }
   private async currentWith(client:PoolClient,context:Context,account:Account,call?:Engagement,jobId?:string){
     await this.liveWith(client,context,jobId);
     const current=(await client.query('SELECT body FROM accounts WHERE workspace_id=$1 AND id=$2 FOR SHARE',[this.repository.principal.workspaceId,account.id])).rows[0];
@@ -195,8 +225,7 @@ export class GongService{
         qualifiedGongAccount(target.account);
         const day=target.call?.date,timezone=target.call?.calendarSource?.timezone,key=`${day??'recent'}:${timezone??context.source.settings.timezone}:${context.input.remoteCallId??''}`;
         let native=dayCache.get(key);if(!native){native=await this.details(context,user,read,day,context.input.remoteCallId,timezone);dayCache.set(key,native);}
-        const eligible:Native[]=[];
-        for(const call of native){try{qualifyGongCall(call,context.source.settings,user,target.account,target.call,Boolean(context.input.remoteCallId));eligible.push(call);}catch(error){if(error instanceof OperationError&&['OFE_GONG_PRIVATE','OFE_GONG_HOST','OFE_GONG_ACCOUNT','OFE_GONG_PARTICIPANT','OFE_GONG_MEETING'].includes(error.code))continue;throw error;}}
+        const eligible=this.matching(context,user,target.account,target.call,native);
         if(target.call&&eligible.length!==1){
           const reason=eligible.length?'Multiple native recordings qualify. Select an exact observed remote call ID; no transcript was guessed.':'No complete native recording proves this saved meeting/customer/self scope.';
           if(context.input.mode==='scout'){skipped.push({callId:target.call.id,reason});if(eligible.length)warnings.push(`${target.call.id}: ${reason}`);continue;}

@@ -110,7 +110,7 @@ export class SourceAdmissionService{
       const current=(await client.query("UPDATE jobs SET cancellation_requested=true,status=CASE WHEN status='queued' THEN 'cancelled' ELSE status END,updated_at=now() WHERE workspace_id=$1 AND user_id=$2 AND id=ANY($3::uuid[]) AND status IN ('queued','running','waiting_approval') RETURNING id",[...this.scope(),jobs])).rows;
       return current.map(row=>z.uuid().parse(row.id));
     });
-    for(const job of active)await this.jobs.cancel(this.repository,job);
+    for(const job of active)this.jobs.notifyCancellation(this.repository,job);
     return this.list();
   }
 }

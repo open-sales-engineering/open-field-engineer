@@ -316,6 +316,9 @@ export class JobService {
     });if(failure)await new NotificationService(repository).add({code:failure.code,message:failure.message,level:'error',view:'runs'});}finally{this.running.delete(key);}
   }
 
+  notifyCancellation(repository:WorkspaceRepository,id:string){
+    this.running.get(this.key(repository,id))?.harness.cancelAll();
+  }
   async cancel(repository: WorkspaceRepository, id: string) {
     const job = await this.get(repository, id);
     if (!['queued','running','waiting_approval'].includes(job.status)) throw new OperationError('OFE_NOT_RUNNING', 'This task has already finished.', 409);
@@ -325,7 +328,7 @@ export class JobService {
         WHERE workspace_id=$1 AND user_id=$2 AND id=$3
       `, [repository.principal.workspaceId, repository.principal.user.id, id]);
     });
-    this.running.get(this.key(repository, id))?.harness.cancelAll();
+    this.notifyCancellation(repository,id);
   }
   async decide(repository: WorkspaceRepository, id: string, callId: string, approved: boolean) {
     await repository.transaction(async (client) => {

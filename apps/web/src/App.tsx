@@ -381,7 +381,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
         {page==='releases'&&<Suspense fallback={<p role="status">Loading release feeds...</p>}><Releases state={state} onOpenLink={actions.openLink}/></Suspense>}
         {page==='week'&&<Suspense fallback={<p role="status">Loading private calendar workspace...</p>}><WorkWeek/></Suspense>}
         {page==='reminders'&&<Suspense fallback={<p role="status">Loading reminders and schedules...</p>}><Reminders/></Suspense>}
-        {page==='daily'&&<Suspense fallback={<p role="status">Loading recorded daily reviews...</p>}><DailyBriefs state={state} onChange={applyState} onOpenLink={actions.openLink}/></Suspense>}
+        {page==='daily'&&<Suspense fallback={<p role="status">Loading recorded daily reviews...</p>}><DailyBriefs key={state.workspaceId} state={state} onChange={applyState} onOpenLink={actions.openLink}/></Suspense>}
         {page==='rfi'&&<Suspense fallback={<p role="status">Loading RFI workspaces...</p>}><RfiWorkspace state={state} onOpenLink={actions.openLink}/></Suspense>}
         {page==='memory'&&<Suspense fallback={<p role="status">Loading private memory...</p>}><Memory state={state}/></Suspense>}
         {page==='events'&&<Suspense fallback={<p role="status">Loading events and analytics...</p>}><EventsAnalytics state={state}/></Suspense>}
