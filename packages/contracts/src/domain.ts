@@ -144,6 +144,7 @@ export const documentInputSchema=z.object({
 export const documentSchema=z.object({
   id:z.uuid(),accountId:z.uuid().optional(),title:z.string(),path:z.string(),content:z.string(),kind:z.string(),contentHash:z.string(),
   version:z.number().int().positive(),projection:z.enum(['pending','ready','error','conflict']),updatedAt:z.string(),
+  archived:z.boolean().default(false),
 });
 export const followupInputSchema=z.object({
   title,body:z.string().max(40_000),status:z.enum(['pending','sent','replied']),

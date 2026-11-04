@@ -307,10 +307,21 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('get','/api/v1/documents',async(request,response)=>json(response,await new VaultService(await repository(request)).list()));
   route('get','/api/v1/documents/:id',async(request,response)=>json(response,await new VaultService(await repository(request)).get(idSchema.parse(request.params.id))));
   route('post','/api/v1/documents',async(request,response)=>json(response,await new VaultService(await repository(request,true)).save(request.body),201));
+  route('patch','/api/v1/documents/:id/archive',async(request,response)=>json(response,await new VaultService(await repository(request,true)).archive(idSchema.parse(request.params.id),request.body)));
+  route('delete','/api/v1/documents/:id',async(request,response)=>json(response,await new VaultService(await repository(request,true)).remove(idSchema.parse(request.params.id),request.body)));
+  route('post','/api/v1/documents/:id/call-links',async(request,response)=>json(response,await new VaultService(await repository(request,true)).attach(idSchema.parse(request.params.id),request.body)));
   route('post','/api/v1/documents/:id/projections',async(request,response)=>{
     const vault=new VaultService(await repository(request,true));await vault.project(idSchema.parse(request.params.id));return json(response,await vault.get(idSchema.parse(request.params.id)));
   });
   route('post','/api/v1/vault/syncs',async(request,response)=>json(response,await new VaultService(await repository(request,true)).sync()));
+  route('post','/api/v1/vault/background-sync',async(request,response)=>{
+    const repo=await repository(request,true);const input=z.object({enabled:z.boolean()}).strict().parse(request.body);
+    const existing=await repo.transaction(async client=>(await client.query('SELECT request FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND id=$1',[repo.principal.workspaceId,repo.principal.user.id])).rows[0]);
+    if(existing&&existing.request.workflow!=='vault-sync')throw new OperationError('OFE_VAULT_SCHEDULE','The vault schedule identity belongs to another workflow.',409);
+    if(!input.enabled&&existing)return json(response,await new ScheduleService(repo,jobs).enable(repo.principal.workspaceId,false));
+    if(!input.enabled)return json(response,await new ScheduleService(repo,jobs).list());
+    return json(response,await new ScheduleService(repo,jobs).save({id:repo.principal.workspaceId,name:'Workspace Note Vault background sync',intervalMinutes:15,startDelayMinutes:0,enabled:true,request:{runId:randomUUID(),threadId:randomUUID(),prompt:'Synchronize the authorized workspace vault and review source bindings.',connectorIds:[],workflow:'vault-sync'}}));
+  });
   route('get','/api/v1/crm/proposals',async(request,response)=>json(response,await new IntegrationWorkflowService(await repository(request)).proposals(request.query.accountId?z.uuid().parse(request.query.accountId):undefined)));
   route('post','/api/v1/crm/proposals/:id/reviews',async(request,response)=>{
     const repo=await repository(request,true);await new IntegrationWorkflowService(repo).review(idSchema.parse(request.params.id),request.body);return json(response,await state(repo));
