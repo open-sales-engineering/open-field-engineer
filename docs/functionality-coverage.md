@@ -1,29 +1,29 @@
 # Functionality coverage and UI evidence
 
-Open Field Engineer 0.2.0 / code snapshot `51e0ced430bdc2e41847fe9d7783808051f52522`.
+Open Field Engineer 0.2.0 / code snapshot `57d227b2097a474839c82ab19898e16af6ce4a0f`.
 Reference functional contract: local desktop reference 0.0.12, reviewed read-only.
 Generated 2026-11-04. This report is independently written in provider-neutral terms.
 
 ## Result
 
-**This is not 1:1 parity.** 184 full, 0 partial, 8 missing and 6 intentionally excluded capability bundles total **198** reference bundles. 14 independent enhancements are reported separately and do not inflate reference coverage.
+**This is not 1:1 parity.** 188 full, 0 partial, 4 missing and 6 intentionally excluded capability bundles total **198** reference bundles. 14 independent enhancements are reported separately and do not inflate reference coverage.
 
-The implementation assignment excludes **UX-02 (dashboard widget/layout customization)** in addition to the six organization-specific exclusions. Of the original 118 in-scope partial/missing bundles, 111 are now full and 7 remain partial/missing. The matrix states those remaining differences explicitly; generic connectors, fixture-only tenancy and visible menus are not completion claims.
+The implementation assignment excludes **UX-02 (dashboard widget/layout customization)** in addition to the six organization-specific exclusions. Of the original 118 in-scope partial/missing bundles, 115 are now full and 3 remain partial/missing. The matrix states those remaining differences explicitly; generic connectors, fixture-only tenancy and visible menus are not completion claims.
 
 | Classification | Count |
 | --- | ---: |
-| Full equivalents | 184 |
+| Full equivalents | 188 |
 | Partial foundations | 0 |
-| Missing equivalents | 8 |
+| Missing equivalents | 4 |
 | Intentionally excluded assumptions | 6 |
 | Reference inventory total | 198 |
 | In-scope reference bundles | 191 |
 | Outside this assignment, still classified in the reference inventory | 1 |
 | Original in-scope gap bundles | 118 |
-| Resolved original gap bundles | 111 |
-| Remaining original gap bundles | 7 |
+| Resolved original gap bundles | 115 |
+| Remaining original gap bundles | 3 |
 | New/extended capabilities, separate from the denominator | 14 |
-| Captured UI surfaces | 166 |
+| Captured UI surfaces | 171 |
 | App destinations represented | 24 |
 
 ## Method and evidence limits
@@ -34,7 +34,7 @@ Each row counts one independently reviewable user outcome or closely related con
 
 The reference inventory covers its documented feature families and visible feature registry. It is not a certification of the reference build or a mathematically exhaustive count of all source functions. Private source text, identifiers, prompts and assets are not included. The independent app was inspected directly, including gaps where backend support has no equivalent UI.
 
-All 166 PNGs come from a running production web build with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. There were zero uncaught page errors and zero live external tenant requests. Calendar responses are transport fixtures, not a live vendor sign-in. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
+All 171 PNGs come from a running production web build with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. There were zero uncaught page errors and zero live external tenant requests. Calendar responses are transport fixtures, not a live vendor sign-in. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
 
 ## Neutrality check
 
@@ -42,7 +42,7 @@ First-party tracked source, documentation and generated report text were checked
 
 ## Largest remaining gaps
 
-- Desktop, data protection and operations: OPS-05 (Missing) Whole business-database encryption at rest; OPS-06 (Missing) Local passphrase change, hint and single-use recovery kit; OPS-07 (Missing) Automatic lock on OS lock/suspend; OPS-08 (Missing) Tray, close-to-tray and launch-at-login preferences; OPS-10 (Missing) Recovery/offline startup mode; OPS-11 (Missing) Whole-state encrypted backup and restore UI; OPS-12 (Missing) Safer in-app updates and signed installer lifecycle.
+- Desktop, data protection and operations: OPS-05 (Missing) Whole business-database encryption at rest; OPS-11 (Missing) Whole-state encrypted backup and restore UI; OPS-12 (Missing) Safer in-app updates and signed installer lifecycle.
 
 ## Coverage by family
 
@@ -65,7 +65,7 @@ First-party tracked source, documentation and generated report text were checked
 | Research chat and model controls | 13 | 0 | 0 | 0 | 13 |
 | Events and analytics | 8 | 0 | 0 | 0 | 8 |
 | Personal reminders and scheduling | 10 | 0 | 0 | 0 | 10 |
-| Desktop, data protection and operations | 6 | 0 | 7 | 0 | 13 |
+| Desktop, data protection and operations | 10 | 0 | 3 | 0 | 13 |
 | Deliberately omitted organization-specific assumptions | 0 | 0 | 0 | 6 | 6 |
 
 ## Classification definitions
@@ -409,9 +409,9 @@ UI evidence: [reminders](ui-evidence/screenshots/054-reminders.png), [reminder-e
 
 ## OPS: Desktop, data protection and operations
 
-Independent-app source evidence: `apps/desktop/src/main.ts`, `apps/server/src/auth.ts`, `apps/server/src/cryptography.ts`, `apps/server/src/errors.ts`, `apps/server/src/jobs.ts`, `packages/platform/src/operational-log.ts`, `apps/web/src/components/Operations.tsx`.
+Independent-app source evidence: `apps/desktop/src/main.ts`, `apps/desktop/src/custody.ts`, `apps/desktop/src/preferences.ts`, `apps/desktop/src/recovery.ts`, `apps/server/src/offline.ts`, `apps/server/src/auth.ts`, `apps/server/src/cryptography.ts`, `apps/server/src/errors.ts`, `apps/server/src/jobs.ts`, `packages/platform/src/operational-log.ts`, `apps/web/src/components/Operations.tsx`, `apps/web/src/components/NativeProtection.tsx`, `apps/web/src/components/NativePreferences.tsx`.
 
-UI evidence: [sign-in](ui-evidence/screenshots/001-sign-in.png), [sign-in-error](ui-evidence/screenshots/002-sign-in-error.png), [operations](ui-evidence/screenshots/082-operations.png), [server-tasks](ui-evidence/screenshots/069-server-tasks.png), [core-export](ui-evidence/screenshots/100-core-export.png), [rotating-runtime-diagnostics](ui-evidence/screenshots/162-rotating-runtime-diagnostics.png), [operational-log-recovery](ui-evidence/screenshots/163-operational-log-recovery.png).
+UI evidence: [sign-in](ui-evidence/screenshots/001-sign-in.png), [sign-in-error](ui-evidence/screenshots/002-sign-in-error.png), [operations](ui-evidence/screenshots/082-operations.png), [server-tasks](ui-evidence/screenshots/069-server-tasks.png), [core-export](ui-evidence/screenshots/100-core-export.png), [rotating-runtime-diagnostics](ui-evidence/screenshots/162-rotating-runtime-diagnostics.png), [operational-log-recovery](ui-evidence/screenshots/163-operational-log-recovery.png), [native-startup-preferences](ui-evidence/screenshots/167-native-startup-preferences.png), [native-profile-protection](ui-evidence/screenshots/168-native-profile-protection.png), [native-device-lock](ui-evidence/screenshots/169-native-device-lock.png), [native-offline-snapshot](ui-evidence/screenshots/170-native-offline-snapshot.png), [native-profile-recovery](ui-evidence/screenshots/171-native-profile-recovery.png).
 
 | ID | Reference capability | Status | Implementation and material difference |
 | --- | --- | --- | --- |
@@ -420,11 +420,11 @@ UI evidence: [sign-in](ui-evidence/screenshots/001-sign-in.png), [sign-in-error]
 | OPS-03 | Runtime/log diagnostics and support actions | Full | Server/native runtimes persist bounded private rotating allowlisted metadata without prompts, source bodies, labels, endpoint URLs, paths, credentials, exception text or peer-private records. Actual owner/workspace/request filtering, native diagnostic collection, corruption/degraded-state errors and independently validated downloads preserve privacy. Explicit recovery counts exact expired owned lease updates, cancels dependent source authority and checks log integrity/writability without queued/provider/uncertain-action replay. Native/browser journeys and the unchanged 390px threshold are verified. |
 | OPS-04 | Encrypted saved integration credentials | Full | Server-owned context-bound encryption; credential values are not returned. |
 | OPS-05 | Whole business-database encryption at rest | Missing | The application does not encrypt PostgreSQL as a whole; encrypted storage/backups are an operator responsibility. |
-| OPS-06 | Local passphrase change, hint and single-use recovery kit | Missing | Server login/SSO is a different access model, not an equivalent local encrypted-profile recovery kit. |
-| OPS-07 | Automatic lock on OS lock/suspend | Missing | Session expiry/sign-out does not reproduce local OS lock-triggered data-key custody. |
-| OPS-08 | Tray, close-to-tray and launch-at-login preferences | Missing | The thin client has no equivalent tray/login-item settings. |
+| OPS-06 | Local passphrase change, hint and single-use recovery kit | Full | Actual optional original-server/user/workspace-bound encrypted local profiles wrap a random data key using strong scrypt passphrase/recovery keys and authenticated AES-GCM. Current-passphrase/version-guarded changes, visible non-secret hints and atomic active-profile kit rotation preserve encrypted saved data; old kits cannot recover the new active version. Secrets never enter HTTP/model/logs/screenshots. Old archived copies retain their old keys; this is separate from server login and whole-PostgreSQL encryption. |
+| OPS-07 | Automatic lock on OS lock/suspend | Full | Native manual/suspend and Electron-supported screen-lock signals dispose active local data keys, invalidate queued/in-flight derivations, revoke handles/cookies and replace remote content with bundled protected recovery. A controlled real late-derivation test proves no key resurrection. Server jobs remain independent; memory clearing is best effort, and screen-lock support follows the OS/Electron API rather than a claimed Linux desktop-lock certification. |
+| OPS-08 | Tray, close-to-tray and launch-at-login preferences | Full | Actual versioned confirmed native tray/menu-bar preferences provide restore/lock/quit and admit close-to-tray only with a working entry outside quit. Installed packaged macOS/Windows login-item changes register only the current app with fixed original-server/profile arguments, require OS read-back and roll back or report uncertainty on failure. Development/unsupported clients do not edit login items; tests use synthetic OS adapters, not the real desktop. |
 | OPS-09 | Unattended work without an open client | Full | Backend-owned jobs and schedules continue independently of the desktop window. |
-| OPS-10 | Recovery/offline startup mode | Missing | A safe server-unavailable retry page is not a full offline/recovery workflow. |
+| OPS-10 | Recovery/offline startup mode | Full | The bundled no-Node/CSP recovery page genuinely unlocks/recovers original encrypted committed core/selected-document copies after server shutdown and native restart. Pure read-only acquisition excludes credentials/configuration/jobs/outbound authority, guards exact owner/customer/document versions and refuses oversized scopes without truncation. Local search/view sends no network/model request or queued write. Cached facts remain last-authorized, not live membership/source proof; corrupt storage is preserved and explicit. |
 | OPS-11 | Whole-state encrypted backup and restore UI | Missing | Core JSON export excludes dedicated tables; full backup/restore is operational PostgreSQL/vault/key work. |
 | OPS-12 | Safer in-app updates and signed installer lifecycle | Missing | Development packaging exists; automatic updates/signing/notarization are not configured. |
 | OPS-13 | Source-safe persistence/cancellation across navigation | Full | Leased durable tasks, explicit interrupted outcomes and no blind external-effect replay. |
@@ -637,6 +637,11 @@ Full-size PNGs are supplied in the gallery and archive. Related actions can shar
 | [native-local-vault](ui-evidence/screenshots/164-native-local-vault.png) | vault | Actual hidden native folder inventory and exact reviewed sharing scope with synthetic picker |
 | [native-editor-mirror](ui-evidence/screenshots/165-native-editor-mirror.png) | vault | Real scoped native mirror, default-editor action and keep-both conflict copy with a synthetic opener |
 | [native-call-relink](ui-evidence/screenshots/166-native-call-relink.png) | engagements | Actual native note launch and moved-file relinking preserve saved call/customer/hash/provenance |
+| [native-startup-preferences](ui-evidence/screenshots/167-native-startup-preferences.png) | settings | Actual native versioned tray/close/startup controls with explicit confirmation and unsupported-development login gating |
+| [native-profile-protection](ui-evidence/screenshots/168-native-profile-protection.png) | settings | Actual owner-bound encrypted snapshot, passphrase/hint lifecycle and secret-free recovery controls |
+| [native-device-lock](ui-evidence/screenshots/169-native-device-lock.png) | settings | Real OS lock signal drops active keys and replaces remote content with bundled protected recovery |
+| [native-offline-snapshot](ui-evidence/screenshots/170-native-offline-snapshot.png) | settings | Actual encrypted committed data remains usable read-only after the real fixture server is stopped |
+| [native-profile-recovery](ui-evidence/screenshots/171-native-profile-recovery.png) | settings | Actual offline restart and single-use active-profile recovery preserve original encrypted data without exposing a kit |
 
 ## Reproduce the evidence
 

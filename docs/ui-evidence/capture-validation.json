@@ -1,10 +1,10 @@
 {
   "pages": 24,
-  "captures": 166,
+  "captures": 171,
   "uncaughtPageErrors": 0,
   "liveExternalRequests": 0,
   "calendarFixtureRequests": 2,
-  "nativeCaptures": 3,
+  "nativeCaptures": 8,
   "nativeUncaughtPageErrors": 0,
   "nativeLiveExternalRequests": 0
 }

@@ -1161,9 +1161,44 @@
       "page": "engagements",
       "file": "166-native-call-relink.png",
       "kind": "dialog"
+    },
+    {
+      "id": "native-startup-preferences",
+      "title": "Actual native versioned tray/close/startup controls with explicit confirmation and unsupported-development login gating",
+      "page": "settings",
+      "file": "167-native-startup-preferences.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-profile-protection",
+      "title": "Actual owner-bound encrypted snapshot, passphrase/hint lifecycle and secret-free recovery controls",
+      "page": "settings",
+      "file": "168-native-profile-protection.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-device-lock",
+      "title": "Real OS lock signal drops active keys and replaces remote content with bundled protected recovery",
+      "page": "settings",
+      "file": "169-native-device-lock.png",
+      "kind": "view"
+    },
+    {
+      "id": "native-offline-snapshot",
+      "title": "Actual encrypted committed data remains usable read-only after the real fixture server is stopped",
+      "page": "settings",
+      "file": "170-native-offline-snapshot.png",
+      "kind": "view"
+    },
+    {
+      "id": "native-profile-recovery",
+      "title": "Actual offline restart and single-use active-profile recovery preserve original encrypted data without exposing a kit",
+      "page": "settings",
+      "file": "171-native-profile-recovery.png",
+      "kind": "view"
     }
   ],
-  "capturedAt": "2026-11-04T16:14:50.379Z",
+  "capturedAt": "2026-11-04T17:13:12.343Z",
   "synthetic": true,
   "liveExternalRequests": 0,
   "calendarTransport": "fixture-only",
