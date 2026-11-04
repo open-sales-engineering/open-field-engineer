@@ -1,9 +1,12 @@
 import {z} from 'zod';
 
-export const reminderSourceSchema=z.discriminatedUnion('kind',[
-  z.object({kind:z.literal('chat'),id:z.uuid(),version:z.number().int().positive(),sourceGeneration:z.uuid()}).strict(),
-  z.object({kind:z.literal('mailbox'),id:z.uuid(),version:z.number().int().positive()}).strict(),
+export const nativeWorkSourceSchema=z.discriminatedUnion('kind',[
+  z.object({kind:z.literal('chat'),id:z.uuid(),version:z.number().int().positive(),sourceGeneration:z.uuid(),authorizationGeneration:z.number().int().nonnegative().optional()}).strict(),
+  z.object({kind:z.literal('mailbox'),id:z.uuid(),version:z.number().int().positive(),authorizationGeneration:z.number().int().nonnegative().optional()}).strict(),
   z.object({kind:z.literal('github'),id:z.uuid(),version:z.number().int().positive()}).strict(),
+]);
+export const reminderSourceSchema=z.discriminatedUnion('kind',[
+  ...nativeWorkSourceSchema.options,
   z.object({kind:z.literal('profile'),id:z.uuid(),version:z.number().int().positive()}).strict(),
 ]);
 export const sourceAdmissionInputSchema=z.object({
@@ -18,5 +21,6 @@ export const sourceAdmissionEntrySchema=z.object({
 });
 export const sourceAdmissionBatchSchema=z.object({
   id:z.uuid(),createdAt:z.iso.datetime(),status:z.enum(['queued','running','completed','partial','blocked','cancelled']),
+  parentJobId:z.uuid().optional(),
   entries:z.array(sourceAdmissionEntrySchema).max(10),coverage:z.string(),
 });

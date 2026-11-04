@@ -104,7 +104,7 @@ export class ChatSourceService{
     requireWrite(this.repository.principal);
     if(!request.chatSource||request.accountId||request.connectorIds.length)throw new OperationError('OFE_CHAT_SCOPE','Native chat discovery uses one owner-private source without customer overrides or generic tools.');
     const input=chatScanRequestSchema.parse(request.chatSource),connection=await this.connection(input.connectionId);
-    if(!connection.connected||connection.version!==input.expectedVersion||connection.incarnation!==input.sourceGeneration)throw new OperationError('OFE_CHAT_STALE','The source disconnected, was recreated or its policy changed. Reload it.',409);
+    if(!connection.connected||connection.version!==input.expectedVersion||connection.incarnation!==input.sourceGeneration||input.expectedAuthorizationGeneration!==undefined&&connection.authorizationGeneration!==input.expectedAuthorizationGeneration)throw new OperationError('OFE_CHAT_STALE','The source disconnected, was recreated or its exact authorization/policy changed. Reload it.',409);
     await this.repository.transaction(client=>this.liveWith(client,connection));
     return connection;
   }

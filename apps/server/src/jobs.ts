@@ -35,6 +35,7 @@ import {GongService,GongRunner} from './gong.js';
 import {GenerationService} from './generation.js';
 import {PreparationService,PreparationRunner} from './preparation.js';
 import {CommercialHistoryService,CommercialHistoryRunner} from './commercial-history.js';
+import {SourceAdmissionService} from './source-admission.js';
 
 const jobRowSchema = z.object({
   id: z.uuid(), kind: z.string(), status: jobStatusSchema,
@@ -116,9 +117,9 @@ export class JobService {
     else if(request.workflow==='vault-sync'){requireWrite(repository.principal);if(request.accountId||request.connectorIds.length)throw new OperationError('OFE_VAULT_SCOPE','Vault synchronization uses only the authorized shared workspace folder.');}
     else if(request.workflow==='note-scan')await new NoteIngestionService(repository).validate(request);
     else if(request.workflow==='github-work'){const context=await new GitHubWorkService(repository).prepare(request);request.connectorIds=[context.config.id];}
-    else if(request.workflow==='daily-brief')await new DailyService(repository).validate(request);
-    else if(request.workflow==='mailbox-scan')await new MailboxService(repository).validate(request);
-    else if(request.workflow==='chat-scan')await new ChatSourceService(repository).validate(request);
+    else if(request.workflow==='daily-brief')await new DailyService(repository,this).validate(request);
+    else if(request.workflow==='mailbox-scan'){const connection=await new MailboxService(repository).validate(request);request.mailbox={...request.mailbox!,expectedAuthorizationGeneration:connection.authorizationGeneration};}
+    else if(request.workflow==='chat-scan'){const connection=await new ChatSourceService(repository).validate(request);request.chatSource={...request.chatSource!,expectedAuthorizationGeneration:connection.authorizationGeneration};}
     else if(request.workflow==='gong-read'){const context=await new GongService(repository).prepare(request);request.connectorIds=[context.config.id];}
     else if(request.workflow==='prep-scout')await new PreparationService(repository,this).prepare(request);
     else if(request.workflow==='commercial-read'){
@@ -173,8 +174,11 @@ export class JobService {
     await repository.transaction(async (client) => {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`${repository.principal.workspaceId}:${repository.principal.user.id}:jobs`]);
       if(request.sourceBatch){
-        const entry=(await client.query('SELECT e.body,b.status FROM source_admission_entries e JOIN source_admission_batches b ON b.workspace_id=e.workspace_id AND b.user_id=e.user_id AND b.id=e.batch_id WHERE e.workspace_id=$1 AND e.user_id=$2 AND e.id=$3 AND b.id=$4 FOR SHARE OF b,e',[repository.principal.workspaceId,repository.principal.user.id,request.sourceBatch.entryId,request.sourceBatch.id])).rows[0];
+        const batch=(await client.query('SELECT parent_job_id FROM source_admission_batches WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[repository.principal.workspaceId,repository.principal.user.id,request.sourceBatch.id])).rows[0],parentId=batch?.parent_job_id??null;
+        if(parentId&&!(await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND kind='daily-brief' AND status='running' AND cancellation_requested=false AND lease_expires_at>now() FOR SHARE",[repository.principal.workspaceId,repository.principal.user.id,parentId])).rowCount)throw new OperationError('OFE_DAILY_SOURCE_PARENT','The exact live return review is cancelled, interrupted or completed. Its child source cannot be replayed independently.',409);
+        const entry=(await client.query('SELECT e.body,b.status,b.parent_job_id FROM source_admission_entries e JOIN source_admission_batches b ON b.workspace_id=e.workspace_id AND b.user_id=e.user_id AND b.id=e.batch_id WHERE e.workspace_id=$1 AND e.user_id=$2 AND e.id=$3 AND b.id=$4 FOR SHARE OF b,e',[repository.principal.workspaceId,repository.principal.user.id,request.sourceBatch.entryId,request.sourceBatch.id])).rows[0];
         if(!entry||entry.status!=='ready')throw new OperationError('OFE_SOURCE_BATCH_CANCELLED','The source batch is cancelled, blocked or no longer available. No source was admitted.',409);
+        if(entry.parent_job_id!==parentId)throw new OperationError('OFE_DAILY_SOURCE_PARENT','The source batch parent changed during admission.',409);
         const approved=runRequestSchema.parse(entry.body.request);
         if(!isDeepStrictEqual(admissionBody(request),admissionBody(approved)))throw new OperationError('OFE_SOURCE_BATCH_SCOPE','The source task differs from its immutable batch admission. No substitute operation was admitted.',403);
       }
@@ -226,7 +230,7 @@ export class JobService {
       case 'vault-sync':return new VaultRunner(new VaultService(repository),emit);
       case 'note-scan':return new NoteIngestionRunner(new NoteIngestionService(repository),request,emit);
       case 'github-work':return new GitHubWorkRunner(new GitHubWorkService(repository),request,emit);
-      case 'daily-brief':return new DailyRunner(new DailyService(repository),emit);
+      case 'daily-brief':return new DailyRunner(new DailyService(repository,this),emit);
       case 'native-source':case 'native-action':return new NativeWorkflowRunner(new NativeWorkflowService(repository),request,emit,approve);
       case 'mailbox-scan':return new MailboxRunner(new MailboxService(repository),request,emit);
       case 'chat-scan':return new ChatSourceRunner(new ChatSourceService(repository),request,emit);
@@ -304,7 +308,7 @@ export class JobService {
     try { await harness.run(request); }
     catch (error) { failure = appError(error); }
     finally { clearInterval(heartbeat);await ticking; }
-    try{await repository.transaction(async (client) => {
+    try{const children=await repository.transaction(async (client) => {
       const cancelled = failure?.code === 'OFE_CANCELLED' || failure?.code === 'OFE_TOOL_DENIED';
       await client.query(`
         UPDATE jobs SET status=CASE WHEN status='completed' THEN status ELSE $5 END,
@@ -313,7 +317,8 @@ export class JobService {
           approval=NULL,approval_decision=NULL,lease_owner=NULL,lease_expires_at=NULL,updated_at=now()
         WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND lease_owner=$4
       `, [repository.principal.workspaceId, repository.principal.user.id, request.runId, leaseOwner, failure ? cancelled ? 'cancelled' : 'failed' : 'completed', failure ?? null, failure ? failure.message : 'Completed']);
-    });if(failure)await new NotificationService(repository).add({code:failure.code,message:failure.message,level:'error',view:'runs'});}finally{this.running.delete(key);}
+      return failure?new SourceAdmissionService(repository,this).cancelForParentWith(client,request.runId):[];
+    });for(const child of children)this.notifyCancellation(repository,child);if(failure)await new NotificationService(repository).add({code:failure.code,message:failure.message,level:'error',view:'runs'});}finally{this.running.delete(key);}
   }
 
   notifyCancellation(repository:WorkspaceRepository,id:string){
@@ -322,13 +327,15 @@ export class JobService {
   async cancel(repository: WorkspaceRepository, id: string) {
     const job = await this.get(repository, id);
     if (!['queued','running','waiting_approval'].includes(job.status)) throw new OperationError('OFE_NOT_RUNNING', 'This task has already finished.', 409);
-    await repository.transaction(async (client) => {
+    const children=await repository.transaction(async (client) => {
       await client.query(`
         UPDATE jobs SET cancellation_requested=true,status=CASE WHEN status='queued' THEN 'cancelled' ELSE status END,updated_at=now()
         WHERE workspace_id=$1 AND user_id=$2 AND id=$3
       `, [repository.principal.workspaceId, repository.principal.user.id, id]);
+      return new SourceAdmissionService(repository,this).cancelForParentWith(client,id);
     });
     this.notifyCancellation(repository,id);
+    for(const child of children)this.notifyCancellation(repository,child);
   }
   async decide(repository: WorkspaceRepository, id: string, callId: string, approved: boolean) {
     await repository.transaction(async (client) => {
@@ -341,12 +348,16 @@ export class JobService {
     });
   }
   async reconcile(repository: WorkspaceRepository) {
-    await repository.transaction(async (client) => {
+    const cancelled=await repository.transaction(async (client) => {
       await client.query(`
         UPDATE jobs SET status='failed',error=$3,progress='Interrupted server task; review external effects before retrying.',approval=NULL,lease_owner=NULL,lease_expires_at=NULL,updated_at=now()
         WHERE workspace_id=$1 AND user_id=$2 AND status IN ('running','waiting_approval') AND lease_expires_at < now()
       `, [repository.principal.workspaceId, repository.principal.user.id, { code: 'OFE_JOB_INTERRUPTED', message: 'The server task was interrupted. Check any approved external effects before retrying; it was not automatically replayed.' }]);
+      const parents=(await client.query("SELECT j.id FROM jobs j WHERE j.workspace_id=$1 AND j.user_id=$2 AND j.status IN ('failed','cancelled') AND EXISTS(SELECT 1 FROM source_admission_batches b JOIN source_admission_entries e ON e.workspace_id=b.workspace_id AND e.user_id=b.user_id AND e.batch_id=b.id JOIN task_schedules s ON s.workspace_id=e.workspace_id AND s.user_id=e.user_id AND s.id=e.schedule_id LEFT JOIN jobs c ON c.workspace_id=s.workspace_id AND c.user_id=s.user_id AND c.id=s.last_job_id WHERE b.workspace_id=j.workspace_id AND b.user_id=j.user_id AND b.parent_job_id=j.id AND b.status<>'cancelled' AND (s.is_enabled OR s.pending_request IS NOT NULL OR c.status IN ('queued','running','waiting_approval'))) FOR UPDATE OF j",[repository.principal.workspaceId,repository.principal.user.id])).rows,children:string[]=[];
+      for(const parent of parents)children.push(...await new SourceAdmissionService(repository,this).cancelForParentWith(client,z.uuid().parse(parent.id)));
+      return children;
     });
+    for(const id of cancelled)this.notifyCancellation(repository,id);
     for (const job of await this.list(repository)) if (job.status === 'queued') this.launch(repository,job.request);
   }
   invalidate(repository: WorkspaceRepository, kind: 'record' | 'provider' | 'connector', id: string) {

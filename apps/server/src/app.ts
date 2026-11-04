@@ -62,6 +62,7 @@ import {IncidentService} from './incidents.js';
 import {GenerationService} from './generation.js';
 import {PreparationService} from './preparation.js';
 import {CommercialHistoryService} from './commercial-history.js';
+import {ReturnSourceService} from './return-sources.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -209,6 +210,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('post','/api/v1/career/file-projections',async(request,response)=>json(response,await new CareerService(await repository(request,true)).syncFiles()));
   route('post','/api/v1/career/file-recovery',async(request,response)=>json(response,await new CareerFileService(await repository(request,true)).resolve(request.body)));
   route('get','/api/v1/daily-runs',async(request,response)=>json(response,await new DailyService(await repository(request)).list()));
+  route('get','/api/v1/daily-source-options',async(request,response)=>json(response,await new ReturnSourceService(await repository(request),jobs).options()));
   route('post','/api/v1/daily-priority-overrides',async(request,response)=>json(response,await new DailyService(await repository(request,true)).override(request.body)));
   route('post','/api/v1/calls/:id/wrap-up-notes',async(request,response)=>json(response,await new DailyService(await repository(request,true)).backfill(idSchema.parse(request.params.id),request.body)));
   route('get','/api/v1/accounts/:id/competitor-matches',async(request,response)=>json(response,await new CompetitorService(await repository(request)).detect(idSchema.parse(request.params.id))));

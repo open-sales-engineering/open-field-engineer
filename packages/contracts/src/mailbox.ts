@@ -18,7 +18,7 @@ export const mailboxMessageSchema=z.object({
   status:z.enum(['pending','applied','ignored']),version:z.number().int().positive(),authorizationGeneration:z.number().int().nonnegative(),
 });
 export const mailboxWorkspaceSchema=z.object({connections:z.array(mailboxConnectionSchema),messages:z.array(mailboxMessageSchema)});
-export const mailboxScanRequestSchema=z.object({connectionId:z.uuid(),expectedVersion:z.number().int().positive()}).strict();
+export const mailboxScanRequestSchema=z.object({connectionId:z.uuid(),expectedVersion:z.number().int().positive(),expectedAuthorizationGeneration:z.number().int().nonnegative().optional()}).strict();
 export const mailboxDraftInputSchema=z.object({
   connectionId:z.uuid(),followupId:z.uuid(),expectedFollowupVersion:z.number().int().positive(),
   to:z.array(z.email()).min(1).max(20),subject:z.string().trim().min(1).max(500).refine(value=>!/[\r\n]/.test(value),'Mail subjects cannot contain line breaks.'),body:z.string().trim().min(1).max(25_000),

@@ -23,4 +23,4 @@ export const chatMessageSchema=z.object({
   authorizationGeneration:z.number().int().nonnegative(),sourceGeneration:z.uuid(),sourceVersion:z.number().int().positive(),status:z.enum(['pending','applied','ignored']),version:z.number().int().positive(),
 });
 export const chatWorkspaceSchema=z.object({connections:z.array(chatConnectionSchema),messages:z.array(chatMessageSchema),createdConnectionId:z.uuid().optional()});
-export const chatScanRequestSchema=z.object({connectionId:z.uuid(),sourceGeneration:z.uuid(),expectedVersion:z.number().int().positive()}).strict();
+export const chatScanRequestSchema=z.object({connectionId:z.uuid(),sourceGeneration:z.uuid(),expectedVersion:z.number().int().positive(),expectedAuthorizationGeneration:z.number().int().nonnegative().optional()}).strict();

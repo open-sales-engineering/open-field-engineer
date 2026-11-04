@@ -41,6 +41,7 @@ async function feedBody(url:string,allowLoopback:boolean,signal=AbortSignal.time
 }
 export class ReleaseService{
   constructor(readonly repository:WorkspaceRepository){}
+  async sources(){return this.repository.transaction(async client=>(await client.query('SELECT * FROM release_sources WHERE workspace_id=$1 ORDER BY name,id',[this.repository.principal.workspaceId])).rows.map(row=>releaseSourceSchema.parse({id:row.id,name:row.name,url:row.url,format:row.format,enabled:row.is_enabled,version:row.version})));}
   async list(){
     return this.repository.transaction(async(client)=>{
       const sources=(await client.query('SELECT * FROM release_sources WHERE workspace_id=$1 ORDER BY name,id',[this.repository.principal.workspaceId])).rows.map((row)=>releaseSourceSchema.parse({id:row.id,name:row.name,url:row.url,format:row.format,enabled:row.is_enabled,version:row.version}));
@@ -63,10 +64,11 @@ export class ReleaseService{
     `,[this.repository.principal.workspaceId,data.id??randomUUID(),data.name,data.url,data.format,data.enabled,this.repository.principal.user.id]);},true);
     return this.list();
   }
-  async refresh(id:string,signal=AbortSignal.timeout(30_000),runId?:string){
+  async refresh(id:string,signal=AbortSignal.timeout(30_000),runId?:string,expectedVersion?:number){
     requireWrite(this.repository.principal);
     const source=(await this.list()).sources.find((row)=>row.id===id);
     if(!source||!source.enabled)throw new OperationError('OFE_FEED_DISABLED','Release source not found or disabled.',404);
+    if(expectedVersion!==undefined&&source.version!==expectedVersion)throw new OperationError('OFE_FEED_STALE','The explicitly selected live release source changed before acquisition. Review its current target.',409);
     const body=await feedBody(source.url,this.repository.config.NODE_ENV==='test'||this.repository.principal.user.isPlatformAdmin,signal);
     let items:{ref:string;title:string;url:string;summary:string;publishedAt?:string}[]=[];
     if(source.format==='json-feed'){

@@ -102,6 +102,7 @@ export function normalizeDiscoveryRecords(profile:Pick<DiscoveryProfileInput,'pu
 
 export class DiscoveryService{
   constructor(readonly repository:WorkspaceRepository){}
+  async profiles(){return this.repository.transaction(async client=>(await client.query('SELECT id,body,version FROM discovery_profiles WHERE workspace_id=$1 AND user_id=$2 ORDER BY id',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows.map(row=>discoveryProfileSchema.parse({...row.body,id:row.id,version:row.version})));}
   async list(){
     return this.repository.transaction(async client=>{
       const profiles=(await client.query('SELECT id,body,version FROM discovery_profiles WHERE workspace_id=$1 AND user_id=$2 ORDER BY id',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows.map(row=>discoveryProfileSchema.parse({...row.body,id:row.id,version:row.version}));

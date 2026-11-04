@@ -122,9 +122,9 @@ export class ScheduleService{
       if(!result.rowCount)return undefined;
       if(result.rows[0]?.pending_request)return runRequestSchema.parse(result.rows[0].pending_request);
       const template=runRequestSchema.parse(result.rows[0]?.request);
-      if(template.workflow==='daily-brief'&&template.daily&&(template.daily.attendanceSources.length||template.daily.commercialSources.length)&&result.rows[0]?.last_job_id){
+      if(template.workflow==='daily-brief'&&template.daily&&(template.daily.attendanceSources.length||template.daily.commercialSources.length||template.daily.returnSources)&&result.rows[0]?.last_job_id){
         const last=(await client.query('SELECT status,error FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,result.rows[0].last_job_id])).rows[0];
-        if(last?.status==='failed'&&['OFE_GONG_STALE','OFE_GONG_IDENTITY','OFE_COMMERCIAL_STALE','OFE_COMMERCIAL_ACTOR','OFE_COMMERCIAL_PIN','OFE_API_AUTH'].includes(last.error?.code)){
+        if(last?.status==='failed'&&['OFE_GONG_STALE','OFE_GONG_IDENTITY','OFE_COMMERCIAL_STALE','OFE_COMMERCIAL_ACTOR','OFE_COMMERCIAL_PIN','OFE_API_AUTH','OFE_RETURN_SOURCE_STALE','OFE_FEED_STALE'].includes(last.error?.code)){
           blockedMessage='A selected native daily source changed identity, credentials or authorization. Explicitly renew/review this schedule before another automatic run.';blockedCode='OFE_DAILY_SOURCE_REVIEW';
           await client.query('UPDATE task_schedules SET is_enabled=false,pending_request=NULL,last_error=$4 WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,blockedMessage]);return undefined;
         }
@@ -164,7 +164,7 @@ export class ScheduleService{
     }catch(error){
       const noEvidence=error instanceof OperationError&&error.code==='OFE_CAREER_EVIDENCE'&&request.workflow==='weekly-impact'&&request.career?.catchUp===true;
       const capacity=error instanceof OperationError&&error.code==='OFE_JOB_LIMIT';
-      const staleDaily=request.workflow==='daily-brief'&&Boolean(request.daily?.attendanceSources.length||request.daily?.commercialSources.length)&&error instanceof OperationError&&['OFE_GONG_STALE','OFE_GONG_IDENTITY','OFE_COMMERCIAL_STALE','OFE_COMMERCIAL_ACTOR','OFE_COMMERCIAL_PIN','OFE_NOT_FOUND','OFE_API_AUTH'].includes(error.code);
+      const staleDaily=request.workflow==='daily-brief'&&Boolean(request.daily?.attendanceSources.length||request.daily?.commercialSources.length||request.daily?.returnSources)&&error instanceof OperationError&&['OFE_GONG_STALE','OFE_GONG_IDENTITY','OFE_COMMERCIAL_STALE','OFE_COMMERCIAL_ACTOR','OFE_COMMERCIAL_PIN','OFE_NOT_FOUND','OFE_API_AUTH','OFE_RETURN_SOURCE_STALE','OFE_FEED_STALE'].includes(error.code);
       await this.repository.transaction((client)=>client.query('UPDATE task_schedules SET last_error=$4,pending_request=NULL,is_enabled=CASE WHEN $5 THEN false ELSE is_enabled END,next_run_at=now()+make_interval(mins=>CASE WHEN $6 THEN 1 ELSE interval_minutes END) WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,appError(error).message,noEvidence||staleDaily||Boolean((request.sourceBatch||request.prepAdmission||request.prepScout)&&!capacity),capacity]));
       throw error;
     }

@@ -74,7 +74,7 @@ export class MailboxService{
     requireWrite(this.repository.principal);
     if(!request.mailbox||request.accountId||request.connectorIds.length)throw new OperationError('OFE_MAILBOX_REQUEST','Native scans use one private mailbox, no customer override and no generic tool permissions.');
     const input=mailboxScanRequestSchema.parse(request.mailbox),connection=await this.connection(input.connectionId);
-    if(!connection.connected||connection.version!==input.expectedVersion)throw new OperationError('OFE_MAILBOX_STALE','The mailbox disconnected or its source settings changed. Reload before scanning.',409);
+    if(!connection.connected||connection.version!==input.expectedVersion||input.expectedAuthorizationGeneration!==undefined&&connection.authorizationGeneration!==input.expectedAuthorizationGeneration)throw new OperationError('OFE_MAILBOX_STALE','The mailbox disconnected or its exact authorization/source settings changed. Reload before scanning.',409);
     return connection;
   }
   private async liveWith(client:PoolClient,connection:z.infer<typeof mailboxConnectionSchema>,runId?:string){

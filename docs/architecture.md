@@ -171,6 +171,15 @@ backfill atomically updates a pristine scaffold or creates/links notes without
 overwriting reviewed content. See
 [native daily wrap-up](native-daily-wrap-up.md).
 
+Explicit live return plans coordinate native work-source child jobs and public
+release refreshes before snapshot compilation. Parent/batch/task ownership and
+native authorization generations are persisted; cancellation and interrupted-job
+reconciliation stop queued child authority atomically. Source-specific budgets,
+private-triage consent, exact feed versions and explicit partial outcomes remain
+visible. Failed/unselected old cache is not silently relabeled live, and source
+collection never approves shared suggestions or external writes. See
+[live return sources](live-return-sources.md).
+
 Provider/MCP/calendar credentials use context-bound AES-256-GCM. The 32-byte
 server master key is not stored in PostgreSQL or sent to the client. AAD binds
 ciphertext to workspace, user, configuration and credential slot. Arbitrary

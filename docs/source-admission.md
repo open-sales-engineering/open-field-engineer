@@ -1,5 +1,11 @@
 # Multi-source reminder admission
 
+The same native queue also backs explicitly selected
+[private live return reviews](live-return-sources.md). Those batches retain their
+exact parent job, native authorization generations and child cancellation/replay
+guards. Standalone reminder batches remain independent and keep their existing
+approval/review boundaries.
+
 Open **Source discovery > Multi-source reminder admission and diagnostics**.
 Select up to ten owned native chat, mailbox, GitHub work or explicitly reviewed
 `reminder`/`issue-work` profiles. Native sources keep their saved read budgets and
