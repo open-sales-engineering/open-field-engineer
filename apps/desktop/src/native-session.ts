@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {z} from 'zod';
 import {engagementSchema} from '@ofe/contracts';
 import {authSessionSchema} from '@ofe/contracts/runtime';
-import {desktopScopeSchema,documentSchema,transcriptSchema,type DesktopScope,type DesktopResource} from '@ofe/contracts/domain';
+import {desktopScopeSchema,documentSchema,transcriptSchema,offlineSnapshotSchema,type DesktopScope,type DesktopResource,type OfflineSelection} from '@ofe/contracts/domain';
 import {NativeError,type NativeAuthority} from './native-files.js';
 
 export function assertNativeSender(origin:string,expectedContents:number,sender:{contentsId:number;frameUrl:string;mainFrame:boolean}){
@@ -14,7 +14,7 @@ export class NativeSessionGate{
   private sessionKey?:string;
   private epoch=0;
   constructor(readonly origin:string,readonly http:typeof fetch,readonly changed:()=>void){}
-  private async get<T>(path:string,schema:z.ZodType<T>,workspaceId?:string):Promise<T>{
+  private async get<T>(path:string,schema:z.ZodType<T>,workspaceId?:string,maxBytes=1_500_000):Promise<T>{
     const signal=AbortSignal.timeout(15_000);let response:Response;
     try{response=await this.http(`${this.origin}/api/v1${path}`,{method:'GET',credentials:'include',cache:'no-store',redirect:'error',signal,headers:workspaceId?{'X-OFE-Workspace':workspaceId}:{}});}
     catch{throw new NativeError('OFE_NATIVE_NETWORK','The authenticated server could not be reached. No new local permission or source association was granted.');}
@@ -26,7 +26,7 @@ export class NativeSessionGate{
     }
     const reader=response.body?.getReader();if(!reader)throw new NativeError('OFE_NATIVE_RESPONSE','The authenticated server returned no scope response.');
     const chunks:Uint8Array[]=[];let bytes=0;
-    try{while(true){signal.throwIfAborted();const part=await reader.read();if(part.done)break;bytes+=part.value.byteLength;if(bytes>1_500_000){await reader.cancel();throw new NativeError('OFE_NATIVE_LIMIT','The native source verification response exceeded its explicit budget.');}chunks.push(part.value);}}finally{reader.releaseLock();}
+    try{while(true){signal.throwIfAborted();const part=await reader.read();if(part.done)break;bytes+=part.value.byteLength;if(bytes>maxBytes){await reader.cancel();throw new NativeError('OFE_NATIVE_LIMIT','The native source verification response exceeded its explicit budget.');}chunks.push(part.value);}}finally{reader.releaseLock();}
     let value:unknown;try{value=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw new NativeError('OFE_NATIVE_RESPONSE','The server returned malformed native scope data.');}
     const parsed=z.object({ok:z.literal(true),value:schema}).safeParse(value);if(!parsed.success)throw new NativeError('OFE_NATIVE_RESPONSE','The server native scope response did not match this client. Update the client or server.');return parsed.data.value;
   }
@@ -55,4 +55,9 @@ export class NativeSessionGate{
     return{...captured,verify,resource};
   }
   forget(){this.epoch++;this.sessionKey=undefined;this.changed();}
+  async offline(scope:DesktopScope,selection:OfflineSelection){
+    const authority=await this.authority(scope),query=new URLSearchParams();if(selection.accountId)query.set('accountId',selection.accountId);if(selection.documentIds.length)query.set('documentIds',selection.documentIds.join(','));
+    const snapshot=await this.get(`/offline-snapshot${query.size?`?${query}`:''}`,offlineSnapshotSchema,scope.workspaceId,8_389_632);await authority.verify();
+    if(snapshot.scope.origin!==this.origin||snapshot.scope.userId!==scope.userId||snapshot.scope.workspaceId!==scope.workspaceId)throw new NativeError('OFE_CUSTODY_SCOPE','The server snapshot does not match the exact original native owner/workspace/origin.');return snapshot;
+  }
 }
