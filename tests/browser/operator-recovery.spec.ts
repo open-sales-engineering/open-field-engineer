@@ -36,6 +36,8 @@ test('privileged operator UI drives real encrypted full snapshots and non-overwr
     await expect(page.locator('#backup option')).toHaveCount(2);
     if(capture)await galleryCapture(page,items,'operator-encrypted-storage','Real separate operator authentication, signed receipt/key custody and full encrypted archive catalog with synthetic Linux/Compose proof adapters','operator',page.locator('#workspace'));
     const id=(await fixture.service.status()).backups[0]!.id;await page.getByLabel('Exact encrypted archive',{exact:true}).selectOption(id);
+    const waiting=page.waitForEvent('download');await page.getByRole('link',{name:'Download selected encrypted archive',exact:true}).click();const downloaded=await waiting,path=await downloaded.path();if(!path)throw new Error('The exact encrypted operator download was not captured.');
+    expect(downloaded.suggestedFilename()).toBe(`${id}.ofebkp`);expect(await readFile(path)).toEqual(await readFile(join(fixture.archives,`${id}.ofebkp`)));
     await page.getByRole('button',{name:'Review isolated whole-state restore',exact:true}).click();await expect(page.locator('#plan')).toBeVisible();await expect(page.locator('#plan-details')).toContainText(id);
     if(capture)await galleryCapture(page,items,'operator-restore-preview','Actual encrypted archive digest and original installation-bound restore review, before any passphrase or exact source-fencing approval','operator',page.locator('#plan'));
     await approve(true,true);const restored=await fixture.active();expect(restored.generationId).not.toBe(original.generationId);expect(restored.needsReview).toBe(true);
