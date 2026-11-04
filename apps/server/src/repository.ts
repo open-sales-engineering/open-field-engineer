@@ -44,7 +44,7 @@ export class WorkspaceRepository {
       return result;
     });
   }
-  private async snapshotWith(client: PoolClient): Promise<Workspace> {
+  async snapshotWith(client: PoolClient): Promise<Workspace> {
     const scope = this.principal.workspaceId;
     const accounts = await client.query('SELECT body FROM accounts WHERE workspace_id=$1 ORDER BY updated_at DESC,id', [scope]);
     const entries = await client.query('SELECT kind,body FROM entries WHERE workspace_id=$1 ORDER BY updated_at DESC,id', [scope]);

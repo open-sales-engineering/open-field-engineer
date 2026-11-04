@@ -1,6 +1,8 @@
 import {z} from 'zod';
 import type {Result} from './index.js';
 import {nativeDiagnosticsSchema} from './diagnostics.js';
+import type {CustodyBridge} from './custody.js';
+import {desktopPreferencesInputSchema,desktopPreferencesStateSchema} from './desktop-preferences.js';
 
 export const desktopScopeSchema=z.object({userId:z.uuid(),workspaceId:z.uuid()}).strict();
 export const nativeEditorSchema=z.enum(['system','vscode','obsidian']);
@@ -28,7 +30,9 @@ export const desktopRequestSchema=z.discriminatedUnion('action',[
   z.object({action:z.literal('resource-file'),...scope,resource:desktopResourceSchema}).strict(),
   z.object({action:z.literal('document-export'),...scope,folderId:z.uuid(),documentId:z.uuid(),expectedVersion:z.number().int().positive(),keepBoth:z.boolean().default(false)}).strict(),
   z.object({action:z.literal('diagnostics'),...scope}).strict(),
-  z.object({action:z.literal('session-forget')}).strict(),
+  z.object({action:z.literal('preferences-get'),...scope}).strict(),
+  z.object({action:z.literal('preferences-save'),...scope,input:desktopPreferencesInputSchema}).strict(),
+  z.object({action:z.literal('session-forget'),scope:desktopScopeSchema.optional(),lockProfile:z.boolean().default(false)}).strict(),
 ]);
 export type DesktopScope=z.infer<typeof desktopScopeSchema>;
 export type DesktopFolder=z.infer<typeof desktopFolderSchema>;
@@ -47,6 +51,9 @@ export interface DesktopBridge{
   bindResource(scope:DesktopScope,fileId:string,resource:DesktopResource):Promise<Result<DesktopFile>>;
   resourceFile(scope:DesktopScope,resource:DesktopResource):Promise<Result<DesktopFile|null>>;
   exportDocument(scope:DesktopScope,folderId:string,documentId:string,expectedVersion:number,keepBoth?:boolean):Promise<Result<DesktopContent>>;
-  forgetSession():Promise<Result<null>>;
+  forgetSession(scope?:DesktopScope,lockProfile?:boolean):Promise<Result<null>>;
   diagnostics(scope:DesktopScope):Promise<Result<z.infer<typeof nativeDiagnosticsSchema>>>;
+  readonly custody:CustodyBridge;
+  preferences(scope:DesktopScope):Promise<Result<z.infer<typeof desktopPreferencesStateSchema>>>;
+  savePreferences(scope:DesktopScope,input:z.infer<typeof desktopPreferencesInputSchema>):Promise<Result<z.infer<typeof desktopPreferencesStateSchema>>>;
 }

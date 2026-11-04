@@ -41,6 +41,16 @@ bridge. See [native files](native-files.md).
 API responses use no-store caching and a restrictive content-security policy.
 Markdown is rendered without executable HTML.
 
+Opt-in native offline profiles contain an explicit original-owner/workspace
+read-only committed snapshot, not a second authoritative business database.
+Passphrase/recovery wraps protect a random context-bound data key; lock epochs
+prevent late key admission after OS/manual/suspend lock. Bundled protected
+recovery has a separate fixed main-frame bridge and no HTTP/model/write queue.
+Server jobs and operator PostgreSQL/storage protection stay independent.
+Versioned native tray/login preferences have exact confirmations, working-tray
+guards and OS read-back/uncertainty handling. See
+[native protection](native-protection-recovery.md).
+
 Appearance is a non-sensitive, client-local preference. A small same-origin
 classic script applies the saved/system theme before React starts; runtime
 changes use the shared appearance store and semantic CSS tokens. No inline

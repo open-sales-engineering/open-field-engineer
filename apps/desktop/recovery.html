@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open Field Engineer recovery</title><link rel="stylesheet" href="/recovery.css"><script defer src="/recovery.js"></script></head>
+<body>
+<main>
+  <header><p class="eyebrow">Open Field Engineer / protected native client</p><h1>Local profile locked</h1><p>Unlock a protected copy to inspect saved work without the server. Passphrases and recovery kits stay on this device. Unattended server jobs are independent.</p></header>
+  <p id="error" role="alert" hidden></p><p id="status" role="status">Reading protected profile metadata...</p>
+  <section class="panel"><h2>Protected workspace</h2><label>Local profile<select id="profile"><option value="">No profile selected</option></select></label><p id="hint"></p><button id="refresh" type="button">Reload protected profiles</button>
+    <form id="unlock"><label>Device passphrase<input id="passphrase" type="password" minlength="12" maxlength="1024" autocomplete="current-password" required></label><button type="submit">Unlock local profile</button></form>
+    <div class="actions"><button id="offline" type="button" disabled>View saved offline work</button><button id="connect" type="button" disabled>Continue to original server</button><button id="signin" type="button">Open server sign-in without local data</button><button id="lock" type="button">Lock local profile</button></div>
+    <p class="help">Offline data is the last explicitly authorized copy, not current membership or live source proof. No provider, queued write or external action runs here.</p>
+  </section>
+  <details class="panel"><summary>Recover with the single-use kit</summary><form id="recover"><label>Recovery kit<input id="recovery-kit" type="password" minlength="32" maxlength="200" autocomplete="off" required></label><label>New device passphrase<input id="new-passphrase" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required></label><label>Repeat new device passphrase<input id="repeat-passphrase" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required></label><label>New local hint (not secret)<input id="new-hint" maxlength="240" autocomplete="off"></label><p class="help">Recovery atomically rotates the active profile's passphrase and kit. Preserve the new kit. Old archived profile copies retain their own old keys; this is not trusted-operator rollback protection.</p><button type="submit">Recover and rotate this local profile</button></form></details>
+  <section id="kit-panel" class="panel" hidden><h2>Save the new recovery kit now</h2><p>This kit is shown only for this operation. Do not send it to the server, support, a model or another person.</p><label>New single-use recovery kit<textarea id="kit" rows="3" readonly></textarea></label><button id="kit-saved" type="button">I saved the kit; hide it</button></section>
+  <section id="snapshot-panel" class="panel" hidden><h2>Saved offline work</h2><p id="snapshot-scope"></p><label>Search saved records<input id="search" type="search" maxlength="300"></label><p id="record-count"></p><div class="actions"><button id="previous" type="button">Previous 100</button><button id="next" type="button">Next 100</button></div><label>Saved record<select id="record"></select></label><h3 id="record-title"></h3><pre id="record-content" tabindex="0"></pre></section>
+</main>
+</body>
+</html>

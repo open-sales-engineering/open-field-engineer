@@ -21,6 +21,15 @@ configured main-frame origin. Local paths are not uploaded or treated as server
 roots. Reviewed imports share their exact text; exports remain user-managed
 local copies. The Chromium profile still holds normal login/browser state.
 
+Optional native offline profiles encrypt an explicitly selected last-authorized
+read-only copy. Original server/user/workspace/profile binding, passphrase and
+rotating active-profile recovery keys protect it; native lock/suspend/manual
+handling discards active keys and hides server content. No session, integration
+credential or pending action is cached. Hints are non-secret local metadata.
+Revocation cannot erase a previously authorized encrypted copy, and old archived
+profile versions retain their old keys. This is not whole-PostgreSQL encryption
+or protection for user-managed plaintext Markdown mirrors.
+
 Shared customer, call, manual demo, Vault, RFI, release and event records are visible to
 authorized workspace members. Career records, conversations, integration
 credentials, calendars, reminders, schedules, Zendesk ticket mappings/snapshots,
@@ -38,8 +47,9 @@ user are rechecked during server work.
 Running a workflow sends its selected evidence and prompt to that user's
 configured provider. Provider privacy, retention and billing policies apply.
 Local-compatible endpoints are backend-local/reachable, not automatically
-desktop-local. Offline processing requires a genuinely local provider and no
-external integrations.
+desktop-local. Protected native offline viewing makes no model/tool/network
+request and cannot write/synchronize business records. Offline generation would
+still require a genuinely local provider and no external integrations.
 
 Chat source planning sends the request and reviewed capability metadata to the
 selected model before connecting integrations, not private Career context or

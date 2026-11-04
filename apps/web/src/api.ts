@@ -18,7 +18,7 @@ export class HttpClient implements FieldClient {
     this.session = session;
     this.workspaceId = workspaceId;
     if (changed) {
-      forgetNativeSession();
+      forgetNativeSession({userId:session.user.id,workspaceId});
       this.generation++;
       this.events?.close();
       this.events = undefined;
@@ -28,7 +28,7 @@ export class HttpClient implements FieldClient {
     }
   }
   clear() {
-    forgetNativeSession();
+    forgetNativeSession(undefined,true);
     this.generation++;
     this.events?.close(); this.events = undefined;
     this.session = undefined; this.workspaceId = ''; this.lastEvent = '0';

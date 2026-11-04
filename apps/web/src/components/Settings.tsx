@@ -11,9 +11,12 @@ import { Catalog } from './Catalog';
 import {AppearanceSettings} from './AppearanceSettings';
 import {CredentialFields} from './CredentialFields';
 import {PersonalPreferences} from './PersonalPreferences';
+import {nativeDesktop} from '../desktop';
 import {uiExperienceSchema,reasoningEffortSchema,reasoningModeSchema,type UiExperience} from '@ofe/contracts/domain';
 const AiCustomization=lazy(()=>import('./AiCustomization'));
 const Operations=lazy(()=>import('./Operations'));
+const NativeProtection=lazy(()=>import('./NativeProtection'));
+const NativePreferences=lazy(()=>import('./NativePreferences'));
 const ApiIntegrationEditor=lazy(()=>import('./ApiIntegrationEditor'));
 const ApiRoutingEditor=lazy(()=>import('./ApiRoutingEditor'));
 
@@ -221,6 +224,7 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
     {id:'settings-catalog',label:'Customer catalogs and fiscal periods',terms:'fiscal year quarter half status executive territory competitor partner topic'},
     {id:'settings-ai',label:'AI customization and memory',terms:'model tier prompts budget retention memory'},
     {id:'settings-operations',label:'Operations and data export',terms:'diagnostics logs server backup connection export'},
+    ...(nativeDesktop()?[{id:'settings-native',label:'Native protection and startup',terms:'passphrase hint recovery kit encrypted offline snapshot lock suspend tray close login startup'}]:[]),
     {id:'settings-account',label:'Account and membership',terms:'user profile SSO invitation role'},
     {id:'settings-mcp',label:'MCP integrations',terms:'Slack GitHub OAuth tools'},
     {id:'settings-api',label:'API integrations',terms:'REST Slack GitHub Zendesk API-first routing pairing'},
@@ -283,6 +287,8 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
     <div id="settings-catalog" tabIndex={-1}><Catalog state={state} onChange={actions.applyState}/></div>
     <div id="settings-ai" tabIndex={-1}><Suspense fallback={<p role="status">Loading AI customization...</p>}><AiCustomization state={state}/></Suspense></div>
     <div id="settings-operations" tabIndex={-1}><Suspense fallback={<p role="status">Loading server operations...</p>}><Operations state={state}/></Suspense></div>
+    {nativeDesktop()&&<div id="settings-native" tabIndex={-1} className="settings-stack"><Suspense fallback={<p role="status">Loading native profile protection...</p>}><NativeProtection key={`${state.user.id}:${state.workspaceId}`} state={state}/></Suspense>
+    <Suspense fallback={<p role="status">Loading native tray preferences...</p>}><NativePreferences key={`${state.user.id}:${state.workspaceId}`} state={state}/></Suspense></div>}
     {error && <p role="alert" className="form-error">{error}</p>}
     <section className="panel" id="settings-account" tabIndex={-1}><div className="panel-heading"><h3>Your account</h3></div><div className="settings-content backup-row">
       <div><h4>{state.user.displayName}</h4><p>{state.user.email} / {state.workspaceName} / {state.role}. Career information and integration credentials are private to your user.</p></div>

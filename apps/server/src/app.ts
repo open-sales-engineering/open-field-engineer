@@ -65,6 +65,7 @@ import {PreparationService} from './preparation.js';
 import {CommercialHistoryService} from './commercial-history.js';
 import {ReturnSourceService} from './return-sources.js';
 import {SourcePlanningService} from './source-planning.js';
+import {OfflineSnapshotService} from './offline.js';
 import {OperationalLog,OperationalLogError,withOperationalContext,type OperationalContext} from '../../../packages/platform/src/operational-log.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
@@ -214,6 +215,10 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('get','/api/v1/operations',async(request,response)=>{
     const repo=await repository(request);const ownJobs=await jobs.list(repo);
     return json(response,{application:'Open Field Engineer',version:'0.2.0',architecture:'client/server',generatedAt:new Date().toISOString(),node:process.version,credentialStorage:'Server AES-256-GCM',database:'PostgreSQL / row-level workspace isolation',jobs:ownJobs.reduce<Record<string,number>>((counts,job)=>({...counts,[job.status]:(counts[job.status]??0)+1}),{}),runtime:logs.runtime(),logging:logs.health(),recovery:['Use a request ID to correlate only your own scoped operational metadata.','Inspect durable task outcomes before retrying an external action.','Reconcile only expired/interrupted work; recovery never replays running effects.','Ask the trusted operator to repair private log/data storage or database admission if unavailable.'],coverage:'Counts cover this user most recent 100 tasks. No credentials, source text, customer records, environment values or endpoint configuration are included.'});
+  });
+  route('get','/api/v1/offline-snapshot',async(request,response)=>{
+    const input=z.object({accountId:z.uuid().optional(),documentIds:z.string().max(800).optional()}).strict().parse(request.query);
+    return json(response,await new OfflineSnapshotService(await repository(request)).capture({accountId:input.accountId,documentIds:input.documentIds?input.documentIds.split(','):[]}));
   });
   route('get','/api/v1/operations/logs',async(request,response)=>{
     const repo=await repository(request),input=z.object({requestId:z.uuid().optional(),limit:z.coerce.number().int().min(1).max(2000).default(2000)}).strict().parse(request.query);

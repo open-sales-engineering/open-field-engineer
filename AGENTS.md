@@ -20,6 +20,7 @@ See [architecture](docs/architecture.md) and [development](docs/development.md).
 - Prefer API for explicitly paired equivalent operations; preserve MCP-only capabilities.
   Never retry an API failure through MCP. See [integration routing](docs/integrations.md).
 - Jobs survive client navigation/disconnection and remain cancellable by their owner.
+- Native offline data is explicit, encrypted and read-only; it never restores credentials or replays queued actions.
 - Run `npm run check` and the relevant browser/desktop tests before submitting code.
 - Tests use isolated PostgreSQL databases, temporary folders and synthetic fixtures.
 - Keep setup and usage documentation in `docs/`.

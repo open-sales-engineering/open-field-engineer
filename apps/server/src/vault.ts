@@ -19,6 +19,7 @@ function document(row:unknown){
   const parsed=rowSchema.parse(row);
   return documentSchema.parse({id:parsed.id,accountId:parsed.account_id??undefined,title:parsed.title,path:parsed.path,content:parsed.content,kind:parsed.kind,contentHash:parsed.content_hash,version:parsed.version,projection:parsed.projection,updatedAt:parsed.updated_at.toISOString(),archived:parsed.is_archived});
 }
+export {document as vaultDocumentFromRow};
 export class VaultService{
   constructor(readonly repository:WorkspaceRepository){}
   private get root(){return join(this.repository.config.dataDirectory,'workspaces',this.repository.principal.workspaceId,'vault');}
