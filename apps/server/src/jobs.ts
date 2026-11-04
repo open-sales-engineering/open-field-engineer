@@ -15,6 +15,7 @@ import {CallService,CallRunner} from './calls.js';
 import {RfiService,RfiRunner} from './rfi.js';
 import {CustomizationService} from './customization.js';
 import {validateCfpRequest} from './cfp.js';
+import {DiscoveryService,DiscoveryRunner} from './discovery.js';
 
 const jobRowSchema = z.object({
   id: z.uuid(), kind: z.string(), status: jobStatusSchema,
@@ -67,13 +68,17 @@ export class JobService {
   }
   async validate(repository:WorkspaceRepository,input:unknown):Promise<RunRequest>{
     const request = runRequestSchema.parse(input);
-    const direct=request.workflow==='crm-enrich'||request.workflow==='mcp-tool'||request.workflow==='zendesk-tickets';
+    const direct=request.workflow==='crm-enrich'||request.workflow==='mcp-tool'||request.workflow==='zendesk-tickets'||request.workflow==='source-discover';
     if(request.playbookId==='cfp-suggestions'&&request.workflow!=='cfp-research')throw new OperationError('OFE_CFP_SCOPE','Start CFP research from the CFP suggestions workspace.',403);
     if(request.workflow==='cfp-research'){validateCfpRequest(request);request.playbookId='cfp-suggestions';}
     if(!request.providerId&&!direct)request.providerId=(await new CustomizationService(repository).get()).settings.modelTiers[request.modelTier??'balanced'];
     if(request.workflow==='career-draft')await new CareerService(repository).draftContext(request);
     else if(request.workflow==='weekly-impact')await new CareerService(repository).weeklyContext(request);
     else if(request.workflow==='rfi-answer'){requireWrite(repository.principal);await new RfiService(repository).context(request);}
+    else if(request.workflow==='source-discover'){
+      const context=await new DiscoveryService(repository).prepare(request);
+      request.connectorIds=[context.config.id];request.accountId=context.account?.id;
+    }
     else if(direct){
       const context=await new IntegrationWorkflowService(repository).prepare(request);
       if(request.workflow==='zendesk-tickets')request.connectorIds=[context.config.id];
@@ -144,6 +149,7 @@ export class JobService {
     const emit=(event:RunEvent)=>this.event(repository,event);
     const approve=(tool:ExposedTool,args:Record<string,unknown>,signal:AbortSignal)=>this.approve(repository,request,tool,args,signal);
     switch(request.workflow){
+      case 'source-discover':return new DiscoveryRunner(new DiscoveryService(repository),request,emit,approve);
       case 'career-draft':case 'weekly-impact':return new CareerRunner(new CareerService(repository),request,emit);
       case 'crm-enrich':case 'mcp-tool':case 'zendesk-tickets':return new IntegrationRunner(new IntegrationWorkflowService(repository),request,emit,approve);
       case 'call-prep':case 'followup-extract':case 'feedback-extract':return new CallRunner(new CallService(repository),request,emit);

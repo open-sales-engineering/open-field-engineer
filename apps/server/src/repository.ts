@@ -100,6 +100,8 @@ export class WorkspaceRepository {
         case 'save-account': {
           const account=accountSchema.parse(record);
           const before=previous.rowCount?accountSchema.parse(previousBody):undefined;
+          if(account.commercial&&!isDeepStrictEqual(account.commercial,before?.commercial))throw new OperationError('OFE_CRM_VERIFICATION','Commercial verification snapshots can only be applied from reviewed source evidence.',403);
+          if(account.commercial&&account.crm?.accountId!==account.commercial.accountId)account.commercial=undefined;
           if(account.crm?.verifiedAt&&(!before?.crm?.verifiedAt||account.crm.verifiedAt!==before.crm.verifiedAt||
             account.crm.accountId!==before.crm.accountId||account.crm.connectorId!==before.crm.connectorId||
             account.annualRevenue!==before.annualRevenue||account.currency!==before.currency)){

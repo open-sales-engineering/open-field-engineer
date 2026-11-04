@@ -83,6 +83,12 @@ Dedicated workspaces use typed, versioned domain responses; optimistic version
 checks reject stale edits and reviewed proposals. Customer reassignment is
 blocked where it would invalidate transcript or RFI source scope.
 
+Source-discovery profiles and suggestions are owner-private and connection-pinned.
+Bounded original meeting/message evidence can be explicitly imported into calls,
+follow-ups, reminders or private Career sources. Source suggestions never create
+fictional call references. Commercial snapshots prove every opportunity's saved
+CRM account parent and retain currency-separated observed valuations.
+
 Provider/MCP/calendar credentials use context-bound AES-256-GCM. The 32-byte
 server master key is not stored in PostgreSQL or sent to the client. AAD binds
 ciphertext to workspace, user, configuration and credential slot. Arbitrary

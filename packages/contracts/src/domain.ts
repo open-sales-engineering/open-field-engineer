@@ -1,4 +1,5 @@
 import { z } from 'zod';
+export * from './discovery.js';
 
 const id = z.uuid();
 const title = z.string().trim().min(1).max(200);
@@ -30,7 +31,7 @@ export const careerFields = {
   period: z.object({ label:title,start:z.iso.date(),end:z.iso.date() }).refine((value)=>value.start<=value.end,'The period end must not precede its start.'),
   question: z.object({ prompt:z.string().trim().min(1).max(4000),order:z.number().int().min(0).max(1000).default(0) }),
   source: z.object({
-    title,content:text,sourceType:z.enum(['manual','engagement','artifact','brag']),sourceId:id.optional(),
+    title,content:text,sourceType:z.enum(['manual','engagement','artifact','brag','external']),sourceId:id.optional(),
     url:z.union([z.literal(''),z.url()]).optional(),
   }),
   answer: z.object({periodId:id,questionId:id,content:text,sourceIds:z.array(id).max(30)}),
@@ -146,7 +147,8 @@ export const followupInputSchema=z.object({
   expectedVersion:z.number().int().positive(),
 }).strict();
 export const followupSchema=followupInputSchema.omit({expectedVersion:true}).extend({
-  id:z.uuid(),accountId:z.uuid(),callId:z.uuid(),transcriptId:z.uuid(),sourceQuote:z.string(),version:z.number().int().positive(),createdAt:z.string(),updatedAt:z.string(),
+  id:z.uuid(),accountId:z.uuid(),callId:z.uuid().optional(),transcriptId:z.uuid().optional(),sourceQuote:z.string(),version:z.number().int().positive(),createdAt:z.string(),updatedAt:z.string(),
+  sourceRef:z.string().optional(),requester:z.email().optional(),recipient:z.email().optional(),
 });
 export const feedbackSchema=z.object({
   id:z.uuid(),accountId:z.uuid(),callId:z.uuid(),transcriptId:z.uuid(),type:z.enum(['feature-request','pain-point','bug']),

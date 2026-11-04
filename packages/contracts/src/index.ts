@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {verifiedCommercialSchema} from './discovery.js';
 
 export const idSchema = z.uuid();
 const shortText = z.string().trim().min(1).max(200);
@@ -33,6 +34,7 @@ export const accountFields = z.object({
   competitorIds:z.array(idSchema).max(100).optional(),
   partnerIds:z.array(idSchema).max(100).optional(),
   crm:z.object({connectorId:idSchema,accountId:z.string().max(200),accountUrl:z.url().optional(),verifiedAt:z.iso.datetime().optional()}).optional(),
+  commercial:verifiedCommercialSchema.optional(),
 });
 export const accountSchema = accountFields.extend(metadata);
 export type Account = z.infer<typeof accountSchema>;
@@ -243,7 +245,7 @@ export const runRequestSchema = z.object({
   playbookId: z.string().max(100).optional(),
   prompt: z.string().trim().min(1).max(12_000),
   connectorIds: z.array(idSchema).max(20).refine((ids) => new Set(ids).size === ids.length, 'Choose each connector once.'),
-  workflow: z.enum(['chat','research','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','call-prep','followup-extract','feedback-extract','rfi-answer']).optional(),
+  workflow: z.enum(['chat','research','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','call-prep','followup-extract','feedback-extract','rfi-answer']).optional(),
   modelTier:z.enum(['fast','balanced','deep']).optional(),
   career: z.object({periodId:idSchema.optional(),questionId:idSchema.optional(),sourceIds:z.array(idSchema).max(30),weekOf:z.iso.date().optional()}).optional(),
   integration:z.object({
@@ -260,6 +262,7 @@ export const runRequestSchema = z.object({
   rfi:z.object({documentId:idSchema,questionId:idSchema,sourceIds:z.array(idSchema).min(1).max(30)}).optional(),
   cfp:z.object({topics:z.string().trim().min(1).max(2000),background:z.string().max(4000),region:z.string().max(500),formats:z.string().max(500)}).strict().optional(),
   ticketSource:z.object({sourceId:idSchema,expectedVersion:z.number().int().positive()}).strict().optional(),
+  discovery:z.object({profileId:idSchema,expectedVersion:z.number().int().positive(),start:z.iso.datetime({offset:true}),end:z.iso.datetime({offset:true})}).strict().optional(),
 });
 export type RunRequest = z.infer<typeof runRequestSchema>;
 

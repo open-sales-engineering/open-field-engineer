@@ -40,7 +40,7 @@ export class CallService{
     return this.transcripts(callId);
   }
   async followups(){
-    return this.repository.transaction(async(client)=>(await client.query('SELECT * FROM customer_followups WHERE workspace_id=$1 ORDER BY updated_at DESC,id',[this.repository.principal.workspaceId])).rows.map((row)=>followupSchema.parse({...row.body,id:row.id,accountId:row.account_id,callId:row.call_id,transcriptId:row.transcript_id,sourceQuote:row.source_quote,version:row.version,createdAt:new Date(row.created_at).toISOString(),updatedAt:new Date(row.updated_at).toISOString()})));
+    return this.repository.transaction(async(client)=>(await client.query('SELECT * FROM customer_followups WHERE workspace_id=$1 ORDER BY updated_at DESC,id',[this.repository.principal.workspaceId])).rows.map((row)=>followupSchema.parse({...row.body,id:row.id,accountId:row.account_id,callId:row.call_id??undefined,transcriptId:row.transcript_id??undefined,sourceQuote:row.source_quote,version:row.version,createdAt:new Date(row.created_at).toISOString(),updatedAt:new Date(row.updated_at).toISOString()})));
   }
   async feedback(){
     return this.repository.transaction(async(client)=>(await client.query('SELECT * FROM customer_feedback WHERE workspace_id=$1 ORDER BY updated_at DESC,id',[this.repository.principal.workspaceId])).rows.map((row)=>feedbackSchema.parse({...row.body,id:row.id,accountId:row.account_id,callId:row.call_id,transcriptId:row.transcript_id,sourceQuote:row.source_quote,version:row.version,createdAt:new Date(row.created_at).toISOString()})));
@@ -48,7 +48,7 @@ export class CallService{
   async saveFollowup(id:string,input:unknown){
     requireWrite(this.repository.principal);const data=followupInputSchema.parse(input);
     await this.repository.transaction(async(client)=>{
-      const result=await client.query('UPDATE customer_followups SET body=$4,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2 AND version=$3',[this.repository.principal.workspaceId,id,data.expectedVersion,{title:data.title,body:data.body,status:data.status,channel:data.channel,dueDate:data.dueDate,tasks:data.tasks}]);
+      const result=await client.query('UPDATE customer_followups SET body=body||$4::jsonb,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2 AND version=$3',[this.repository.principal.workspaceId,id,data.expectedVersion,JSON.stringify({title:data.title,body:data.body,status:data.status,channel:data.channel,dueDate:data.dueDate,tasks:data.tasks})]);
       if(!result.rowCount)throw new OperationError('OFE_FOLLOWUP_STALE','The follow-up changed. Reload before saving.',409);
     },true);
     return this.followups();

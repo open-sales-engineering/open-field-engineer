@@ -30,6 +30,7 @@ export const navigation=[
   {id:'tasks',label:'Next steps',icon:ListChecks,section:'customers',description:'Keep the next action visible and owned.'},
   {id:'drafts',label:'Drafts',icon:FileText,section:'customers',description:'Saved playbook output, ready for human review.'},
   {id:'runs',label:'Server tasks',icon:ListChecks,description:'Durable tasks, progress, approvals and results.'},
+  {id:'discovery',label:'Source discovery',icon:ListChecks,section:'meta',description:'Bounded original source evidence and reviewed domain imports.'},
   {id:'settings',label:'Settings',icon:Settings2,section:'meta',description:'Your model, your keys, your integration choices.'},
 ]as const;
 

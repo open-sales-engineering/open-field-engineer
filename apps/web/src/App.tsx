@@ -29,6 +29,7 @@ const EventsAnalytics=lazy(()=>import('./components/EventsAnalytics'));
 const CfpSuggestions=lazy(()=>import('./components/CfpSuggestions'));
 const Tickets=lazy(()=>import('./components/Tickets'));
 const Demos=lazy(()=>import('./components/Demos'));
+const SourceDiscovery=lazy(()=>import('./components/SourceDiscovery'));
 type Confirmation =
   | { kind: 'record'; entity: Entity; id: string; label: string }
   | { kind: 'provider' | 'connector'; id: string; label: string };
@@ -331,6 +332,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
         {page==='events'&&<Suspense fallback={<p role="status">Loading events and analytics...</p>}><EventsAnalytics state={state}/></Suspense>}
         {page==='cfp'&&<Suspense fallback={<p role="status">Loading private CFP research...</p>}><CfpSuggestions state={state} onChange={applyState} onOpenLink={actions.openLink} onSettings={()=>setPage('settings')}/></Suspense>}
         {page==='runs'&&<Suspense fallback={<p role="status">Loading server tasks...</p>}><TaskCenter/></Suspense>}
+        {page==='discovery'&&<Suspense fallback={<p role="status">Loading source discovery...</p>}><SourceDiscovery state={state} onChange={applyState}/></Suspense>}
         {page === 'tasks' && <TasksView tasks={scope(workspace.tasks)} accounts={workspace.accounts} actions={actions} />}
         {page === 'drafts' && <DraftsView artifacts={scope(workspace.artifacts)} accounts={workspace.accounts} actions={actions} />}
         {page === 'assistant' && <Assistant state={state} accountId={accountId} providerId={providerId} threadId={threadId} playbookId={playbookId} prompt={prompt} connectorIds={connectorIds} active={active} allTools={allTools} setAllTools={setAllTools}

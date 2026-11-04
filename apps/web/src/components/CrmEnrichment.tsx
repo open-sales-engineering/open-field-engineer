@@ -14,6 +14,7 @@ export function CrmEnrichment({account,state,onChange,onClose}:{account:Account;
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const connector=state.connectors.find((row)=>row.id===connectorId);
+  const commercial=state.workspace.accounts.find(row=>row.id===account.id)?.commercial;
   useEffect(()=>{
     let active=true;void client.request(`/crm/proposals?accountId=${account.id}`,z.array(crmProposalSchema)).then((result)=>{if(!active)return;if(result.ok)setProposals(result.value);else setError(result.error.message);});
     return()=>{active=false;};
@@ -43,6 +44,8 @@ export function CrmEnrichment({account,state,onChange,onClose}:{account:Account;
   return<Modal title={`Enrich ${account.name} from CRM`} onClose={onClose} busy={busy} wide>
     <div className="form-stack">
       <p className="help">Choose a structured account-lookup API or MCP operation and map its observed JSON fields. Paired equivalent operations prefer API. The lookup value comes from this saved account, never notes or transcripts. Execution needs exact approval; applying changes is a second explicit action.</p>
+      <a href="/?view=discovery">Commercial verification and remote source profiles</a>
+      {commercial&&<section className="panel panel-padding"><h3>Verified commercial snapshot</h3><p>Observed {commercial.verifiedAt} / CRM account {commercial.accountId}</p><p>Paid seats: {commercial.paidSeats??'Not observed'} / Tier: {commercial.tier??'Not observed'} / Segment: {commercial.segment??'Not observed'}</p>{Object.entries(commercial.totals).map(([currency,amount])=><p key={currency}>Linked opportunity value: {amount} {currency}</p>)}<details><summary>Source opportunity and milestone proof</summary><pre>{JSON.stringify(commercial.opportunities,null,2)}</pre></details></section>}
       {error&&<p className="form-error" role="alert">{error}</p>}
       <form className="form-stack" onSubmit={(event)=>{void submit(event);}}>
         <label>CRM connection<select value={connectorId} required disabled={busy} onChange={(event)=>{setConnectorId(event.target.value);setToolName('');}}><option value="">Choose an API or MCP connection</option>{state.connectors.filter((row)=>(row.kind==='mcp'||row.kind==='api')&&row.enabled).map((row)=><option key={row.id} value={row.id}>{row.label} / {row.kind.toUpperCase()}</option>)}</select></label>
