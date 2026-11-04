@@ -1,10 +1,11 @@
-import {useEffect,useState,type FormEvent} from 'react';
+import {lazy,Suspense,useEffect,useState,type FormEvent} from 'react';
 import {z} from 'zod';
 import type {AppState} from '@ofe/contracts';
 import {customizationSchema,workflowKeySchema,memorySourceTypes} from '@ofe/contracts/domain';
 import {client} from '../api';
 
 const responseSchema=z.object({settings:customizationSchema,version:z.number().int().nonnegative()});
+const PortableTools=lazy(()=>import('./PortableTools'));
 export default function AiCustomization({state}:{state:AppState}){
   const [saved,setSaved]=useState<z.infer<typeof responseSchema>>();
   const [workflow,setWorkflow]=useState<z.infer<typeof workflowKeySchema>>('chat');
@@ -24,7 +25,7 @@ export default function AiCustomization({state}:{state:AppState}){
     setBusy(false);if(result.ok){setSaved(result.value);setMessage('Private AI customization saved.');}else setError(result.error.message);
   }
   if(!saved)return<section className="panel panel-padding">{error?<p role="alert" className="form-error">{error}</p>:<p role="status">Loading AI customization...</p>}</section>;
-  return<section className="panel"><div className="panel-heading"><h3>AI customization and memory retention</h3><span className="tag">Private to your user</span></div>
+  return<><section className="panel"><div className="panel-heading"><h3>AI customization and memory retention</h3><span className="tag">Private to your user</span></div>
     <form className="form-stack" onSubmit={(event)=>{void submit(event);}}>
       {error&&<p className="form-error" role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
       <p className="help">Model tiers resolve to your own provider configurations. A selected provider overrides the tier. Budget changes affect chat/research runs; schema-bound workflows keep their stricter safety budgets.</p>
@@ -40,5 +41,5 @@ export default function AiCustomization({state}:{state:AppState}){
       <p className="help">Retention is measured from the committed source update. Expired unpinned content is removed by bounded server maintenance or when this purpose is accessed. Pinned facts remain while their source exists; explicit preferences remain until forgotten. Disabling recall does not erase existing memories; use Forget in Memory.</p>
       <button className="button" type="submit" disabled={busy}>{busy?'Saving...':'Save AI customization'}</button>
     </form>
-  </section>;
+  </section><Suspense fallback={<p role="status">Loading portable workflow skills...</p>}><PortableTools mode="skills" state={state} onCustomizationChange={value=>{setSaved(value);setPrompts(value.settings.prompts);}}/></Suspense></>;
 }

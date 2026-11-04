@@ -51,6 +51,7 @@ import {MailboxDraftService} from './mailbox-drafts.js';
 import {CalendarResponseService} from './calendar-responses.js';
 import {CalendarAnalysisService} from './calendar-analysis.js';
 import {AlternateCalendarService} from './alternate-calendars.js';
+import {PortabilityService} from './portability.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -239,6 +240,13 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('put','/api/v1/accounts/:id/ticket-source',async(request,response)=>json(response,await new TicketService(await repository(request,true)).save(idSchema.parse(request.params.id),request.body)));
   route('delete','/api/v1/accounts/:id/ticket-source',async(request,response)=>json(response,await new TicketService(await repository(request,true)).remove(idSchema.parse(request.params.id),request.body)));
   route('get','/api/v1/customization',async(request,response)=>json(response,await new CustomizationService(await repository(request)).get()));
+  route('get','/api/v1/workflow-skills',async(request,response)=>json(response,new PortabilityService(await repository(request)).catalog()));
+  route('post','/api/v1/workflow-skills/exports',async(request,response)=>json(response,await new PortabilityService(await repository(request,true)).exportSkills(request.body)));
+  route('get','/api/v1/private-imports',async(request,response)=>json(response,await new PortabilityService(await repository(request)).list(request.query.format)));
+  route('post','/api/v1/private-imports',async(request,response)=>json(response,await new PortabilityService(await repository(request,true)).create(request.body),201));
+  route('post','/api/v1/private-imports/:id/reviews',async(request,response)=>json(response,await new PortabilityService(await repository(request,true)).review(idSchema.parse(request.params.id),request.body)));
+  route('delete','/api/v1/private-imports/:id',async(request,response)=>json(response,await new PortabilityService(await repository(request,true)).remove(idSchema.parse(request.params.id),z.object({expectedVersion:z.number().int().positive()}).strict().parse(request.body).expectedVersion)));
+  route('get','/api/v1/memory/legacy-export',async(request,response)=>json(response,await new PortabilityService(await repository(request)).exportMemory(request.query.purpose)));
   route('put','/api/v1/customization',async(request,response)=>json(response,await new CustomizationService(await repository(request,true)).save(request.body)));
   route('get','/api/v1/memory',async(request,response)=>json(response,await new MemoryService(await repository(request)).list(memoryPurposeSchema.parse(request.query.purpose??'work'),z.string().max(500).parse(request.query.q??''),request.query.accountId?z.uuid().parse(request.query.accountId):undefined,request.query.all==='true',request.query.manage==='true')));
   route('post','/api/v1/memory/exclusions',async(request,response)=>json(response,await new MemoryService(await repository(request,true)).exclude(request.body)));

@@ -8,6 +8,7 @@ export * from './daily.js';
 export * from './native.js';
 export * from './mailbox.js';
 export * from './calendar-extensions.js';
+export * from './portability.js';
 
 const id = z.uuid();
 const title = z.string().trim().min(1).max(200);
@@ -233,6 +234,7 @@ export const rfiSourceSchema=rfiSourceInputSchema.extend({id,contentHash:z.strin
 export const rfiProposalSchema=z.object({id,documentId:id,questionId:id,answer:text,citations:z.array(z.object({sourceId:id,quote:z.string().min(12).max(4000)})).max(30),status:z.enum(['pending','applied','discarded']),version:z.number().int().positive()});
 export const rfiStateSchema=z.object({documents:z.array(rfiDocumentSchema),questions:z.array(rfiQuestionSchema),sources:z.array(rfiSourceSchema),proposals:z.array(rfiProposalSchema)});
 export const memoryPurposeSchema=z.enum(['work','career']);
+export const manualMemoryInputSchema=z.object({id:z.uuid().optional(),purpose:memoryPurposeSchema,accountId:z.uuid().optional(),kind:z.enum(['fact','preference']),content:z.string().trim().min(1).max(12_000),expectedVersion:z.number().int().positive().optional()}).strict();
 export const memorySourceTypes=['account','engagement','opportunity','task','followup','feedback','rfi-answer','event','chat','career-answer','career-brag'] as const;
 export const memoryEntrySchema=z.object({
   id,purpose:memoryPurposeSchema,accountId:id.optional(),kind:z.enum(['fact','preference']),content:z.string().max(12_000),sourceType:z.string(),sourceId:id,
@@ -253,6 +255,7 @@ export const customizationSchema=z.object({
     typePolicies:z.partialRecord(z.enum(memorySourceTypes),z.object({retentionDays:z.number().int().min(1).max(1095),cap:z.number().int().min(1).max(2000)}).strict()).default({}),
   }).default({enabled:true,workRetentionDays:180,careerRetentionDays:365,typePolicies:{}}),
 });
+export const customizationStateSchema=z.object({settings:customizationSchema,version:z.number().int().nonnegative()});
 const fieldEventFields=z.object({
   id:id.optional(),title,kind:z.enum(['conference','onsite','workshop','executive-briefing','webinar','other']),
   start:z.iso.date(),end:z.iso.date(),location:z.string().max(500),accountIds:z.array(id).max(100),attendees:z.number().int().min(0).max(1_000_000),

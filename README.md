@@ -35,6 +35,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 - [Native CRM teams and reviewed issue publication](docs/native-account-actions.md)
 - [Native mailbox discovery, reply evidence and reviewed drafts](docs/native-mailboxes.md)
 - [Reflection writing and scoped memory](docs/career-memory.md)
+- [Portable workflow skills and private legacy memory review](docs/portable-workflows-memory.md)
 - [Customer catalogs, CSV imports and workbooks](docs/customer-data.md)
 - [Calendar corrections and reviewed meeting imports](docs/calendar-workflows.md)
 - [Personal navigation, setup, shortcuts and notifications](docs/personal-workspace.md)

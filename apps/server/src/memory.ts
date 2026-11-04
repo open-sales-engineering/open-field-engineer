@@ -1,7 +1,7 @@
 import {randomUUID,createHash} from 'node:crypto';
 import type {PoolClient} from 'pg';
 import {z} from 'zod';
-import {careerFields,memoryEntrySchema,memoryPurposeSchema,memorySourceTypes} from '@ofe/contracts/domain';
+import {careerFields,memoryEntrySchema,memoryPurposeSchema,memorySourceTypes,manualMemoryInputSchema} from '@ofe/contracts/domain';
 import {WorkspaceRepository} from './repository.js';
 import {CustomizationService} from './customization.js';
 import {OperationError} from './errors.js';
@@ -109,9 +109,12 @@ export class MemoryService{
     return(await this.list(purpose,query,accountId,workspaceWide)).slice(0,8).map((row)=>({id:row.id,source:`${row.sourceType}:${row.sourceId}`,content:row.content.slice(0,2400)}));
   }
   async save(input:unknown){
-    const data=z.object({id:z.uuid().optional(),purpose:memoryPurposeSchema,accountId:z.uuid().optional(),kind:z.enum(['fact','preference']),content:z.string().trim().min(1).max(12_000),expectedVersion:z.number().int().positive().optional()}).strict().parse(input);
+    const data=manualMemoryInputSchema.parse(input);
+    await this.repository.transaction(client=>this.saveWith(client,data));return this.list(data.purpose,'',undefined,true);
+  }
+  async saveWith(client:PoolClient,input:unknown){
+    const data=manualMemoryInputSchema.parse(input);
     if(data.purpose==='career'&&data.accountId)throw new OperationError('OFE_MEMORY_SCOPE','Private career memory cannot be assigned to a customer.');
-    await this.repository.transaction(async(client)=>{
       if(data.accountId&&!(await client.query('SELECT 1 FROM accounts WHERE workspace_id=$1 AND id=$2',[this.repository.principal.workspaceId,data.accountId])).rowCount)throw new OperationError('OFE_NOT_FOUND','Account not found.',404);
       const id=data.id??randomUUID();const current=await client.query('SELECT source_type,version,purpose FROM memory_entries WHERE workspace_id=$1 AND user_id=$2 AND id=$3 FOR UPDATE',[...this.scope(),id]);
       if(current.rowCount&&(current.rows[0]?.source_type!=='manual'||current.rows[0]?.version!==data.expectedVersion||current.rows[0]?.purpose!==data.purpose))throw new OperationError('OFE_MEMORY_STALE','Source-backed facts must be edited at their source. Reload before editing a manual memory.',409);
@@ -121,7 +124,7 @@ export class MemoryService{
         VALUES($1,$2,$3,$4,$5,$6,'manual',$3,$7,$8,true)
         ON CONFLICT(workspace_id,user_id,id) DO UPDATE SET account_id=excluded.account_id,kind=excluded.kind,content=excluded.content,source_hash=excluded.source_hash,version=memory_entries.version+1,updated_at=now()
       `,[...this.scope(),id,data.purpose,data.accountId??null,data.kind,data.content,hash(data.content)]);
-    });return this.list(data.purpose,'',undefined,true);
+      return id;
   }
   async pin(id:string,version:number,pinned:boolean){
     await this.repository.transaction(async(client)=>{
