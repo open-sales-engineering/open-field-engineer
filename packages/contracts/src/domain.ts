@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {generationSummarySchema} from './generation.js';
 import {accountStatusSchema} from './index.js';
 export * from './discovery.js';
 export * from './customer-data.js';
@@ -15,6 +16,7 @@ export * from './github-work.js';
 export * from './chats.js';
 export * from './source-admission.js';
 export * from './gong.js';
+export * from './generation.js';
 import {callNoteTemplateSchema,defaultCallNoteTemplate} from './notes.js';
 
 const id = z.uuid();
@@ -250,7 +252,7 @@ export const memoryEntrySchema=z.object({
   pinned:z.boolean(),expiresAt:z.string().optional(),version:z.number().int().positive(),updatedAt:z.string(),
   excludedForCustomer:z.boolean().default(false),
 });
-export const writingProposalSchema=z.object({id,kind:z.enum(['followup-refine','style-analyze']),accountId:id.optional(),followupId:id.optional(),content:z.string().max(40_000),status:z.enum(['pending','applied','discarded']),version:z.number().int().positive(),createdAt:z.iso.datetime()});
+export const writingProposalSchema=z.object({id,kind:z.enum(['followup-refine','style-analyze']),accountId:id.optional(),followupId:id.optional(),content:z.string().max(40_000),status:z.enum(['pending','applied','discarded']),version:z.number().int().positive(),createdAt:z.iso.datetime(),sourceEvidence:generationSummarySchema.optional()});
 export const workflowKeySchema=z.enum(['chat','research','cfp-research','career-draft','weekly-impact','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','rfi-answer']);
 export const customizationSchema=z.object({
   modelTiers:z.object({fast:id.optional(),balanced:id.optional(),deep:id.optional()}).default({}),

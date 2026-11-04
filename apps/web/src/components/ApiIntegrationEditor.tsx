@@ -4,7 +4,7 @@ import {Modal} from './Modal';
 import {CredentialFields} from './CredentialFields';
 
 type Service=NonNullable<ConnectorConfig['api']>['service'];
-const services={slack:{label:'Slack',url:'https://slack.com/api'},github:{label:'GitHub',url:'https://api.github.com'},zendesk:{label:'Zendesk',url:''},salesforce:{label:'Salesforce',url:''},gong:{label:'Gong',url:''},generic:{label:'Generic JSON REST',url:''}};
+const services={slack:{label:'Slack',url:'https://slack.com/api'},github:{label:'GitHub',url:'https://api.github.com'},zendesk:{label:'Zendesk',url:''},salesforce:{label:'Salesforce',url:''},gong:{label:'Gong',url:''},statuspage:{label:'Public Statuspage',url:''},generic:{label:'Generic JSON REST',url:''}};
 const example=[{name:'read_record',description:'Read a record by its explicit ID.',method:'GET',path:'/records/{id}',readOnly:true,inputSchema:{type:'object',properties:{id:{type:'string',minLength:1,maxLength:200}},required:['id'],additionalProperties:false},bindings:[{argument:'id',location:'path',key:'id'}]}];
 
 export default function ApiIntegrationEditor({connector,service:initialService,secure,onSave,onClose}:{
@@ -14,7 +14,7 @@ export default function ApiIntegrationEditor({connector,service:initialService,s
   const [label,setLabel]=useState(connector?.label??`${services[initialService??'generic'].label} API`);
   const [url,setUrl]=useState(connector?.url??services[initialService??'generic'].url);
   const [repository,setRepository]=useState(connector?.repository??'');
-  const [authentication,setAuthentication]=useState<NonNullable<ConnectorConfig['api']>['authentication']>(connector?.api?.authentication??(initialService==='zendesk'||initialService==='gong'?'basic':'bearer'));
+  const [authentication,setAuthentication]=useState<NonNullable<ConnectorConfig['api']>['authentication']>(connector?.api?.authentication??(initialService==='statuspage'?'none':initialService==='zendesk'||initialService==='gong'?'basic':'bearer'));
   const [username,setUsername]=useState(connector?.api?.username??'');
   const [headerName,setHeaderName]=useState(connector?.api?.headerName??'X-API-Key');
   const [keyMode,setKeyMode]=useState<ConnectorConfig['keyMode']>(connector?.keyMode??'stored');
@@ -43,9 +43,10 @@ export default function ApiIntegrationEditor({connector,service:initialService,s
       {error&&<p className="form-error" role="alert">{error}</p>}
       <p className="help">API and MCP connections coexist. Pair equivalent operations on an MCP connection to prefer API automatically. Every call still requires approval of the actual transport and request. API errors never trigger a second MCP attempt.</p>
       <div className="form-row"><label>API service<select value={service} disabled={busy} onChange={event=>{
-        const next=apiSettingsSchema.shape.service.parse(event.target.value);setService(next);setUrl(services[next].url);setLabel(`${services[next].label} API`);setAuthentication(next==='zendesk'||next==='gong'?'basic':'bearer');
+        const next=apiSettingsSchema.shape.service.parse(event.target.value);setService(next);setUrl(services[next].url);setLabel(`${services[next].label} API`);setAuthentication(next==='statuspage'?'none':next==='zendesk'||next==='gong'?'basic':'bearer');
       }}>{Object.entries(services).map(([id,value])=><option value={id} key={id}>{value.label}</option>)}</select></label><label>Display name<input value={label} onChange={event=>setLabel(event.target.value)} required maxLength={200} disabled={busy}/></label></div>
       <label>API base URL<input type="url" required value={url} onChange={event=>setUrl(event.target.value)} disabled={busy} placeholder={service==='zendesk'?'https://your-team.zendesk.com':'https://api.your-service.example/v1'}/></label>
+      {service==='statuspage'&&<p className="help">Use the actual public status-page origin, without an extra API path, query, fragment or private/admin credential. Native incident policies are configured separately in Source discovery; generic tool calls still require exact approval.</p>}
       {service==='salesforce'&&<label>Instance REST API version<input required value={version} onChange={event=>setVersion(event.target.value)} placeholder="v66.0" pattern="v[1-9][0-9]{1,2}[.]0"/><span className="help">Use your instance origin as the base URL and its supported REST version. Native identity, fixed account/opportunity/team query grammar and observed role choices are used; no organization-specific fields or role recipes are seeded.</span></label>}
       {service==='github'&&<label>Repository<input required value={repository} onChange={event=>setRepository(event.target.value)} disabled={busy} placeholder="your-org/your-repo"/><span className="help">Native GitHub operations remain bound to this repository. No organization or repository is preconfigured.</span></label>}
       <label>API authentication<select value={authentication} onChange={event=>setAuthentication(apiSettingsSchema.shape.authentication.parse(event.target.value))} disabled={busy}><option value="bearer">Bearer / OAuth access token</option><option value="basic">Basic / Zendesk API token</option><option value="header">Dedicated API-key header</option><option value="none">No authentication</option></select></label>

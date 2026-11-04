@@ -17,6 +17,11 @@ function operation(name:string,description:string,method:ApiOperation['method'],
 export function apiCatalog(config:ConnectorConfig):ApiOperation[]{
   if(config.kind!=='api'||!config.api)throw new OperationError('OFE_API_CONFIG','Select an API connection.');
   if(config.api.service==='generic')return config.api.operations??[];
+  if(config.api.service==='statuspage')return[
+    operation('list_components','Read explicitly public native Statuspage component identities.','GET','/api/v2/components.json',{},[]),
+    operation('recent_incidents','Read the fifty most recent native public page incidents. Older history remains unknown.','GET','/api/v2/incidents.json',{},[]),
+    operation('unresolved_incidents','Read native unresolved public incidents. No authentication or external writes.','GET','/api/v2/incidents/unresolved.json',{},[]),
+  ];
   if(config.api.service==='slack')return[
     operation('search_messages','Slack message search. Requires a user token with search:read. One result page; native API, not MCP.','GET','/search.messages',{query:text,count:limit,page:{...page,maximum:100},cursor,sort:{enum:['score','timestamp']},sort_dir:{enum:['asc','desc']}},['query']),
     operation('search_context','Slack real-time context search for an app with Slack AI features and the appropriate search scopes. No legacy/MCP retry on failure.','POST','/assistant.search.context',{query:text,limit:{...limit,maximum:20},cursor,context_channel_id:text,channel_types:{type:'array',items:{enum:['public_channel','private_channel','im','mpim']},maxItems:4},content_types:{type:'array',items:{enum:['messages','files','channels','users']},maxItems:4}},['query'],{},undefined,true),

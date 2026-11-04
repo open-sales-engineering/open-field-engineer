@@ -77,6 +77,7 @@ export function normalizeDiscoveryRecords(profile:Pick<DiscoveryProfileInput,'pu
       if(['inbox','chat-request'].includes(profile.purpose)&&!accounts.some(account=>accountIds.includes(account.id)&&account.emailDomains?.includes(requester.split('@')[1]!)))continue;
     }
     if(['transcript','call-intelligence','career-evidence'].includes(profile.purpose)&&content.trim().length<12)throw new OperationError('OFE_SOURCE_EVIDENCE','This source must return meaningful observed text, not an empty result.',502);
+    if(profile.purpose==='prep-context'&&(content.trim().length<12||field('public')!==true||field('private')===true||field('isDirect')===true||field('copied')===true))throw new OperationError('OFE_GENERATION_PRIVATE','Preparation sources require meaningful original, explicitly non-private/non-direct evidence. Unknown privacy and copies are not shareable defaults.',403);
     if(profile.purpose==='meeting'&&(!field('end')||!participants.length))throw new OperationError('OFE_MEETING_EVIDENCE','Meeting inventory requires an observed end time and participants.',502);
     if(profile.purpose==='release-contact'){
       const url=z.url().parse(field('url'));const parsed=URL.parse(url);
@@ -90,7 +91,7 @@ export function normalizeDiscoveryRecords(profile:Pick<DiscoveryProfileInput,'pu
     const record=discoveryRecordSchema.parse({
       sourceId,title,content,occurredAt,participants,requester,accountIds:commercial&&account?[account.id]:accountIds,
       end:field('end'),url:field('url'),meetingId:field('meetingId'),commercial,
-      owner:field('owner'),dependencies:field('dependencies'),public:profile.purpose==='release-contact'?true:undefined,
+      owner:field('owner'),dependencies:field('dependencies'),public:['release-contact','prep-context'].includes(profile.purpose)?true:undefined,
       rankScore:profile.purpose==='release-contact'?(releaseTitle.toLowerCase().match(/[a-z0-9]{3,}/g)??[]).filter(term=>!['the','and','for','with','release','preview','public','private','available'].includes(term)).reduce((score,term)=>score+(`${title} ${content}`.toLowerCase().includes(term)?1:0),0):undefined,
     });
     if(record.end&&Date.parse(record.end)<=Date.parse(record.occurredAt))throw new OperationError('OFE_MEETING_RANGE','The meeting end must follow its start.',502);
@@ -138,8 +139,9 @@ export class DiscoveryService{
     if(!profile||profile.version!==request.discovery.expectedVersion)throw new OperationError('OFE_SOURCE_STALE','The source profile changed. Reload before scanning.',409);
     const config=await this.repository.getConnector(profile.connectorId);
     if(!config?.enabled||!config.allowedTools.includes(profile.toolName))throw new OperationError('OFE_SOURCE_TOOL','The source connection or reviewed operation is unavailable.',409);
-    const saved=await this.repository.transaction(async client=>(await client.query('SELECT body FROM discovery_profiles WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,profile.id])).rows[0]);
+    const saved=await this.repository.transaction(async client=>(await client.query('SELECT body,incarnation FROM discovery_profiles WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,profile.id])).rows[0]);
     if(saved?.body.targetHash!==hash(config))throw new OperationError('OFE_SOURCE_TARGET','This connection changed after source review. Review and save the source against its current target before scanning.',409);
+    const secret=await this.repository.transaction(async client=>(await client.query("SELECT ciphertext FROM credentials WHERE workspace_id=$1 AND user_id=$2 AND owner_id=$3 AND slot='api-key'",[this.repository.principal.workspaceId,this.repository.principal.user.id,config.id])).rows[0]);
     const workspace=await this.repository.snapshot();
     const account=workspace.accounts.find(row=>row.id===profile.accountId);
     const call=workspace.engagements.find(row=>row.id===profile.callId);
@@ -152,18 +154,32 @@ export class DiscoveryService{
       if(value===undefined)throw new OperationError('OFE_SOURCE_BINDING',`The saved ${binding} binding is unavailable. No source call was made.`,409);
       args[key]=value;
     }
-    return{profile,config,account,accounts:workspace.accounts,call,args,window,accountHash:account?hash(account):undefined,releaseHash:release?hash(release):undefined,releaseTitle:release?z.string().parse(release.body.title):''};
+    return{profile,profileGeneration:z.uuid().parse(saved.incarnation),credentialHash:hash(secret?.ciphertext??config.keyMode),config,account,accounts:workspace.accounts,call,args,window,accountHash:account?hash(account):undefined,releaseHash:release?hash(release):undefined,releaseTitle:release?z.string().parse(release.body.title):''};
+  }
+  async read(request:RunRequest,context:Awaited<ReturnType<DiscoveryService['prepare']>>,signal:AbortSignal,approve:(tool:ExposedTool,args:Record<string,unknown>,signal:AbortSignal)=>Promise<void>){
+    const session=await openExternalTools([{...context.config,allowedTools:[context.profile.toolName]}],new CredentialResolver(this.repository),signal);
+    try{
+      const selected=session.tools[0];if(!selected)throw new OperationError('OFE_SOURCE_TOOL','The saved discovery operation is unavailable.',409);
+      const{tool,argumentsValue}=await resolveInvocation(selected,context.args,signal);
+      if(!tool.readOnlyHint)throw new OperationError('OFE_SOURCE_READ','The live resolved source operation is not declared read-only.',403);
+      await approve(tool,argumentsValue,signal);
+      const current=await this.prepare(request);
+      if(!isDeepStrictEqual(current.profile,context.profile)||current.profileGeneration!==context.profileGeneration||current.credentialHash!==context.credentialHash||current.accountHash!==context.accountHash||current.releaseHash!==context.releaseHash)throw new OperationError('OFE_SOURCE_STALE','The source or original credential changed while approval was pending.',409);
+      signal.throwIfAborted();const output=await tool.execute(argumentsValue,signal);
+      if(Buffer.byteLength(output)>500_000)throw new OperationError('OFE_SOURCE_LIMIT','The source response exceeded 500 KB. Narrow its window.',413);
+      signal.throwIfAborted();return output;
+    }finally{await session.close();}
   }
   async complete(request:RunRequest,context:Awaited<ReturnType<DiscoveryService['prepare']>>,output:string){
     let parsed:unknown;try{parsed=JSON.parse(output);}catch{throw new OperationError('OFE_SOURCE_JSON','The discovery source did not return structured JSON. No candidates were saved.',502);}
     const records=normalizeDiscoveryRecords(context.profile,parsed,context.accounts,context.window,this.repository.principal.user.email,context.releaseTitle);
     const current=await this.prepare(request);
-    if(!sameConfigurationTarget(current.config,context.config)||!isDeepStrictEqual(current.profile,context.profile)||current.accountHash!==context.accountHash||current.releaseHash!==context.releaseHash)throw new OperationError('OFE_SOURCE_STALE','The source target, customer or release changed during discovery.',409);
+    if(!sameConfigurationTarget(current.config,context.config)||!isDeepStrictEqual(current.profile,context.profile)||current.profileGeneration!==context.profileGeneration||current.credentialHash!==context.credentialHash||current.accountHash!==context.accountHash||current.releaseHash!==context.releaseHash)throw new OperationError('OFE_SOURCE_STALE','The source target, credential, customer or release changed during discovery.',409);
     await this.repository.transaction(async client=>{
       const job=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND status='running' AND cancellation_requested=false AND lease_expires_at>now() FOR UPDATE",[this.repository.principal.workspaceId,this.repository.principal.user.id,request.runId]);
       if(!job.rowCount)throw new OperationError('OFE_CANCELLED','The discovery task was cancelled. No candidates were saved.',409);
-      const profile=await client.query('SELECT version FROM discovery_profiles WHERE workspace_id=$1 AND user_id=$2 AND id=$3 FOR SHARE',[this.repository.principal.workspaceId,this.repository.principal.user.id,context.profile.id]);
-      if(profile.rows[0]?.version!==context.profile.version)throw new OperationError('OFE_SOURCE_STALE','The source changed before candidate persistence.',409);
+      const profile=await client.query('SELECT version,incarnation FROM discovery_profiles WHERE workspace_id=$1 AND user_id=$2 AND id=$3 FOR SHARE',[this.repository.principal.workspaceId,this.repository.principal.user.id,context.profile.id]);
+      if(profile.rows[0]?.version!==context.profile.version||profile.rows[0]?.incarnation!==context.profileGeneration)throw new OperationError('OFE_SOURCE_STALE','The source changed before candidate persistence.',409);
       for(const record of records)await client.query(`INSERT INTO discovery_candidates(workspace_id,user_id,id,profile_id,source_id,body) VALUES($1,$2,$3,$4,$5,$6)
         ON CONFLICT(workspace_id,user_id,profile_id,source_id) DO UPDATE SET body=excluded.body,status='pending',version=discovery_candidates.version+1,target_id=NULL
         WHERE excluded.body->>'purpose' IN ('release-contact','service-catalog','crm-commercial') AND discovery_candidates.body->>'fingerprint' IS DISTINCT FROM excluded.body->>'fingerprint'`,
@@ -182,6 +198,7 @@ export class DiscoveryService{
       const profile=discoveryProfileSchema.parse({...row.profile,version:row.profile_version});
       let targetId:string|undefined;
       if(decision.action==='apply'){
+        if(profile.purpose==='prep-context')throw new OperationError('OFE_GENERATION_SCOPE','Use this preparation source inside a separately confirmed call-preparation or follow-up drafting run. It is not a call/transcript import.',403);
         const target=await client.query('SELECT body FROM configurations WHERE workspace_id=$1 AND user_id=$2 AND id=$3 FOR SHARE',[this.repository.principal.workspaceId,this.repository.principal.user.id,profile.connectorId]);
         if(!target.rowCount||hash(connectorConfigSchema.parse(target.rows[0]?.body))!==row.profile.targetHash)throw new OperationError('OFE_SOURCE_TARGET','The source connection changed since review. Review and scan its current target.',409);
         let account:Account|undefined;
@@ -246,18 +263,7 @@ export class DiscoveryRunner{
     const context=await this.service.prepare(request);
     const signal=AbortSignal.any([this.controller.signal,AbortSignal.timeout(300_000)]);
     await this.emit({runId:request.runId,type:'progress',message:`Reading the bounded ${context.profile.purpose} source...`});
-    const session=await openExternalTools([{...context.config,allowedTools:[context.profile.toolName]}],new CredentialResolver(this.service.repository),signal);
-    let output:string;
-    try{
-      const selected=session.tools[0];if(!selected)throw new OperationError('OFE_SOURCE_TOOL','The saved discovery operation is unavailable.',409);
-      const{tool,argumentsValue}=await resolveInvocation(selected,context.args,signal);
-      if(!tool.readOnlyHint)throw new OperationError('OFE_SOURCE_READ','The live resolved source operation is not declared read-only.',403);
-      await this.approve(tool,argumentsValue,signal);
-      const current=await this.service.prepare(request);
-      if(!isDeepStrictEqual(current.profile,context.profile)||current.accountHash!==context.accountHash||current.releaseHash!==context.releaseHash)throw new OperationError('OFE_SOURCE_STALE','The source changed while approval was pending.',409);
-      signal.throwIfAborted();output=await tool.execute(argumentsValue,signal);
-      if(Buffer.byteLength(output)>500_000)throw new OperationError('OFE_SOURCE_LIMIT','The source response exceeded 500 KB. Narrow its window.',413);
-    }finally{await session.close();}
+    const output=await this.service.read(request,context,signal,this.approve);
     signal.throwIfAborted();await this.service.complete(request,context,output);
   }
 }

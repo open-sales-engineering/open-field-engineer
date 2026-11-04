@@ -32,6 +32,7 @@ import {NoteIngestionService,NoteIngestionRunner} from './note-ingestion.js';
 import {GitHubWorkService,GitHubWorkRunner} from './github-work.js';
 import {ChatSourceService,ChatSourceRunner} from './chats.js';
 import {GongService,GongRunner} from './gong.js';
+import {GenerationService} from './generation.js';
 
 const jobRowSchema = z.object({
   id: z.uuid(), kind: z.string(), status: jobStatusSchema,
@@ -86,6 +87,7 @@ export class JobService {
   }
   async validate(repository:WorkspaceRepository,input:unknown):Promise<RunRequest>{
     const request = runRequestSchema.parse(input);
+    if(request.generationSources&&!['call-prep','followup-refine'].includes(request.workflow??''))throw new OperationError('OFE_GENERATION_SCOPE','External drafting evidence is not general Chat, extraction or style-analysis authority.',403);
     if((request.workflow==='chat'||request.workflow==='research')&&!request.accountId&&!request.playbookId){
       const existing=await repository.getThread(request.threadId);
       if(careerIntent(request.prompt)||existing?.purpose==='career'){
@@ -102,7 +104,10 @@ export class JobService {
     else if(request.workflow==='career-gather'){const context=await new CareerEvidenceService(repository).prepare(request);request.connectorIds=[...new Set(context.profiles.map(profile=>profile.context.config.id))];}
     else if(request.workflow==='weekly-impact')await new CareerService(repository).weeklyContext(request);
     else if(request.workflow==='rfi-answer'){requireWrite(repository.principal);await new RfiService(repository).context(request);}
-    else if(request.workflow==='followup-refine'||request.workflow==='style-analyze')await new WritingService(repository).context(request);
+    else if(request.workflow==='followup-refine'||request.workflow==='style-analyze'){
+      const context=await new WritingService(repository).context(request);
+      if(request.generationSources&&context.account)request.connectorIds=(await new GenerationService(repository).prepare(request,context.account,context.callId)).connectorIds;
+    }
     else if(request.workflow==='release-summarize'||request.workflow==='release-refresh')await new ReleaseService(repository).validate(request);
     else if(request.workflow==='vault-sync'){requireWrite(repository.principal);if(request.accountId||request.connectorIds.length)throw new OperationError('OFE_VAULT_SCOPE','Vault synchronization uses only the authorized shared workspace folder.');}
     else if(request.workflow==='note-scan')await new NoteIngestionService(repository).validate(request);
@@ -125,7 +130,8 @@ export class JobService {
       if(request.workflow==='zendesk-tickets')request.connectorIds=[context.config.id];
     }
     else if(request.workflow==='call-prep'||request.workflow==='followup-extract'||request.workflow==='feedback-extract'){
-      requireWrite(repository.principal);await new CallService(repository).context(request);
+      requireWrite(repository.principal);const context=await new CallService(repository).context(request);
+      if(request.generationSources)request.connectorIds=(await new GenerationService(repository).prepare(request,context.account,context.call.id)).connectorIds;
     }
     else requireWrite(repository.principal);
     if(!direct&&(!request.providerId||!await repository.getProvider(request.providerId)))throw new OperationError('OFE_NOT_FOUND','Provider not found.',404);
@@ -201,9 +207,9 @@ export class JobService {
       case 'career-draft':case 'weekly-impact':return new CareerRunner(new CareerService(repository),request,emit);
       case 'career-gather':return new CareerEvidenceRunner(new CareerEvidenceService(repository),request,emit,approve);
       case 'crm-enrich':case 'mcp-tool':case 'zendesk-tickets':return new IntegrationRunner(new IntegrationWorkflowService(repository),request,emit,approve);
-      case 'call-prep':case 'followup-extract':case 'feedback-extract':return new CallRunner(new CallService(repository),request,emit);
+      case 'call-prep':case 'followup-extract':case 'feedback-extract':return new CallRunner(new CallService(repository),request,emit,approve);
       case 'rfi-answer':return new RfiRunner(new RfiService(repository),request,emit);
-      case 'followup-refine':case 'style-analyze':return new WritingRunner(new WritingService(repository),request,emit);
+      case 'followup-refine':case 'style-analyze':return new WritingRunner(new WritingService(repository),request,emit,approve);
       case 'release-summarize':case 'release-refresh':return new ReleaseRunner(new ReleaseService(repository),request,emit);
       case 'vault-sync':return new VaultRunner(new VaultService(repository),emit);
       case 'note-scan':return new NoteIngestionRunner(new NoteIngestionService(repository),request,emit);

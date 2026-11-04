@@ -37,6 +37,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 - [Native Slack/Teams request discovery and private triage](docs/native-chats.md)
 - [Durable multi-source reminder admission and diagnostics](docs/source-admission.md)
 - [Native commercially scoped recorded-call recovery and scouting](docs/native-recorded-calls.md)
+- [External drafting evidence and public service incidents](docs/generation-sources.md)
 - [Reflection writing and scoped memory](docs/career-memory.md)
 - [Portable workflow skills and private legacy memory review](docs/portable-workflows-memory.md)
 - [Customer catalogs, CSV imports and workbooks](docs/customer-data.md)

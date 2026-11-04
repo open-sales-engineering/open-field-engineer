@@ -1,6 +1,6 @@
 import {z} from 'zod';
 
-export const discoveryPurposeSchema=z.enum(['meeting','transcript','inbox','chat-request','reminder','issue-work','career-evidence','call-intelligence','crm-commercial','release-contact','service-catalog']);
+export const discoveryPurposeSchema=z.enum(['meeting','transcript','inbox','chat-request','reminder','issue-work','career-evidence','call-intelligence','prep-context','crm-commercial','release-contact','service-catalog']);
 const field=z.string().max(500).refine(value=>!value||value.split('.').length<=20&&value.split('.').every(part=>/^(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+)$/.test(part)&&!['__proto__','prototype','constructor'].includes(part)),'Use a bounded dot-separated source field path.');
 const argument=z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,99}$/).refine(value=>!['__proto__','prototype','constructor'].includes(value));
 export const discoveryProfileInputSchema=z.object({
@@ -16,7 +16,7 @@ export const discoveryProfileInputSchema=z.object({
     public:field.optional(),private:field.optional(),isDirect:field.optional(),isChannel:field.optional(),channelType:field.optional(),owner:field.optional(),dependencies:field.optional(),
   }).strict(),
 }).strict().superRefine((value,context)=>{
-  if(['crm-commercial','call-intelligence'].includes(value.purpose)&&!value.accountId)context.addIssue({code:'custom',path:['accountId'],message:'This source requires one pinned customer.'});
+  if(['crm-commercial','call-intelligence','prep-context'].includes(value.purpose)&&!value.accountId)context.addIssue({code:'custom',path:['accountId'],message:'This source requires one pinned customer.'});
   if(value.purpose==='transcript'&&!value.callId)context.addIssue({code:'custom',path:['callId'],message:'Targeted recovery requires one saved call.'});
   if(['release-contact','service-catalog'].includes(value.purpose)&&!value.releaseId)context.addIssue({code:'custom',path:['releaseId'],message:'Choose the release to enrich.'});
   if(Object.keys(value.bindings).some(key=>Object.hasOwn(value.extraArguments,key)))context.addIssue({code:'custom',path:['bindings'],message:'A derived argument cannot also be supplied manually.'});

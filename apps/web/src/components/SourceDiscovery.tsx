@@ -12,6 +12,7 @@ const Mailboxes=lazy(()=>import('./Mailboxes'));
 const NativeChats=lazy(()=>import('./NativeChats'));
 const SourceAdmission=lazy(()=>import('./SourceAdmission'));
 const GongWorkspace=lazy(()=>import('./GongWorkspace'));
+const IncidentPolicies=lazy(()=>import('./IncidentPolicies'));
 export default function SourceDiscovery({state,onChange}:{state:AppState;onChange(state:AppState):void}){
   const [data,setData]=useState<State>({profiles:[],candidates:[]});
   const [editing,setEditing]=useState<DiscoveryProfile|null>();
@@ -57,6 +58,7 @@ export default function SourceDiscovery({state,onChange}:{state:AppState;onChang
     if(result.ok){setData(result.value);const next=await client.load();if(next.ok)onChange(next.value);else setError(next.error.message);}else setError(result.error.message);
   }
   return <div className="settings-stack">
+    <Suspense fallback={<p role="status">Loading public incident policies...</p>}><IncidentPolicies key={state.workspaceId} state={state}/></Suspense>
     <Suspense fallback={<p role="status">Loading multi-source admission...</p>}><SourceAdmission key={state.workspaceId} readonly={state.role==='viewer'} onRefresh={()=>{setSourceRefresh(current=>current+1);void reload();}}/></Suspense>
     <Suspense fallback={<p role="status">Loading native mailbox sources...</p>}><Mailboxes key={`${state.workspaceId}:${sourceRefresh}`} state={state} onChange={onChange}/></Suspense>
     <Suspense fallback={<p role="status">Loading native chat sources...</p>}><NativeChats key={`${state.workspaceId}:${sourceRefresh}`} state={state} onChange={onChange}/></Suspense>
@@ -70,7 +72,7 @@ export default function SourceDiscovery({state,onChange}:{state:AppState;onChang
       {['release-contact','service-catalog'].includes(candidate.purpose)&&<pre>{JSON.stringify({owner:candidate.record.owner,dependencies:candidate.record.dependencies,url:candidate.record.url,public:candidate.record.public,rankScore:candidate.record.rankScore},null,2)}</pre>}
       {candidate.record.accountIds.length>0&&<label>Observed customer<select value={customers[candidate.id]??(candidate.record.accountIds.length===1?candidate.record.accountIds[0]:'')} onChange={event=>setCustomers(current=>({...current,[candidate.id]:event.target.value}))}><option value="">Choose an observed customer</option>{candidate.record.accountIds.map(id=><option key={id} value={id}>{state.workspace.accounts.find(account=>account.id===id)?.name??'Customer no longer available'}</option>)}</select></label>}
       {candidate.purpose==='meeting'&&<label className="check-label"><input type="checkbox" checked={sameDay[candidate.id]??false} onChange={event=>setSameDay(current=>({...current,[candidate.id]:event.target.checked}))}/>Allow a separate call if this customer already has a same-day call</label>}
-      <button type="button" className="button" disabled={busy||state.role==='viewer'} onClick={()=>{void review(candidate,'apply');}}>Apply reviewed {candidate.purpose} suggestion</button>
+      {candidate.purpose==='prep-context'?<p className="help">This is a preparation source preview, not a call/transcript import. Select its reviewed profile in the external evidence controls of a call-preparation or follow-up drafting run.</p>:<button type="button" className="button" disabled={busy||state.role==='viewer'} onClick={()=>{void review(candidate,'apply');}}>Apply reviewed {candidate.purpose} suggestion</button>}
     </div></section>)}
     {!data.profiles.length&&<p className="muted">Configure an API or MCP source, discover its read-only catalog and review a source mapping. No source is silently enabled or populated with sample data.</p>}
     {editing!==undefined&&<Modal title="Review source discovery profile" onClose={()=>setEditing(undefined)} busy={busy} wide><form className="form-stack" onSubmit={event=>{void save(event);}}>

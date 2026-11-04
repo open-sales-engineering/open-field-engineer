@@ -134,6 +134,16 @@ Shared attachment is explicit or separately opted in. Source generations, curren
 record versions and exact credentials fence both reads and commits. See
 [native recorded calls](native-recorded-calls.md).
 
+Dedicated preparation/follow-up generators can acquire separately labeled,
+customer-bound external evidence under an explicit per-run shared-context
+confirmation. Reviewed profiles preserve exact API/MCP approvals; native
+recordings retain positive commercial/participant proof. Native public incident
+policies use fixed unauthenticated component/incident reads and identify possible
+service/time overlap, never customer impact. Private Career/inbox/DM caches are
+not implicitly reused. Source incarnations, saved facts and original credentials
+guard publication and later proposal application. See
+[generation sources](generation-sources.md).
+
 Provider/MCP/calendar credentials use context-bound AES-256-GCM. The 32-byte
 server master key is not stored in PostgreSQL or sent to the client. AAD binds
 ciphertext to workspace, user, configuration and credential slot. Arbitrary

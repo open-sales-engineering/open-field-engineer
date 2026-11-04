@@ -58,6 +58,8 @@ import {GitHubWorkService} from './github-work.js';
 import {ChatSourceService} from './chats.js';
 import {SourceAdmissionService} from './source-admission.js';
 import {GongService} from './gong.js';
+import {IncidentService} from './incidents.js';
+import {GenerationService} from './generation.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -436,6 +438,9 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('post','/api/v1/calendars/actions/:id/confirmations',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).confirm(idSchema.parse(request.params.id))));
   route('get','/api/v1/calls/:id/transcripts',async(request,response)=>json(response,await new CallService(await repository(request)).transcripts(idSchema.parse(request.params.id))));
   route('get','/api/v1/gong',async(request,response)=>json(response,await new GongService(await repository(request)).list()));
+  route('get','/api/v1/generation-sources',async(request,response)=>json(response,await new GenerationService(await repository(request)).catalog()));
+  route('post','/api/v1/incident-sources',async(request,response)=>json(response,await new IncidentService(await repository(request,true)).save(request.body),201));
+  route('delete','/api/v1/incident-sources/:id',async(request,response)=>json(response,await new IncidentService(await repository(request,true)).remove(idSchema.parse(request.params.id),request.body)));
   route('post','/api/v1/gong/sources',async(request,response)=>{
     const repo=await repository(request,true),result=await new GongService(repo).save(request.body),id=z.uuid().parse(request.body.connectorId),source=result.sources.find(source=>source.connectorId===id);
     if(source?.settings.automaticScout)await gongSchedule(repo,source.id);return json(response,result,201);

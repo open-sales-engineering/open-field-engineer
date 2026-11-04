@@ -4,6 +4,11 @@ Follow-ups combine full-text and lifecycle filters. Refinement includes the
 current edited answer, original source request and bounded work/customer memory.
 It creates an owner-private proposal; a changed follow-up version blocks apply.
 No communications are sent.
+Optional [external drafting sources](generation-sources.md) are acquired under a
+separate exact selection and shared-context confirmation. Historical recordings,
+public incident candidates and saved facts remain separately labeled. Source
+incarnations, credentials and current account scope are rechecked before a
+private proposal can be applied.
 Feedback issue associations can be edited explicitly with HTTP(S) validation.
 Tentative trend grouping requires at least two distinct customers with the same
 normalized title/type and retains source item identities; it is not a verified

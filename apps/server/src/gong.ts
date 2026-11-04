@@ -74,6 +74,32 @@ export class GongService{
     }else if(request.accountId)throw new OperationError('OFE_GONG_SCOPE','Scouting derives its own owned saved-call scope, not a customer override.');
     return{...context,request,call,account};
   }
+  async accountContext(request:RunRequest,window:{start:string;end:string},signal:AbortSignal){
+    const context=await this.prepare(request);
+    if(context.input.mode!=='account-context'||!context.account)throw new OperationError('OFE_GONG_SCOPE','Historical generation evidence requires one exact current customer, never a substitute meeting transcript.');
+    const read=this.reader(context,signal,request.runId),user=await this.self(context,read),native=await this.details(context,user,read),eligible:Native[]=[];
+    for(const entry of native){
+      if(Date.parse(entry.metaData.started)<Date.parse(window.start)||Date.parse(entry.metaData.started)>=Date.parse(window.end))continue;
+      try{qualifyGongCall(entry,context.source.settings,user,context.account);eligible.push(entry);}
+      catch(error){if(error instanceof OperationError&&['OFE_GONG_PRIVATE','OFE_GONG_HOST','OFE_GONG_ACCOUNT','OFE_GONG_PARTICIPANT','OFE_GONG_MEETING'].includes(error.code))continue;throw error;}
+    }
+    const selected=eligible.toSorted((a,b)=>Date.parse(b.metaData.started)-Date.parse(a.metaData.started)).slice(0,context.source.settings.maxCalls),records=[];
+    for(const entry of selected){const text=await this.transcript(read,entry),proof=qualifyGongCall(entry,context.source.settings,user,context.account);records.push({remoteCallId:entry.metaData.id,title:entry.metaData.title,url:entry.metaData.url,started:entry.metaData.started,content:text.content,unknownSpeakers:text.unknownSpeakers,customerEmails:proof.customerEmails,crmAccountId:proof.crmId,nativeHash:hash(entry),scope:'Historical account recording, not the selected meeting or evidence of a new request/commitment.'});}
+    if(hash(await this.self(context,read))!==hash(user))throw new OperationError('OFE_GONG_IDENTITY','Native trusted identity changed during account evidence acquisition.',409);
+    await this.repository.transaction(client=>this.currentWith(client,context,context.account!,undefined,request.runId));signal.throwIfAborted();
+    return{context,records,coverage:`${context.source.label}: ${records.length} complete non-private, commercially qualified, actually attended account recordings. At most ${context.source.settings.maxCalls} of ${eligible.length} eligible calls and ${context.source.settings.metadataPages} metadata page(s), within the source's own ${context.source.settings.lookbackDays}-day lookback and the selected generation window. Historical recordings are separate context, not another meeting transcript or permission to invent current commitments.`};
+  }
+  async recheckGenerationSource(input:{sourceId:string;sourceGeneration:string;expectedVersion:number;configHash:string;credentialHash:string;account:Account;proofs:{remoteCallId:string;nativeHash:string}[]},signal:AbortSignal){
+    const id=randomUUID(),context=await this.prepare({runId:id,threadId:id,prompt:'Recheck the original native recording scope before sharing a generated draft.',connectorIds:[],accountId:input.account.id,gong:{sourceId:input.sourceId,sourceGeneration:input.sourceGeneration,expectedVersion:input.expectedVersion,mode:'account-context',accountId:input.account.id,expectedAccountUpdatedAt:input.account.updatedAt,importTranscript:false}});
+    if(context.configHash!==input.configHash||context.credentialHash!==input.credentialHash)throw new OperationError('OFE_GONG_STALE','The original native credential/target changed after generation. Reacquire before sharing.',409);
+    const read=this.reader(context,signal),user=await this.self(context,read);
+    for(const proof of input.proofs){
+      const current=await this.details(context,user,read,undefined,proof.remoteCallId);
+      if(current.length!==1||hash(current[0])!==proof.nativeHash)throw new OperationError('OFE_GONG_STALE','A native recording became unavailable, private or changed its customer/participant scope. Reacquire before sharing.',409);
+      qualifyGongCall(current[0]!,context.source.settings,user,input.account);
+    }
+    if(hash(await this.self(context,read))!==hash(user))throw new OperationError('OFE_GONG_IDENTITY','Native trusted identity changed during sharing verification.',409);
+  }
   private async liveWith(client:PoolClient,context:Context,jobId?:string){
     const current=await this.contextWith(client,context.input);
     if(current.configHash!==context.configHash||current.credentialHash!==context.credentialHash||hash(current.source.settings)!==hash(context.source.settings))throw new OperationError('OFE_GONG_STALE','The original native source binding changed.',409);

@@ -29,6 +29,7 @@ malformed reply or denied approval is an explicit failure, not an empty success.
 | Reminder / issue work | Original actionable evidence explicitly addressed to the current user. Applying creates a private reminder; deliberately deleted sources stay suppressed. |
 | Career evidence | Meaningful original text. Explicit application imports only into the owner's private evidence library, never customer or general research context. |
 | Commercial | A verified CRM identity on the same connection and exact account-parent proof for every returned opportunity. Applying stores observed seats, tier, segment and a verification snapshot. |
+| Preparation context | Original dated text, participants, explicit non-private/non-direct classification and one customer scope. This is gathered directly inside a separately confirmed preparation/refinement run, not applied as a fake call/transcript import. |
 
 Ambiguous customer matches require an explicit choice from observed candidates.
 Changed or deleted customers block stale application. Suggestions are
@@ -48,3 +49,7 @@ use read-time observations rather than excluding old but current catalog records
 A source profile does not certify native provider permissions, complete pagination, automatic
 transcript scouting, mailbox drafting or unattended read approvals. Those
 capabilities are tracked separately in the coverage inventory.
+
+Dedicated [generation source plans](generation-sources.md) acquire reviewed
+preparation profiles, native qualified historical recordings and native public
+service incidents while preserving each source's actual admission boundaries.

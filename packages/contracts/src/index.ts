@@ -10,6 +10,7 @@ import {noteScanRequestSchema} from './notes.js';
 import {githubWorkRequestSchema} from './github-work.js';
 import {chatScanRequestSchema} from './chats.js';
 import {gongReadRequestSchema} from './gong.js';
+import {generationSourcesSchema} from './generation.js';
 
 export const idSchema = z.uuid();
 const shortText = z.string().trim().min(1).max(200);
@@ -191,7 +192,7 @@ export const apiOperationSchema=z.object({
 }).strict().refine(value=>!value.readOnly||value.method==='GET'||value.method==='POST','Only GET or an explicitly declared read-only POST can be read-only.');
 export type ApiOperation=z.infer<typeof apiOperationSchema>;
 export const apiSettingsSchema=z.object({
-  service:z.enum(['generic','slack','github','zendesk','salesforce','gong']),
+  service:z.enum(['generic','slack','github','zendesk','salesforce','gong','statuspage']),
   authentication:z.enum(['none','bearer','basic','header']),
   username:z.string().max(500).optional(),
   headerName:z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,99}$/).optional(),
@@ -205,6 +206,7 @@ export const apiSettingsSchema=z.object({
   if(value.service!=='generic'&&value.operations?.length)context.addIssue({code:'custom',path:['operations'],message:'Built-in services use their native operation catalog. Choose Generic REST for custom definitions.'});
   if(value.service==='salesforce'&&!value.version)context.addIssue({code:'custom',path:['version'],message:'Enter the Salesforce REST API version supported by your instance, such as v66.0.'});
   if(value.service!=='salesforce'&&value.version)context.addIssue({code:'custom',path:['version'],message:'An instance API version belongs to the Salesforce service.'});
+  if(value.service==='statuspage'&&value.authentication!=='none')context.addIssue({code:'custom',path:['authentication'],message:'The public incident API does not accept a credential. Never send private/admin API keys to a public page.'});
 });
 export const apiAlternativeSchema=z.object({
   connectorId:idSchema,toolName:z.string().min(1).max(200),
@@ -302,6 +304,7 @@ export const runRequestSchema = z.object({
   chatSource:chatScanRequestSchema.optional(),
   sourceBatch:z.object({id:idSchema,entryId:idSchema}).strict().optional(),
   gong:gongReadRequestSchema.optional(),
+  generationSources:generationSourcesSchema.optional(),
 });
 export type RunRequest = z.infer<typeof runRequestSchema>;
 
