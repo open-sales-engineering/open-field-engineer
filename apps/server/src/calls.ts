@@ -50,6 +50,17 @@ export class CallService{
   async feedback(){
     return this.repository.transaction(async(client)=>(await client.query('SELECT * FROM customer_feedback WHERE workspace_id=$1 ORDER BY updated_at DESC,id',[this.repository.principal.workspaceId])).rows.map((row)=>feedbackSchema.parse({...row.body,id:row.id,accountId:row.account_id,callId:row.call_id,transcriptId:row.transcript_id,sourceQuote:row.source_quote,version:row.version,createdAt:new Date(row.created_at).toISOString()})));
   }
+  async feedbackTrends(){
+    const items=await this.feedback();
+    const groups=new Map<string,{title:string;type:string;accountIds:Set<string>;feedbackIds:string[]}>();
+    for(const item of items){
+      const normalized=item.title.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+      if(normalized.length<12)continue;
+      const key=`${item.type}:${normalized}`,group=groups.get(key)??{title:item.title,type:item.type,accountIds:new Set<string>(),feedbackIds:[]};
+      group.accountIds.add(item.accountId);group.feedbackIds.push(item.id);groups.set(key,group);
+    }
+    return[...groups.values()].filter(group=>group.accountIds.size>=2).map(group=>({title:group.title,type:group.type,accountIds:[...group.accountIds],feedbackIds:group.feedbackIds,tentative:true})).sort((a,b)=>b.accountIds.length-a.accountIds.length||a.title.localeCompare(b.title));
+  }
   async saveFollowup(id:string,input:unknown){
     requireWrite(this.repository.principal);const data=followupInputSchema.parse(input);
     await this.repository.transaction(async(client)=>{
@@ -61,6 +72,7 @@ export class CallService{
   async saveFeedback(id:string,input:unknown){
     requireWrite(this.repository.principal);
     const data=z.object({expectedVersion:z.number().int().positive(),status:z.enum(['draft','reviewed','linked','resolved']),issueUrl:z.union([z.literal(''),z.url()]).optional()}).strict().parse(input);
+    if(data.issueUrl){const url=URL.parse(data.issueUrl);if(!url||!['http:','https:'].includes(url.protocol)||url.username||url.password)throw new OperationError('OFE_FEEDBACK_LINK','Use an HTTP(S) issue link without embedded credentials.');}
     await this.repository.transaction(async(client)=>{
       const result=await client.query("UPDATE customer_feedback SET body=body||$4::jsonb,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2 AND version=$3",[this.repository.principal.workspaceId,id,data.expectedVersion,JSON.stringify({status:data.status,...(data.issueUrl!==undefined?{issueUrl:data.issueUrl}: {})})]);
       if(!result.rowCount)throw new OperationError('OFE_FEEDBACK_STALE','The feedback changed. Reload before saving.',409);

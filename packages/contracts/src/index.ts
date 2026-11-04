@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {verifiedCommercialSchema} from './discovery.js';
 import type {UiExperience} from './ui.js';
+import {dailyRequestSchema} from './daily.js';
 
 export const idSchema = z.uuid();
 const shortText = z.string().trim().min(1).max(200);
@@ -252,7 +253,7 @@ export const runRequestSchema = z.object({
   playbookId: z.string().max(100).optional(),
   prompt: z.string().trim().min(1).max(12_000),
   connectorIds: z.array(idSchema).max(20).refine((ids) => new Set(ids).size === ids.length, 'Choose each connector once.'),
-  workflow: z.enum(['chat','research','career-chat','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','vault-sync','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','release-summarize','release-refresh','rfi-answer']).optional(),
+  workflow: z.enum(['chat','research','career-chat','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','vault-sync','daily-brief','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','release-summarize','release-refresh','rfi-answer']).optional(),
   readOnly:z.boolean().optional(),
   modelOptions:z.object({reasoningEffort:z.enum(['none','low','medium','high']).optional(),maxOutputTokens:z.number().int().min(256).max(32768).optional()}).strict().optional(),
   modelTier:z.enum(['fast','balanced','deep']).optional(),
@@ -278,6 +279,7 @@ export const runRequestSchema = z.object({
   inventory:z.object({start:z.iso.date(),timezone:z.string().max(100)}).strict().optional(),
   writing:z.object({followupId:idSchema.optional(),expectedVersion:z.number().int().positive().optional(),currentBody:z.string().max(40_000).optional(),exampleIds:z.array(idSchema).max(20).default([])}).strict().optional(),
   release:z.object({sourceId:idSchema.optional(),releaseIds:z.array(idSchema).max(20).default([])}).strict().optional(),
+  daily:dailyRequestSchema.optional(),
 });
 export type RunRequest = z.infer<typeof runRequestSchema>;
 

@@ -20,6 +20,7 @@ const featureDescriptions=[
   {id:'week',label:'Private Google/Outlook work week and confirmed calendar actions'},
   {id:'releases',label:'Product release feeds and customer relevance'},
   {id:'reminders',label:'Private reminders and persisted task schedules'},
+  {id:'daily',label:'Recorded daily prep/follow-up priorities, wrap-up and private return-window review'},
   {id:'events',label:'Field events and recorded-work analytics'},
   {id:'cfp',label:'Private CFP suggestions, source-backed event research and proposed talk angles'},
   {id:'memory',label:'Private work/career facts and explicit preferences'},

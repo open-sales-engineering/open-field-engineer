@@ -1,0 +1,96 @@
+import {randomUUID} from 'node:crypto';
+import {Temporal} from '@js-temporal/polyfill';
+import {z} from 'zod';
+import {dailyRequestSchema,dailyRunSchema,type dailyPrioritySchema} from '@ofe/contracts/domain';
+import type {RunRequest,RunEvent} from '@ofe/contracts';
+import {WorkspaceRepository} from './repository.js';
+import {CallService} from './calls.js';
+import {ReminderService} from './reminders.js';
+import {ReleaseService} from './releases.js';
+import {CalendarService} from './calendars.js';
+import {VaultService} from './vault.js';
+import {requireWrite} from './database.js';
+import {OperationError} from './errors.js';
+
+export function dailyDate(input:z.infer<typeof dailyRequestSchema>){
+  try{return input.date?Temporal.PlainDate.from(input.date):Temporal.Now.plainDateISO(input.timezone);}catch{throw new OperationError('OFE_TIMEZONE','Choose a valid daily date and IANA timezone.');}
+}
+export class DailyService{
+  constructor(readonly repository:WorkspaceRepository){}
+  async list(){return this.repository.transaction(async client=>(await client.query('SELECT body FROM daily_runs WHERE workspace_id=$1 AND user_id=$2 ORDER BY created_at DESC LIMIT 100',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows.map(row=>dailyRunSchema.parse(row.body)));}
+  async validate(request:RunRequest){
+    requireWrite(this.repository.principal);
+    if(!request.daily||request.accountId||request.connectorIds.length)throw new OperationError('OFE_DAILY_SCOPE','Daily briefs use a private date/window and recorded workspace sources, not generic tool execution.');
+    const data=dailyRequestSchema.parse(request.daily);dailyDate(data);
+    try{Temporal.Now.zonedDateTimeISO(data.timezone);}catch{throw new OperationError('OFE_TIMEZONE','Choose a valid IANA timezone.');}
+    if(data.kind==='return'&&(!data.from||!data.through||data.from>data.through||Temporal.PlainDate.from(data.from).until(Temporal.PlainDate.from(data.through)).days>90))throw new OperationError('OFE_RETURN_WINDOW','Return briefs require a positive window of at most 90 days.');
+    return data;
+  }
+  async run(request:RunRequest,signal:AbortSignal){
+    const input=await this.validate(request),date=dailyDate(input).toString();
+    const workspace=await this.repository.snapshot(),followups=await new CallService(this.repository).followups(),reminders=await new ReminderService(this.repository).list();
+    const overrides=await this.repository.transaction(async client=>(await client.query('SELECT source_id,score FROM daily_overrides WHERE workspace_id=$1 AND user_id=$2',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows);
+    const priorities:z.infer<typeof dailyPrioritySchema>[]=[];
+    for(const call of workspace.engagements){
+      if(call.status!=='scheduled'||!call.date||call.date<date||call.date>Temporal.PlainDate.from(date).add({days:2}).toString()||call.prepDocumentId)continue;
+      const days=Temporal.PlainDate.from(date).until(Temporal.PlainDate.from(call.date)).days;
+      priorities.push({id:call.id,kind:'prep',title:call.title,accountId:call.accountId,score:100-days*20,reason:`Recorded scheduled call on ${call.date} has no linked preparation document.`,view:'engagements'});
+    }
+    for(const followup of followups.filter(row=>row.status==='pending'))priorities.push({id:followup.id,kind:'followup',title:followup.title,accountId:followup.accountId,score:followup.dueDate&&followup.dueDate<date?100:!followup.body?90:followup.dueDate===date?80:50,reason:followup.dueDate&&followup.dueDate<date?'Recorded due date is overdue.':!followup.body?'The source-backed follow-up has no reviewed answer.':'Pending recorded follow-up; review the source and next action.',view:'followups'});
+    for(const reminder of reminders.filter(row=>!row.snoozedUntil||Date.parse(row.snoozedUntil)<=Date.now()))priorities.push({id:reminder.id,kind:'reminder',title:reminder.title,score:reminder.priority==='urgent'?110:reminder.priority==='high'?80:40,reason:`Private ${reminder.priority} reminder${reminder.dueDate?` due ${reminder.dueDate}`:''}.`,view:'reminders'});
+    for(const priority of priorities){const override=overrides.find(row=>row.source_id===priority.id);if(override){priority.score=z.number().parse(override.score);priority.reason+=' User priority override applied.';}}
+    priorities.sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title));
+    const wrap=workspace.engagements.filter(call=>call.date===date&&(!call.status||call.status==='completed')).map(call=>({callId:call.id,title:call.title,accountId:call.accountId,missingNotes:!call.notesDocumentId&&!call.notes.trim()}));
+    const changes:z.infer<typeof dailyRunSchema>['changes']=[];
+    const sections:z.infer<typeof dailyRunSchema>['sections']=[];
+    if(input.kind==='return'){
+      const baseline=input.baselineId?await this.repository.transaction(async client=>(await client.query('SELECT body FROM daily_runs WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,input.baselineId])).rows[0]):undefined;
+      if(input.baselineId&&!baseline)throw new OperationError('OFE_RETURN_BASELINE','The selected private baseline is unavailable.',404);
+      const previous=z.array(z.object({id:z.uuid(),name:z.string(),annualRevenue:z.number().optional(),currency:z.string().optional()})).parse(baseline?.body.accountSnapshot??[]);
+      for(const account of workspace.accounts){
+        const before=previous.find(row=>row.id===account.id);
+        if(before?.annualRevenue===undefined||account.annualRevenue===undefined||!before.currency||before.currency!==account.currency)continue;
+        if(before.annualRevenue!==account.annualRevenue)changes.push({accountId:account.id,name:account.name,currency:account.currency!,delta:account.annualRevenue-before.annualRevenue,before:before.annualRevenue,after:account.annualRevenue});
+      }
+      changes.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+      const releases=(await new ReleaseService(this.repository).list()).releases.filter(release=>release.publishedAt&&release.publishedAt.slice(0,10)>=input.from!&&release.publishedAt.slice(0,10)<=input.through!);
+      sections.push({title:'Recorded product releases',items:releases.map(release=>`${release.title} / ${release.stage}`),coverage:'Cached configured feeds only; no live or private release sources were acquired.'},{title:'Pending customer follow-ups',items:followups.filter(row=>row.status==='pending').map(row=>row.title),coverage:'Saved source-backed follow-ups only; no mailbox/chat scan was performed.'},{title:'Baseline account changes',items:changes.map(change=>`${change.name}: ${change.delta} ${change.currency} (${change.before} to ${change.after})`),coverage:baseline?'Comparable recorded revenue/currency snapshots only. Missing or changed currencies are unknown, never zero.':'No baseline selected; historical account change is unknown.'});
+    }
+    const calendar=await new CalendarService(this.repository).week({start:date,timezone:input.timezone});
+    const workday=calendar.days.find(day=>day.date===date)?.workday??false;
+    const leave=input.leave.some(period=>period.start<=date&&period.end>=date);
+    const now=new Date().toISOString(),id=randomUUID();
+    const result=dailyRunSchema.parse({id,kind:input.kind,date,timezone:input.timezone,createdAt:now,priorities:input.kind==='morning'?priorities:[],wrap:input.kind==='wrap-up'?wrap:[],changes,sections,coverage:`Recorded workspace and private cached calendar only. ${workday&&!leave?'Configured workday.':'Non-workday/recorded leave; priorities remain an explicit manual review.'} Calendar acceptance is not proof of attendance. No private-message triage or external account/warehouse acquisition was performed.`});
+    await this.repository.transaction(async client=>{
+      signal.throwIfAborted();
+      const job=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND status='running' AND cancellation_requested=false AND lease_expires_at>now() FOR UPDATE",[this.repository.principal.workspaceId,this.repository.principal.user.id,request.runId]);
+      if(!job.rowCount)throw new OperationError('OFE_CANCELLED','Daily review was cancelled.',409);
+      const current=await client.query('SELECT revision::integer AS revision FROM workspaces WHERE id=$1',[this.repository.principal.workspaceId]);if(current.rows[0]?.revision!==workspace.revision)throw new OperationError('OFE_DAILY_STALE','Recorded work changed during daily review. Run a current snapshot.',409);
+      await client.query('INSERT INTO daily_runs(workspace_id,user_id,id,kind,run_date,body) VALUES($1,$2,$3,$4,$5,$6)',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,input.kind,date,{...result,accountSnapshot:workspace.accounts.map(account=>({id:account.id,name:account.name,annualRevenue:account.annualRevenue,currency:account.currency}))}]);
+      await client.query("UPDATE jobs SET status='completed',result=$4,progress='Daily review snapshot saved' WHERE workspace_id=$1 AND user_id=$2 AND id=$3",[this.repository.principal.workspaceId,this.repository.principal.user.id,request.runId,{dailyRunId:id}]);
+    });
+  }
+  async override(input:unknown){
+    const data=z.object({sourceId:z.uuid(),score:z.number().int().min(0).max(200)}).strict().parse(input);
+    await this.repository.transaction(async client=>{
+      const source=await client.query("SELECT 1 FROM entries WHERE workspace_id=$1 AND id=$3 AND kind='engagement' UNION ALL SELECT 1 FROM customer_followups WHERE workspace_id=$1 AND id=$3 UNION ALL SELECT 1 FROM internal_reminders WHERE workspace_id=$1 AND user_id=$2 AND id=$3 LIMIT 1",[this.repository.principal.workspaceId,this.repository.principal.user.id,data.sourceId]);
+      if(!source.rowCount)throw new OperationError('OFE_DAILY_SOURCE','The priority source is no longer available in this workspace.',404);
+      await client.query('INSERT INTO daily_overrides(workspace_id,user_id,source_id,score) VALUES($1,$2,$3,$4) ON CONFLICT(workspace_id,user_id,source_id) DO UPDATE SET score=excluded.score',[this.repository.principal.workspaceId,this.repository.principal.user.id,data.sourceId,data.score]);
+    });return null;
+  }
+  async backfill(callId:string,input:unknown){
+    requireWrite(this.repository.principal);const data=z.object({expectedCallUpdatedAt:z.iso.datetime(),content:z.string().min(1).max(40_000)}).strict().parse(input);
+    const call=await new CallService(this.repository).call(callId);if(call.updatedAt!==data.expectedCallUpdatedAt||call.notesDocumentId)throw new OperationError('OFE_WRAP_STALE','The call changed or already has a note document.',409);
+    const vault=new VaultService(this.repository),doc=await vault.save({accountId:call.accountId,title:`Wrap-up notes: ${call.title}`,path:`wrap-up/${call.id}-${randomUUID()}.md`,kind:'call-notes',content:data.content});
+    return vault.attach(doc.id,{expectedVersion:doc.version,callId,expectedCallUpdatedAt:call.updatedAt,kind:'notes'});
+  }
+}
+export class DailyRunner{
+  private readonly controller=new AbortController();
+  constructor(readonly service:DailyService,readonly emit:(event:RunEvent)=>Promise<void>){}
+  cancelAll(){this.controller.abort();}
+  invalidateRecord(){this.cancelAll();}
+  invalidateProvider(){}
+  invalidateConnector(){}
+  async run(request:RunRequest){await this.emit({runId:request.runId,type:'progress',message:'Scoring recorded priorities and source-aware daily coverage...'});await this.service.run(request,AbortSignal.any([this.controller.signal,AbortSignal.timeout(120_000)]));}
+}

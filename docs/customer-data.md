@@ -9,6 +9,10 @@ Competitor categories independently record **Named competitors**, **None**,
 **Unknown** or **Withheld**. Named choices must belong to that category. None
 does not imply unknown, and withholding one category does not hide another.
 Aliases and optional tiers belong to the configurable competitor catalog.
+The customer view automatically checks bounded saved notes/transcripts for exact
+competitor names/aliases. It presents verbatim excerpts for explicit selection,
+keeps shared-alias ambiguity visible and revalidates source/catalog/customer
+state before applying. Substring/fuzzy identity guesses are not used.
 
 After a fiscal year is configured, workspace loading coalesces missed rollover
 into the current fiscal year, using that calendar's start month. Active accounts

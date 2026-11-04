@@ -8,7 +8,7 @@ import { Login } from './components/Login';
 import {CrmEnrichment} from './components/CrmEnrichment';
 import {CallWorkspace} from './components/CallWorkspace';
 import {Followups,Feedback} from './components/TranscriptOutputs';
-import { Assistant, type ActiveAssistantRun } from './components/Assistant';
+import type {ActiveAssistantRun} from './components/Assistant';
 import { Modal } from './components/Modal';
 import type {RecordDraft} from './components/RecordEditor';
 import { AccountsView, Dashboard, DraftsView, EngagementsView, PipelineView, TasksView, type ViewActions } from './components/WorkspaceViews';
@@ -38,6 +38,9 @@ const Settings=lazy(()=>import('./components/Settings').then(module=>({default:m
 const RecordEditor=lazy(()=>import('./components/RecordEditor').then(module=>({default:module.RecordEditor})));
 const CallInventory=lazy(()=>import('./components/CallInventory'));
 const AppHelp=lazy(()=>import('./components/AppHelp'));
+const CompetitorReview=lazy(()=>import('./components/CompetitorReview'));
+const DailyBriefs=lazy(()=>import('./components/DailyBriefs'));
+const Assistant=lazy(()=>import('./components/Assistant').then(module=>({default:module.Assistant})));
 type Confirmation =
   | { kind: 'record'; entity: Entity; id: string; label: string }
   | { kind: 'provider' | 'connector'; id: string; label: string };
@@ -364,7 +367,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
         <ExperienceControls state={state} experience={experience} onChange={setExperience} onNavigate={setPage} setupOpen={setupOpen} setSetupOpen={setSetupOpen} tourOpen={tourOpen} setTourOpen={setTourOpen} notificationsOpen={notificationsOpen} setNotificationsOpen={setNotificationsOpen}/>
         {page === 'overview' && <Dashboard workspace={workspace} accountId={accountId} actions={actions} />}
         {page === 'career' && <Suspense fallback={<p role="status">Loading private Career workspace...</p>}><Career state={state} onOpenLink={actions.openLink}/></Suspense>}
-        {page === 'accounts' && <><Suspense fallback={<p role="status">Loading customer import/export...</p>}><CustomerDataTools state={state} onChange={applyState}/></Suspense><AccountsView accounts={workspace.accounts} catalog={state.catalog} selectedId={accountId} actions={actions} /></>}
+        {page === 'accounts' && <><Suspense fallback={<p role="status">Loading customer import/export...</p>}><CustomerDataTools state={state} onChange={applyState}/></Suspense><AccountsView accounts={workspace.accounts} catalog={state.catalog} selectedId={accountId} actions={actions} />{accountId&&workspace.accounts.find(account=>account.id===accountId)&&<Suspense fallback={<p role="status">Checking bounded competitor evidence...</p>}><CompetitorReview account={workspace.accounts.find(account=>account.id===accountId)!} onChange={applyState} readOnly={state.role==='viewer'}/></Suspense>}</>}
         {page === 'pipeline' && <PipelineView opportunities={scope(workspace.opportunities)} accounts={workspace.accounts} actions={actions} />}
         {page === 'engagements' && <><Suspense fallback={<p role="status">Loading meeting discovery...</p>}><CallInventory state={state} onChange={applyState}/></Suspense><EngagementsView engagements={scope(workspace.engagements)} accounts={workspace.accounts} actions={actions} /></>}
         {page==='demos'&&<Suspense fallback={<p role="status">Loading demo registry...</p>}><Demos key={`${accountId??'all'}:${demoCallId??'all'}`} state={state} accountId={accountId} callId={demoCallId} onChange={applyState} onCustomer={id=>{if(active&&id!==accountId){setNotice({error:true,message:'Finish or cancel research before changing its customer scope.'});return;}selectAccount(id);setPage('accounts');}} onCall={actions.callWorkspace} onOpenLink={actions.openLink} onClearCall={()=>setDemoCallId(undefined)}/></Suspense>}
@@ -375,6 +378,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
         {page==='releases'&&<Suspense fallback={<p role="status">Loading release feeds...</p>}><Releases state={state} onOpenLink={actions.openLink}/></Suspense>}
         {page==='week'&&<Suspense fallback={<p role="status">Loading private calendar workspace...</p>}><WorkWeek/></Suspense>}
         {page==='reminders'&&<Suspense fallback={<p role="status">Loading reminders and schedules...</p>}><Reminders/></Suspense>}
+        {page==='daily'&&<Suspense fallback={<p role="status">Loading recorded daily reviews...</p>}><DailyBriefs state={state} onChange={applyState} onOpenLink={actions.openLink}/></Suspense>}
         {page==='rfi'&&<Suspense fallback={<p role="status">Loading RFI workspaces...</p>}><RfiWorkspace state={state} onOpenLink={actions.openLink}/></Suspense>}
         {page==='memory'&&<Suspense fallback={<p role="status">Loading private memory...</p>}><Memory state={state}/></Suspense>}
         {page==='events'&&<Suspense fallback={<p role="status">Loading events and analytics...</p>}><EventsAnalytics state={state}/></Suspense>}
@@ -383,13 +387,13 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
         {page==='discovery'&&<Suspense fallback={<p role="status">Loading source discovery...</p>}><SourceDiscovery state={state} onChange={applyState}/></Suspense>}
         {page === 'tasks' && <TasksView tasks={scope(workspace.tasks)} accounts={workspace.accounts} actions={actions} />}
         {page === 'drafts' && <DraftsView artifacts={scope(workspace.artifacts)} accounts={workspace.accounts} actions={actions} />}
-        {page === 'assistant' && <Assistant state={state} accountId={accountId} providerId={providerId} threadId={threadId} playbookId={playbookId} prompt={prompt} connectorIds={connectorIds} active={active} allTools={allTools} setAllTools={setAllTools} readOnly={readOnly} setReadOnly={setReadOnly} autoSources={autoSources} setAutoSources={setAutoSources} reasoning={reasoning} setReasoning={setReasoning} maxTokens={maxTokens} setMaxTokens={setMaxTokens}
+        {page === 'assistant' && <Suspense fallback={<p role="status">Loading research composer...</p>}><Assistant state={state} accountId={accountId} providerId={providerId} threadId={threadId} playbookId={playbookId} prompt={prompt} connectorIds={connectorIds} active={active} allTools={allTools} setAllTools={setAllTools} readOnly={readOnly} setReadOnly={setReadOnly} autoSources={autoSources} setAutoSources={setAutoSources} reasoning={reasoning} setReasoning={setReasoning} maxTokens={maxTokens} setMaxTokens={setMaxTokens}
           setProvider={(id) => {
             setProviderId(id);
             if (state.providers.find((provider) => provider.id === id)?.toolsEnabled === false) setConnectorIds([]);
           }}
           setThread={(id) => { setThreadId(id); }} setPlaybook={setPlaybookId} setPrompt={setPrompt} setConnectorIds={setConnectorIds}
-          run={() => { void runAssistant(); }} cancel={() => { void cancelRun(); }} configure={() => setPage('settings')} openLink={actions.openLink} />}
+          run={() => { void runAssistant(); }} cancel={() => { void cancelRun(); }} configure={() => setPage('settings')} openLink={actions.openLink} /></Suspense>}
         {page === 'settings' && <Suspense fallback={<p role="status">Loading settings...</p>}><Settings state={state} actions={{
           experience,updateExperience:setExperience,openSetup:()=>setSetupOpen(true),openTour:()=>{setExperience(current=>({...current,settings:{...current.settings,tour:{step:0,completed:false}}}));setTourOpen(true);},
           saveProvider, saveConnector,applyState,

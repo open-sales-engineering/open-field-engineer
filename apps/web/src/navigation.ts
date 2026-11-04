@@ -19,6 +19,7 @@ export const navigation=[
   {id:'feedback',label:'Product feedback',icon:MessageSquare,section:'product',description:'Customer product feedback grounded in original transcript quotes.'},
   {id:'releases',label:'Release Radar',icon:TrendingUp,section:'product',description:'Configurable product feeds, release stages and favorites.'},
   {id:'reminders',label:'Reminders',icon:ListChecks,section:'my-work',description:'Private prioritized work, snoozes and server-owned workflow schedules.'},
+  {id:'daily',label:'Daily briefs',icon:ListChecks,section:'my-work',description:'Recorded daily priorities, wrap-up checks and private return-window comparisons.'},
   {id:'week',label:'Work Week',icon:LayoutDashboard,section:'my-work',description:'Private Google and Outlook calendars, focus gaps and confirmed self-only blocks.'},
   {id:'career',label:'Career',icon:FileText,section:'my-work',description:'Private reflections, evidence-backed impact and promotion goals.'},
   {id:'vault',label:'Note Vault',icon:FileText,section:'my-work',description:'Workspace Markdown knowledge, call notes and preparation documents.'},

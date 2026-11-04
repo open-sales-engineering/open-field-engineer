@@ -6,6 +6,7 @@ import {WorkspaceRepository} from './repository.js';
 import {OperationError,appError,logFailure} from './errors.js';
 import {JobService} from './jobs.js';
 import {AuthService,userSummary} from './auth.js';
+import {Temporal} from '@js-temporal/polyfill';
 
 export class ReminderService{
   constructor(readonly repository:WorkspaceRepository){}
@@ -102,7 +103,17 @@ export class ScheduleService{
       const result=await client.query('SELECT request,pending_request FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND ($4 OR (is_enabled AND next_run_at<=now()) OR pending_request IS NOT NULL) FOR UPDATE',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,manual]);
       if(!result.rowCount)return undefined;
       if(result.rows[0]?.pending_request)return runRequestSchema.parse(result.rows[0].pending_request);
-      const runId=randomUUID();const admitted:RunRequest={...runRequestSchema.parse(result.rows[0]?.request),runId,threadId:runId};
+      const template=runRequestSchema.parse(result.rows[0]?.request);
+      if(template.workflow==='daily-brief'&&template.daily&&!manual){
+        const now=Temporal.Now.zonedDateTimeISO(template.daily.timezone),date=now.toPlainDate().toString();
+        const completed=await client.query('SELECT 1 FROM daily_runs WHERE workspace_id=$1 AND user_id=$2 AND kind=$3 AND run_date=$4 LIMIT 1',[this.repository.principal.workspaceId,this.repository.principal.user.id,template.daily.kind,date]);
+        const leave=template.daily.leave.some(period=>period.start<=date&&period.end>=date);
+        const start=now.toPlainDate().toZonedDateTime({timeZone:template.daily.timezone,plainTime:'00:00'}).toInstant().toString(),end=now.toPlainDate().add({days:1}).toZonedDateTime({timeZone:template.daily.timezone,plainTime:'00:00'}).toInstant().toString();
+        const dayOff=await client.query("SELECT 1 FROM calendar_events WHERE workspace_id=$1 AND user_id=$2 AND body->>'dayOff'='true' AND (body->>'start')::timestamptz<$4 AND (body->>'end')::timestamptz>$3 LIMIT 1",[this.repository.principal.workspaceId,this.repository.principal.user.id,start,end]);
+        if(completed.rowCount||leave||dayOff.rowCount||template.daily.weekdaysOnly&&now.dayOfWeek>5||now.hour<template.daily.dueHour){await client.query('UPDATE task_schedules SET next_run_at=now()+make_interval(mins=>interval_minutes) WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);return undefined;}
+        template.daily={...template.daily,date};
+      }
+      const runId=randomUUID();const admitted:RunRequest={...template,runId,threadId:runId};
       if(admitted.workflow==='weekly-impact'&&admitted.career){
         const date=new Date();const day=(date.getUTCDay()+6)%7;date.setUTCDate(date.getUTCDate()-day-7);
         admitted.career={...admitted.career,weekOf:date.toISOString().slice(0,10)};

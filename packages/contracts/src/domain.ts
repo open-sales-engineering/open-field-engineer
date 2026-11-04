@@ -4,6 +4,7 @@ export * from './discovery.js';
 export * from './customer-data.js';
 export * from './ui.js';
 export * from './intent.js';
+export * from './daily.js';
 
 const id = z.uuid();
 const title = z.string().trim().min(1).max(200);

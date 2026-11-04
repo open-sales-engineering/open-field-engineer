@@ -1,6 +1,6 @@
 import {z} from 'zod';
 
-export const viewKeys=['overview','assistant','accounts','pipeline','engagements','demos','tickets','feedback','releases','reminders','week','career','vault','followups','rfi','memory','events','cfp','tasks','drafts','runs','discovery','settings'] as const;
+export const viewKeys=['overview','assistant','accounts','pipeline','engagements','demos','tickets','feedback','releases','reminders','daily','week','career','vault','followups','rfi','memory','events','cfp','tasks','drafts','runs','discovery','settings'] as const;
 export const viewKeySchema=z.enum(viewKeys);
 export const shortcutActions=['accounts','assistant','settings','notifications','tour'] as const;
 const shortcut=z.string().max(80).refine(value=>{

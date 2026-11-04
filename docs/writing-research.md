@@ -4,6 +4,10 @@ Follow-ups combine full-text and lifecycle filters. Refinement includes the
 current edited answer, original source request and bounded work/customer memory.
 It creates an owner-private proposal; a changed follow-up version blocks apply.
 No communications are sent.
+Feedback issue associations can be edited explicitly with HTTP(S) validation.
+Tentative trend grouping requires at least two distinct customers with the same
+normalized title/type and retains source item identities; it is not a verified
+cross-customer root cause or automatic issue/release resolution.
 
 Writing-style analysis uses at least three of the owner's reviewed sent/replied
 examples. The model proposes generic tone/formatting preferences only. Source
