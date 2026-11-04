@@ -13,6 +13,7 @@ import {requireWrite} from './database.js';
 import {OperationError} from './errors.js';
 import {privateTriage} from './private-triage.js';
 import {GitHubWorkService} from './github-work.js';
+import {CommercialHistoryService,compareCommercialObservations} from './commercial-history.js';
 
 export function dailyDate(input:z.infer<typeof dailyRequestSchema>){
   try{return input.date?Temporal.PlainDate.from(input.date):Temporal.Now.plainDateISO(input.timezone);}catch{throw new OperationError('OFE_TIMEZONE','Choose a valid daily date and IANA timezone.');}
@@ -26,10 +27,17 @@ export class DailyService{
     const data=dailyRequestSchema.parse(request.daily);dailyDate(data);
     try{Temporal.Now.zonedDateTimeISO(data.timezone);}catch{throw new OperationError('OFE_TIMEZONE','Choose a valid IANA timezone.');}
     if(data.kind==='return'&&(!data.from||!data.through||data.from>data.through||Temporal.PlainDate.from(data.from).until(Temporal.PlainDate.from(data.through)).days>90))throw new OperationError('OFE_RETURN_WINDOW','Return briefs require a positive window of at most 90 days.');
+    if(new Set(data.commercialSources.map(source=>source.sourceId)).size!==data.commercialSources.length||new Set(data.commercialBaselineIds).size!==data.commercialBaselineIds.length)throw new OperationError('OFE_COMMERCIAL_SCOPE','Select each native commercial source and baseline once.');
+    const commercial=new CommercialHistoryService(this.repository);
+    for(const source of data.commercialSources)await commercial.prepare(source);
+    const baselineSources=new Set<string>();
+    for(const id of data.commercialBaselineIds){const baseline=await commercial.observation(id);if(baselineSources.has(baseline.sourceId)||!data.commercialSources.some(source=>source.sourceId===baseline.sourceId&&source.sourceGeneration===baseline.sourceGeneration))throw new OperationError('OFE_COMMERCIAL_BASELINE','Select one original native baseline for each explicitly acquired current source.',409);baselineSources.add(baseline.sourceId);}
     return data;
   }
   async run(request:RunRequest,signal:AbortSignal){
     const input=await this.validate(request),date=dailyDate(input).toString();
+    const commercialService=new CommercialHistoryService(this.repository),commercial:Awaited<ReturnType<CommercialHistoryService['collect']>>[]=[];
+    for(const ref of input.commercialSources)commercial.push(await commercialService.collect(ref,request.runId,signal));
     const workspace=await this.repository.snapshot(),followups=await new CallService(this.repository).followups(),reminders=await new ReminderService(this.repository).list();
     const overrides=await this.repository.transaction(async client=>(await client.query('SELECT source_id,score FROM daily_overrides WHERE workspace_id=$1 AND user_id=$2',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows);
     const priorities:z.infer<typeof dailyPrioritySchema>[]=[];
@@ -51,14 +59,24 @@ export class DailyService{
       const baseline=input.baselineId?await this.repository.transaction(async client=>(await client.query('SELECT body FROM daily_runs WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,input.baselineId])).rows[0]):undefined;
       if(input.baselineId&&!baseline)throw new OperationError('OFE_RETURN_BASELINE','The selected private baseline is unavailable.',404);
       const previous=z.array(z.object({id:z.uuid(),name:z.string(),annualRevenue:z.number().optional(),currency:z.string().optional()})).parse(baseline?.body.accountSnapshot??[]);
-      for(const account of workspace.accounts){
+      for(const account of input.commercialSources.length?[]:workspace.accounts){
         const before=previous.find(row=>row.id===account.id);
         if(before?.annualRevenue===undefined||account.annualRevenue===undefined||!before.currency||before.currency!==account.currency)continue;
         if(before.annualRevenue!==account.annualRevenue)changes.push({accountId:account.id,name:account.name,currency:account.currency!,delta:account.annualRevenue-before.annualRevenue,before:before.annualRevenue,after:account.annualRevenue});
       }
       changes.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+      for(const current of commercial){
+        const candidates=await Promise.all(input.commercialBaselineIds.map(id=>commercialService.observation(id))),before=candidates.find(baseline=>baseline.sourceId===current.observation.sourceId&&baseline.sourceGeneration===current.observation.sourceGeneration);
+        if(!before){sections.push({title:`Native baseline required: ${current.observation.sourceLabel}`,items:[],coverage:`A live native observation was saved at ${current.observation.observedAt}, but no earlier matching observed baseline was selected. Past values are unknown, never backdated from current data.`});continue;}
+        const compared=compareCommercialObservations(before,current.observation);changes.push(...compared.changes);
+        const windowStart=Temporal.PlainDate.from(input.from!).toZonedDateTime({timeZone:input.timezone,plainTime:'00:00'}).toInstant().epochMilliseconds;
+        sections.push({title:`Native observed account changes: ${current.observation.sourceLabel}`,items:[...compared.changes.map(change=>`${change.name}: ${change.delta} ${change.currency} observed linked opportunity value (${change.before} to ${change.after})`),...compared.unknown],coverage:`${compared.coverage} ${Date.parse(before.observedAt)>windowStart?'The baseline starts after the requested message/release window; earlier account history remains unknown.':'The live baseline predates the requested message/release window.'} The current endpoint is actual acquisition time, not a retroactive valuation at the selected message-window end.`});
+      }
+      changes.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)||a.accountId.localeCompare(b.accountId)||a.currency.localeCompare(b.currency));
+      if(input.commercialSources.length)sections.unshift({title:'Ranked live native account changes',items:changes.slice(0,20).map((change,index)=>`${index+1}. ${change.name}: ${change.delta} ${change.currency} observed linked opportunity value (${change.before} to ${change.after})`),coverage:`Largest absolute numeric deltas among ${changes.length} comparable account/currency pairs, at most twenty displayed. Currencies are not combined or converted; ranking across currencies is numeric only, not an FX-normalized commercial priority. Missing values and unavailable earlier dates are unknown, never zero.`});
       const releases=(await new ReleaseService(this.repository).list()).releases.filter(release=>release.publishedAt&&release.publishedAt.slice(0,10)>=input.from!&&release.publishedAt.slice(0,10)<=input.through!);
-      sections.push({title:'Recorded product releases',items:releases.map(release=>`${release.title} / ${release.stage}`),coverage:'Cached configured feeds only; no live or private release sources were acquired.'},{title:'Pending customer follow-ups',items:followups.filter(row=>row.status==='pending').map(row=>row.title),coverage:'Saved source-backed follow-ups only; no mailbox/chat scan was performed.'},{title:'Baseline account changes',items:changes.map(change=>`${change.name}: ${change.delta} ${change.currency} (${change.before} to ${change.after})`),coverage:baseline?'Comparable recorded revenue/currency snapshots only. Missing or changed currencies are unknown, never zero.':'No baseline selected; historical account change is unknown.'});
+      sections.push({title:'Recorded product releases',items:releases.map(release=>`${release.title} / ${release.stage}`),coverage:'Cached configured feeds only; no live or private release sources were acquired.'},{title:'Pending customer follow-ups',items:followups.filter(row=>row.status==='pending').map(row=>row.title),coverage:'Saved source-backed follow-ups only; no mailbox/chat scan was performed.'});
+      if(!input.commercialSources.length)sections.push({title:'Baseline account changes',items:changes.map(change=>`${change.name}: ${change.delta} ${change.currency} (${change.before} to ${change.after})`),coverage:baseline?'Comparable recorded revenue/currency snapshots only. Missing or changed currencies are unknown, never zero.':'No baseline selected; historical account change is unknown.'});
       const start=Temporal.PlainDate.from(input.from!).toZonedDateTime({timeZone:input.timezone,plainTime:'00:00'}).toInstant().toString(),end=Temporal.PlainDate.from(input.through!).add({days:1}).toZonedDateTime({timeZone:input.timezone,plainTime:'00:00'}).toInstant().toString();
       const privateMessages=await this.repository.transaction(async client=>{
         const mail=(await client.query("SELECT m.body,c.label FROM mailbox_messages m JOIN mailbox_connections c ON c.workspace_id=m.workspace_id AND c.user_id=m.user_id AND c.id=m.connection_id WHERE m.workspace_id=$1 AND m.user_id=$2 AND c.is_connected AND c.settings->>'privateTriage'='true' AND c.self_email=m.body->>'selfEmail' AND c.authorization_generation::text=m.body->>'authorizationGeneration' AND m.status<>'ignored' AND (m.body->>'receivedAt')::timestamptz>=$3 AND (m.body->>'receivedAt')::timestamptz<$4 ORDER BY m.body->>'receivedAt' DESC LIMIT 50",[this.repository.principal.workspaceId,this.repository.principal.user.id,start,end])).rows;
@@ -75,11 +93,12 @@ export class DailyService{
     const workday=calendar.days.find(day=>day.date===date)?.workday??false;
     const leave=input.leave.some(period=>period.start<=date&&period.end>=date);
     const now=new Date().toISOString(),id=randomUUID();
-    const result=dailyRunSchema.parse({id,kind:input.kind,date,timezone:input.timezone,createdAt:now,priorities:input.kind==='morning'?priorities:[],wrap:input.kind==='wrap-up'?wrap:[],changes,sections,coverage:`Recorded workspace, private cached calendar, explicit native mailbox/chat triage cache and at most seven-day-old native GitHub responsibility observations. GitHub ignores/snoozes and unknown/paged CI remain explicit. ${workday&&!leave?'Configured workday.':'Non-workday/recorded leave; priorities remain an explicit manual review.'} Calendar acceptance is not proof of attendance. No live chat or external account/warehouse acquisition was performed by this daily run.`});
+    const result=dailyRunSchema.parse({id,kind:input.kind,date,timezone:input.timezone,createdAt:now,priorities:input.kind==='morning'?priorities:[],wrap:input.kind==='wrap-up'?wrap:[],changes,sections,commercialObservationIds:commercial.map(result=>result.observation.id),coverage:`Recorded workspace, private cached calendar, explicit native mailbox/chat triage cache and at most seven-day-old native GitHub responsibility observations. GitHub ignores/snoozes and unknown/paged CI remain explicit. ${workday&&!leave?'Configured workday.':'Non-workday/recorded leave; priorities remain an explicit manual review.'} Calendar acceptance is not proof of attendance. ${commercial.length?`${commercial.length} explicitly selected live native account/opportunity source(s) acquired at actual observed times; no warehouse/backdated/intervening history was invented.`:'No live external account/warehouse acquisition was performed.'} No live chat was acquired by this daily run.`});
     await this.repository.transaction(async client=>{
       signal.throwIfAborted();
       const job=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND status='running' AND cancellation_requested=false AND lease_expires_at>now() FOR UPDATE",[this.repository.principal.workspaceId,this.repository.principal.user.id,request.runId]);
       if(!job.rowCount)throw new OperationError('OFE_CANCELLED','Daily review was cancelled.',409);
+      for(const source of commercial)await commercialService.verifyWith(client,source.context,request.runId);
       const current=await client.query('SELECT revision::integer AS revision FROM workspaces WHERE id=$1',[this.repository.principal.workspaceId]);if(current.rows[0]?.revision!==workspace.revision)throw new OperationError('OFE_DAILY_STALE','Recorded work changed during daily review. Run a current snapshot.',409);
       await client.query('INSERT INTO daily_runs(workspace_id,user_id,id,kind,run_date,body) VALUES($1,$2,$3,$4,$5,$6)',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,input.kind,date,{...result,accountSnapshot:workspace.accounts.map(account=>({id:account.id,name:account.name,annualRevenue:account.annualRevenue,currency:account.currency}))}]);
       await client.query("UPDATE jobs SET status='completed',result=$4,progress='Daily review snapshot saved' WHERE workspace_id=$1 AND user_id=$2 AND id=$3",[this.repository.principal.workspaceId,this.repository.principal.user.id,request.runId,{dailyRunId:id}]);

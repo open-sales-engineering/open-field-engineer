@@ -34,6 +34,7 @@ import {ChatSourceService,ChatSourceRunner} from './chats.js';
 import {GongService,GongRunner} from './gong.js';
 import {GenerationService} from './generation.js';
 import {PreparationService,PreparationRunner} from './preparation.js';
+import {CommercialHistoryService,CommercialHistoryRunner} from './commercial-history.js';
 
 const jobRowSchema = z.object({
   id: z.uuid(), kind: z.string(), status: jobStatusSchema,
@@ -88,6 +89,7 @@ export class JobService {
   }
   async validate(repository:WorkspaceRepository,input:unknown):Promise<RunRequest>{
     const request = runRequestSchema.parse(input);
+    if(request.commercialRead&&request.workflow!=='commercial-read')throw new OperationError('OFE_COMMERCIAL_SCOPE','A native commercial source reference is not generic Chat/tool authority.',403);
     if(request.prepScout&&request.workflow!=='prep-scout'||request.prepAdmission&&request.workflow!=='call-prep')throw new OperationError('OFE_PREP_SCOPE','A preparation policy/admission cannot be reused for another task purpose.',403);
     if(request.generationSources&&!['call-prep','followup-refine'].includes(request.workflow??''))throw new OperationError('OFE_GENERATION_SCOPE','External drafting evidence is not general Chat, extraction or style-analysis authority.',403);
     if((request.workflow==='chat'||request.workflow==='research')&&!request.accountId&&!request.playbookId){
@@ -97,7 +99,7 @@ export class JobService {
         if(existing?.purpose==='work')request.threadId=request.runId;
       }
     }
-    const direct=request.workflow==='crm-enrich'||request.workflow==='mcp-tool'||request.workflow==='zendesk-tickets'||request.workflow==='source-discover'||request.workflow==='meeting-inventory'||request.workflow==='release-refresh'||request.workflow==='vault-sync'||request.workflow==='daily-brief'||request.workflow==='native-source'||request.workflow==='native-action'||request.workflow==='mailbox-scan'||request.workflow==='week-analysis'||request.workflow==='calendar-alternate'||request.workflow==='career-gather'||request.workflow==='github-work'||request.workflow==='chat-scan'||request.workflow==='gong-read'||request.workflow==='prep-scout';
+    const direct=request.workflow==='crm-enrich'||request.workflow==='mcp-tool'||request.workflow==='zendesk-tickets'||request.workflow==='source-discover'||request.workflow==='meeting-inventory'||request.workflow==='release-refresh'||request.workflow==='vault-sync'||request.workflow==='daily-brief'||request.workflow==='native-source'||request.workflow==='native-action'||request.workflow==='mailbox-scan'||request.workflow==='week-analysis'||request.workflow==='calendar-alternate'||request.workflow==='career-gather'||request.workflow==='github-work'||request.workflow==='chat-scan'||request.workflow==='gong-read'||request.workflow==='prep-scout'||request.workflow==='commercial-read';
     if(request.playbookId==='cfp-suggestions'&&request.workflow!=='cfp-research')throw new OperationError('OFE_CFP_SCOPE','Start CFP research from the CFP suggestions workspace.',403);
     if(request.workflow==='cfp-research'){validateCfpRequest(request);request.playbookId='cfp-suggestions';}
     if(request.workflow==='career-chat'&&(request.accountId||request.connectorIds.length||request.playbookId))throw new OperationError('OFE_CAREER_SCOPE','Private Career chat must use a separate purpose, without customer scope, playbooks or external tools.',403);
@@ -119,6 +121,12 @@ export class JobService {
     else if(request.workflow==='chat-scan')await new ChatSourceService(repository).validate(request);
     else if(request.workflow==='gong-read'){const context=await new GongService(repository).prepare(request);request.connectorIds=[context.config.id];}
     else if(request.workflow==='prep-scout')await new PreparationService(repository,this).prepare(request);
+    else if(request.workflow==='commercial-read'){
+      if(!request.commercialRead||request.accountId||request.providerId)throw new OperationError('OFE_COMMERCIAL_SCOPE','Native baseline acquisition derives its own exact saved source/customer scope, without a model or customer override.',403);
+      const context=await new CommercialHistoryService(repository).prepare(request.commercialRead);
+      if(request.connectorIds.length&&(request.connectorIds.length!==1||request.connectorIds[0]!==context.config.id))throw new OperationError('OFE_COMMERCIAL_SCOPE','The native baseline cannot execute a substitute connection.',403);
+      request.connectorIds=[context.config.id];
+    }
     else if(request.workflow==='week-analysis')await new CalendarAnalysisService(repository).validate(request);
     else if(request.workflow==='calendar-alternate'){const context=await new AlternateCalendarService(repository).prepare(request);request.connectorIds=[context.source.config.id];}
     else if(request.workflow==='native-source'){const context=await new NativeWorkflowService(repository).prepareSource(request);request.connectorIds=[context.config.id];}
@@ -224,6 +232,7 @@ export class JobService {
       case 'chat-scan':return new ChatSourceRunner(new ChatSourceService(repository),request,emit);
       case 'gong-read':return new GongRunner(new GongService(repository),request,emit);
       case 'prep-scout':return new PreparationRunner(new PreparationService(repository,this),emit);
+      case 'commercial-read':return new CommercialHistoryRunner(new CommercialHistoryService(repository),request,emit);
       case 'week-analysis':return new CalendarAnalysisRunner(new CalendarAnalysisService(repository),emit);
       case 'calendar-alternate':return new AlternateCalendarRunner(new AlternateCalendarService(repository),request,emit,approve);
       default:return new FieldHarness(repository,new CredentialResolver(repository),emit,{approve});

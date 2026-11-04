@@ -153,6 +153,15 @@ generations are rechecked before a real linked Vault briefing can publish.
 Existing prep is never automatically replaced. See
 [proactive preparation](proactive-preparation.md).
 
+Owner-private native commercial observations capture exact verified Account
+pins and complete linked Opportunity parent/amount/stage/currency evidence at
+actual read times. Return briefs can compare earlier/live observations without
+overwriting shared CRM data, manufacturing absent currencies or backdating
+current state. Source generations, native actors/organizations, original
+credentials and customer versions remain pinned. This metric is observed
+opportunity value, never inferred ARR or a warehouse-history certification.
+See [live account baselines](live-account-baselines.md).
+
 Provider/MCP/calendar credentials use context-bound AES-256-GCM. The 32-byte
 server master key is not stored in PostgreSQL or sent to the client. AAD binds
 ciphertext to workspace, user, configuration and credential slot. Arbitrary

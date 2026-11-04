@@ -12,6 +12,7 @@ import {chatScanRequestSchema} from './chats.js';
 import {gongReadRequestSchema} from './gong.js';
 import {generationSourcesSchema} from './generation.js';
 import {preparationScoutSchema,preparationAdmissionSchema} from './preparation.js';
+import {commercialSourceRefSchema} from './commercial-history.js';
 
 export const idSchema = z.uuid();
 const shortText = z.string().trim().min(1).max(200);
@@ -267,7 +268,7 @@ export const runRequestSchema = z.object({
   playbookId: z.string().max(100).optional(),
   prompt: z.string().trim().min(1).max(12_000),
   connectorIds: z.array(idSchema).max(20).refine((ids) => new Set(ids).size === ids.length, 'Choose each connector once.'),
-  workflow: z.enum(['chat','research','career-chat','cfp-research','career-draft','career-gather','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','vault-sync','note-scan','github-work','chat-scan','gong-read','prep-scout','daily-brief','native-source','native-action','mailbox-scan','week-analysis','calendar-alternate','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','release-summarize','release-refresh','rfi-answer']).optional(),
+  workflow: z.enum(['chat','research','career-chat','cfp-research','career-draft','career-gather','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','vault-sync','note-scan','github-work','chat-scan','gong-read','prep-scout','commercial-read','daily-brief','native-source','native-action','mailbox-scan','week-analysis','calendar-alternate','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','release-summarize','release-refresh','rfi-answer']).optional(),
   readOnly:z.boolean().optional(),
   modelOptions:z.object({reasoningEffort:z.enum(['none','low','medium','high']).optional(),maxOutputTokens:z.number().int().min(256).max(32768).optional()}).strict().optional(),
   modelTier:z.enum(['fast','balanced','deep']).optional(),
@@ -308,6 +309,7 @@ export const runRequestSchema = z.object({
   generationSources:generationSourcesSchema.optional(),
   prepScout:preparationScoutSchema.optional(),
   prepAdmission:preparationAdmissionSchema.optional(),
+  commercialRead:commercialSourceRefSchema.optional(),
 });
 export type RunRequest = z.infer<typeof runRequestSchema>;
 

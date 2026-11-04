@@ -51,6 +51,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 - [Server Vault archive, links and background synchronization](docs/vault-management.md)
 - [Call-note scaffolds and periodic action/feedback ingestion](docs/note-ingestion.md)
 - [Recorded daily priorities, wrap-up and return windows](docs/daily-briefs.md)
+- [Live native account baselines and observed change history](docs/live-account-baselines.md)
 - [Native issue/PR responsibilities and feedback resolution checks](docs/native-github-work.md)
 - [Architecture and safety boundaries](docs/architecture.md)
 - [Development, checks and packaging](docs/development.md)
