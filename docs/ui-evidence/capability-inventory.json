@@ -2,7 +2,7 @@
   "title": "Open Field Engineer functionality coverage",
   "referenceVersion": "0.0.12",
   "applicationVersion": "0.2.0",
-  "applicationCommit": "57d227b2097a474839c82ab19898e16af6ce4a0f",
+  "applicationCommit": "f62c77103779e82d9b3a55bfb30f4b08a985cafa",
   "assignmentExcluded": ["UX-02"],
   "baseline": {
     "applicationCommit": "f72ce9700e3c9dfe896966aaca386f302663ae0d",
@@ -335,8 +335,8 @@
     {
       "id": "OPS",
       "name": "Desktop, data protection and operations",
-      "code": ["apps/desktop/src/main.ts", "apps/desktop/src/custody.ts", "apps/desktop/src/preferences.ts", "apps/desktop/src/recovery.ts", "apps/server/src/offline.ts", "apps/server/src/auth.ts", "apps/server/src/cryptography.ts", "apps/server/src/errors.ts", "apps/server/src/jobs.ts", "packages/platform/src/operational-log.ts", "apps/web/src/components/Operations.tsx", "apps/web/src/components/NativeProtection.tsx", "apps/web/src/components/NativePreferences.tsx"],
-      "screens": ["sign-in", "sign-in-error", "operations", "server-tasks", "core-export", "rotating-runtime-diagnostics", "operational-log-recovery", "native-startup-preferences", "native-profile-protection", "native-device-lock", "native-offline-snapshot", "native-profile-recovery"],
+      "code": ["apps/desktop/src/main.ts", "apps/desktop/src/custody.ts", "apps/desktop/src/preferences.ts", "apps/desktop/src/recovery.ts", "apps/desktop/src/updates.ts", "apps/desktop/src/update-platform.ts", "scripts/native-update-repository.ts", "scripts/lib/native-package-policy.ts", "apps/server/src/offline.ts", "apps/server/src/auth.ts", "apps/server/src/cryptography.ts", "apps/server/src/errors.ts", "apps/server/src/jobs.ts", "packages/platform/src/operational-log.ts", "apps/web/src/components/Operations.tsx", "apps/web/src/components/NativeProtection.tsx", "apps/web/src/components/NativePreferences.tsx", "apps/web/src/components/NativeUpdates.tsx"],
+      "screens": ["sign-in", "sign-in-error", "operations", "server-tasks", "core-export", "rotating-runtime-diagnostics", "operational-log-recovery", "native-startup-preferences", "native-profile-protection", "native-device-lock", "native-offline-snapshot", "native-profile-recovery", "native-update-verification", "native-update-confirmation"],
       "items": [
         ["01", "Sandboxed renderer and privileged-service boundary", "full", "Node stays disabled with context isolation and sandboxing. The narrow named native bridge grants only explicit opaque selected-file operations after exact main-frame/origin and actual server user/workspace/session checks. SSO/subframes receive no bridge; no database, command, credential or arbitrary-path API is exposed. Business workflows remain server-owned."],
         ["02", "Stable actionable error codes", "full", "Source-safe typed errors and request correlation IDs."],
@@ -349,7 +349,7 @@
         ["09", "Unattended work without an open client", "full", "Backend-owned jobs and schedules continue independently of the desktop window."],
         ["10", "Recovery/offline startup mode", "full", "The bundled no-Node/CSP recovery page genuinely unlocks/recovers original encrypted committed core/selected-document copies after server shutdown and native restart. Pure read-only acquisition excludes credentials/configuration/jobs/outbound authority, guards exact owner/customer/document versions and refuses oversized scopes without truncation. Local search/view sends no network/model request or queued write. Cached facts remain last-authorized, not live membership/source proof; corrupt storage is preserved and explicit."],
         ["11", "Whole-state encrypted backup and restore UI", "missing", "Core JSON export excludes dedicated tables; full backup/restore is operational PostgreSQL/vault/key work."],
-        ["12", "Safer in-app updates and signed installer lifecycle", "missing", "Development packaging exists; automatic updates/signing/notarization are not configured."],
+        ["12", "Safer in-app updates and signed installer lifecycle", "full", "Online and bundled recovery controls use maintained TUF verification with authenticated bundled roots, sequential dual-authorized root rotation, retained role/version/expiry/hash state, bounded cookie-free downloads and no trust-reset or transport fallback. Exact platform/channel/app/version/digest and native publisher/signature/notarization policy are rechecked after explicit native confirmation. Consumed uncertain installer requests never replay; OS handoff is not installation proof or automatic self-replacement. Real root/publication tooling and fail-closed signing/notarization packaging preserve unsigned development defaults. Synthetic tests exercise actual TUF and simulated OS adapters, not live signing credentials or installation on a real device."],
         ["13", "Source-safe persistence/cancellation across navigation", "full", "Leased durable tasks, explicit interrupted outcomes and no blind external-effect replay."]
       ]
     },

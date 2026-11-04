@@ -1,10 +1,14 @@
 {
   "pages": 24,
-  "captures": 171,
+  "captures": 173,
   "uncaughtPageErrors": 0,
   "liveExternalRequests": 0,
   "calendarFixtureRequests": 2,
   "nativeCaptures": 8,
   "nativeUncaughtPageErrors": 0,
-  "nativeLiveExternalRequests": 0
+  "nativeLiveExternalRequests": 0,
+  "updateVerificationCaptures": 2,
+  "updateUncaughtPageErrors": 0,
+  "updateLiveExternalRequests": 0,
+  "updateFixtureTransport": "actual-TUF/synthetic-OS-bridge"
 }

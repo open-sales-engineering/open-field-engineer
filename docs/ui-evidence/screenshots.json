@@ -1196,9 +1196,23 @@
       "page": "settings",
       "file": "171-native-profile-recovery.png",
       "kind": "view"
+    },
+    {
+      "id": "native-update-verification",
+      "title": "Actual maintained TUF client, role/root/digest validation and verified installer state through a synthetic OS bridge",
+      "page": "settings",
+      "file": "172-native-update-verification.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-update-confirmation",
+      "title": "Exact real TUF target/version/hash approval before separately simulated native OS confirmation and handoff",
+      "page": "settings",
+      "file": "173-native-update-confirmation.png",
+      "kind": "panel"
     }
   ],
-  "capturedAt": "2026-11-04T17:13:12.343Z",
+  "capturedAt": "2026-11-04T22:16:24.671Z",
   "synthetic": true,
   "liveExternalRequests": 0,
   "calendarTransport": "fixture-only",

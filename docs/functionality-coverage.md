@@ -1,29 +1,29 @@
 # Functionality coverage and UI evidence
 
-Open Field Engineer 0.2.0 / code snapshot `57d227b2097a474839c82ab19898e16af6ce4a0f`.
+Open Field Engineer 0.2.0 / code snapshot `f62c77103779e82d9b3a55bfb30f4b08a985cafa`.
 Reference functional contract: local desktop reference 0.0.12, reviewed read-only.
 Generated 2026-11-04. This report is independently written in provider-neutral terms.
 
 ## Result
 
-**This is not 1:1 parity.** 188 full, 0 partial, 4 missing and 6 intentionally excluded capability bundles total **198** reference bundles. 14 independent enhancements are reported separately and do not inflate reference coverage.
+**This is not 1:1 parity.** 189 full, 0 partial, 3 missing and 6 intentionally excluded capability bundles total **198** reference bundles. 14 independent enhancements are reported separately and do not inflate reference coverage.
 
-The implementation assignment excludes **UX-02 (dashboard widget/layout customization)** in addition to the six organization-specific exclusions. Of the original 118 in-scope partial/missing bundles, 115 are now full and 3 remain partial/missing. The matrix states those remaining differences explicitly; generic connectors, fixture-only tenancy and visible menus are not completion claims.
+The implementation assignment excludes **UX-02 (dashboard widget/layout customization)** in addition to the six organization-specific exclusions. Of the original 118 in-scope partial/missing bundles, 116 are now full and 2 remain partial/missing. The matrix states those remaining differences explicitly; generic connectors, fixture-only tenancy and visible menus are not completion claims.
 
 | Classification | Count |
 | --- | ---: |
-| Full equivalents | 188 |
+| Full equivalents | 189 |
 | Partial foundations | 0 |
-| Missing equivalents | 4 |
+| Missing equivalents | 3 |
 | Intentionally excluded assumptions | 6 |
 | Reference inventory total | 198 |
 | In-scope reference bundles | 191 |
 | Outside this assignment, still classified in the reference inventory | 1 |
 | Original in-scope gap bundles | 118 |
-| Resolved original gap bundles | 115 |
-| Remaining original gap bundles | 3 |
+| Resolved original gap bundles | 116 |
+| Remaining original gap bundles | 2 |
 | New/extended capabilities, separate from the denominator | 14 |
-| Captured UI surfaces | 171 |
+| Captured UI surfaces | 173 |
 | App destinations represented | 24 |
 
 ## Method and evidence limits
@@ -34,7 +34,7 @@ Each row counts one independently reviewable user outcome or closely related con
 
 The reference inventory covers its documented feature families and visible feature registry. It is not a certification of the reference build or a mathematically exhaustive count of all source functions. Private source text, identifiers, prompts and assets are not included. The independent app was inspected directly, including gaps where backend support has no equivalent UI.
 
-All 171 PNGs come from a running production web build with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. There were zero uncaught page errors and zero live external tenant requests. Calendar responses are transport fixtures, not a live vendor sign-in. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
+All 173 PNGs come from a running production web build with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. There were zero uncaught page errors and zero live external tenant requests. Calendar responses are transport fixtures, not a live vendor sign-in. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
 
 ## Neutrality check
 
@@ -42,7 +42,7 @@ First-party tracked source, documentation and generated report text were checked
 
 ## Largest remaining gaps
 
-- Desktop, data protection and operations: OPS-05 (Missing) Whole business-database encryption at rest; OPS-11 (Missing) Whole-state encrypted backup and restore UI; OPS-12 (Missing) Safer in-app updates and signed installer lifecycle.
+- Desktop, data protection and operations: OPS-05 (Missing) Whole business-database encryption at rest; OPS-11 (Missing) Whole-state encrypted backup and restore UI.
 
 ## Coverage by family
 
@@ -65,7 +65,7 @@ First-party tracked source, documentation and generated report text were checked
 | Research chat and model controls | 13 | 0 | 0 | 0 | 13 |
 | Events and analytics | 8 | 0 | 0 | 0 | 8 |
 | Personal reminders and scheduling | 10 | 0 | 0 | 0 | 10 |
-| Desktop, data protection and operations | 10 | 0 | 3 | 0 | 13 |
+| Desktop, data protection and operations | 11 | 0 | 2 | 0 | 13 |
 | Deliberately omitted organization-specific assumptions | 0 | 0 | 0 | 6 | 6 |
 
 ## Classification definitions
@@ -409,9 +409,9 @@ UI evidence: [reminders](ui-evidence/screenshots/054-reminders.png), [reminder-e
 
 ## OPS: Desktop, data protection and operations
 
-Independent-app source evidence: `apps/desktop/src/main.ts`, `apps/desktop/src/custody.ts`, `apps/desktop/src/preferences.ts`, `apps/desktop/src/recovery.ts`, `apps/server/src/offline.ts`, `apps/server/src/auth.ts`, `apps/server/src/cryptography.ts`, `apps/server/src/errors.ts`, `apps/server/src/jobs.ts`, `packages/platform/src/operational-log.ts`, `apps/web/src/components/Operations.tsx`, `apps/web/src/components/NativeProtection.tsx`, `apps/web/src/components/NativePreferences.tsx`.
+Independent-app source evidence: `apps/desktop/src/main.ts`, `apps/desktop/src/custody.ts`, `apps/desktop/src/preferences.ts`, `apps/desktop/src/recovery.ts`, `apps/desktop/src/updates.ts`, `apps/desktop/src/update-platform.ts`, `scripts/native-update-repository.ts`, `scripts/lib/native-package-policy.ts`, `apps/server/src/offline.ts`, `apps/server/src/auth.ts`, `apps/server/src/cryptography.ts`, `apps/server/src/errors.ts`, `apps/server/src/jobs.ts`, `packages/platform/src/operational-log.ts`, `apps/web/src/components/Operations.tsx`, `apps/web/src/components/NativeProtection.tsx`, `apps/web/src/components/NativePreferences.tsx`, `apps/web/src/components/NativeUpdates.tsx`.
 
-UI evidence: [sign-in](ui-evidence/screenshots/001-sign-in.png), [sign-in-error](ui-evidence/screenshots/002-sign-in-error.png), [operations](ui-evidence/screenshots/082-operations.png), [server-tasks](ui-evidence/screenshots/069-server-tasks.png), [core-export](ui-evidence/screenshots/100-core-export.png), [rotating-runtime-diagnostics](ui-evidence/screenshots/162-rotating-runtime-diagnostics.png), [operational-log-recovery](ui-evidence/screenshots/163-operational-log-recovery.png), [native-startup-preferences](ui-evidence/screenshots/167-native-startup-preferences.png), [native-profile-protection](ui-evidence/screenshots/168-native-profile-protection.png), [native-device-lock](ui-evidence/screenshots/169-native-device-lock.png), [native-offline-snapshot](ui-evidence/screenshots/170-native-offline-snapshot.png), [native-profile-recovery](ui-evidence/screenshots/171-native-profile-recovery.png).
+UI evidence: [sign-in](ui-evidence/screenshots/001-sign-in.png), [sign-in-error](ui-evidence/screenshots/002-sign-in-error.png), [operations](ui-evidence/screenshots/082-operations.png), [server-tasks](ui-evidence/screenshots/069-server-tasks.png), [core-export](ui-evidence/screenshots/100-core-export.png), [rotating-runtime-diagnostics](ui-evidence/screenshots/162-rotating-runtime-diagnostics.png), [operational-log-recovery](ui-evidence/screenshots/163-operational-log-recovery.png), [native-startup-preferences](ui-evidence/screenshots/167-native-startup-preferences.png), [native-profile-protection](ui-evidence/screenshots/168-native-profile-protection.png), [native-device-lock](ui-evidence/screenshots/169-native-device-lock.png), [native-offline-snapshot](ui-evidence/screenshots/170-native-offline-snapshot.png), [native-profile-recovery](ui-evidence/screenshots/171-native-profile-recovery.png), [native-update-verification](ui-evidence/screenshots/172-native-update-verification.png), [native-update-confirmation](ui-evidence/screenshots/173-native-update-confirmation.png).
 
 | ID | Reference capability | Status | Implementation and material difference |
 | --- | --- | --- | --- |
@@ -426,7 +426,7 @@ UI evidence: [sign-in](ui-evidence/screenshots/001-sign-in.png), [sign-in-error]
 | OPS-09 | Unattended work without an open client | Full | Backend-owned jobs and schedules continue independently of the desktop window. |
 | OPS-10 | Recovery/offline startup mode | Full | The bundled no-Node/CSP recovery page genuinely unlocks/recovers original encrypted committed core/selected-document copies after server shutdown and native restart. Pure read-only acquisition excludes credentials/configuration/jobs/outbound authority, guards exact owner/customer/document versions and refuses oversized scopes without truncation. Local search/view sends no network/model request or queued write. Cached facts remain last-authorized, not live membership/source proof; corrupt storage is preserved and explicit. |
 | OPS-11 | Whole-state encrypted backup and restore UI | Missing | Core JSON export excludes dedicated tables; full backup/restore is operational PostgreSQL/vault/key work. |
-| OPS-12 | Safer in-app updates and signed installer lifecycle | Missing | Development packaging exists; automatic updates/signing/notarization are not configured. |
+| OPS-12 | Safer in-app updates and signed installer lifecycle | Full | Online and bundled recovery controls use maintained TUF verification with authenticated bundled roots, sequential dual-authorized root rotation, retained role/version/expiry/hash state, bounded cookie-free downloads and no trust-reset or transport fallback. Exact platform/channel/app/version/digest and native publisher/signature/notarization policy are rechecked after explicit native confirmation. Consumed uncertain installer requests never replay; OS handoff is not installation proof or automatic self-replacement. Real root/publication tooling and fail-closed signing/notarization packaging preserve unsigned development defaults. Synthetic tests exercise actual TUF and simulated OS adapters, not live signing credentials or installation on a real device. |
 | OPS-13 | Source-safe persistence/cancellation across navigation | Full | Leased durable tasks, explicit interrupted outcomes and no blind external-effect replay. |
 
 ## EXC: Deliberately omitted organization-specific assumptions
@@ -642,12 +642,17 @@ Full-size PNGs are supplied in the gallery and archive. Related actions can shar
 | [native-device-lock](ui-evidence/screenshots/169-native-device-lock.png) | settings | Real OS lock signal drops active keys and replaces remote content with bundled protected recovery |
 | [native-offline-snapshot](ui-evidence/screenshots/170-native-offline-snapshot.png) | settings | Actual encrypted committed data remains usable read-only after the real fixture server is stopped |
 | [native-profile-recovery](ui-evidence/screenshots/171-native-profile-recovery.png) | settings | Actual offline restart and single-use active-profile recovery preserve original encrypted data without exposing a kit |
+| [native-update-verification](ui-evidence/screenshots/172-native-update-verification.png) | settings | Actual maintained TUF client, role/root/digest validation and verified installer state through a synthetic OS bridge |
+| [native-update-confirmation](ui-evidence/screenshots/173-native-update-confirmation.png) | settings | Exact real TUF target/version/hash approval before separately simulated native OS confirmation and handoff |
 
 ## Reproduce the evidence
 
 ```sh
 npm run build
 OFE_CAPTURE_UI_GALLERY=1 npm run test:browser -- tests/browser/ui-gallery.spec.ts --workers=1
+OFE_CAPTURE_NATIVE_GALLERY=1 npm run test:desktop -- tests/desktop/native-files.spec.ts
+OFE_CAPTURE_NATIVE_CUSTODY=1 npm run test:desktop -- tests/desktop/custody.spec.ts
+OFE_CAPTURE_UPDATES_GALLERY=1 npm run test:browser -- tests/browser/native-updates.spec.ts
 node scripts/build-coverage-report.mjs
 ```
 
