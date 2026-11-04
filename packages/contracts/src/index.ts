@@ -3,6 +3,7 @@ import {verifiedCommercialSchema} from './discovery.js';
 import type {UiExperience} from './ui.js';
 import {dailyRequestSchema} from './daily.js';
 import {nativeSourceRequestSchema,nativeActionRequestSchema} from './native.js';
+import {mailboxScanRequestSchema} from './mailbox.js';
 
 export const idSchema = z.uuid();
 const shortText = z.string().trim().min(1).max(200);
@@ -210,7 +211,7 @@ export type ApiAlternative=z.infer<typeof apiAlternativeSchema>;
 export const connectorConfigSchema = z.object({
   id: idSchema,
   label: shortText,
-  kind: z.enum(['mcp', 'api', 'issues','calendar-google','calendar-outlook']),
+  kind: z.enum(['mcp', 'api', 'issues','calendar-google','calendar-outlook','mail-google','mail-outlook']),
   preset: z.enum(['slack', 'github']).optional(),
   authMode: z.enum(['token', 'oauth', 'none']).optional(),
   oauth: z.object({
@@ -257,7 +258,7 @@ export const runRequestSchema = z.object({
   playbookId: z.string().max(100).optional(),
   prompt: z.string().trim().min(1).max(12_000),
   connectorIds: z.array(idSchema).max(20).refine((ids) => new Set(ids).size === ids.length, 'Choose each connector once.'),
-  workflow: z.enum(['chat','research','career-chat','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','vault-sync','daily-brief','native-source','native-action','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','release-summarize','release-refresh','rfi-answer']).optional(),
+  workflow: z.enum(['chat','research','career-chat','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','vault-sync','daily-brief','native-source','native-action','mailbox-scan','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','release-summarize','release-refresh','rfi-answer']).optional(),
   readOnly:z.boolean().optional(),
   modelOptions:z.object({reasoningEffort:z.enum(['none','low','medium','high']).optional(),maxOutputTokens:z.number().int().min(256).max(32768).optional()}).strict().optional(),
   modelTier:z.enum(['fast','balanced','deep']).optional(),
@@ -286,6 +287,7 @@ export const runRequestSchema = z.object({
   daily:dailyRequestSchema.optional(),
   native:nativeSourceRequestSchema.optional(),
   nativeAction:nativeActionRequestSchema.optional(),
+  mailbox:mailboxScanRequestSchema.optional(),
 });
 export type RunRequest = z.infer<typeof runRequestSchema>;
 

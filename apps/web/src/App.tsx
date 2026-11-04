@@ -5,7 +5,6 @@ import type { Account,AppState, AuthSession, ConnectorSave, FieldClient, Entity,
 import {jobSummarySchema} from '@ofe/contracts/runtime';
 import { client } from './api';
 import { Login } from './components/Login';
-import {Followups,Feedback} from './components/TranscriptOutputs';
 import type {ActiveAssistantRun} from './components/Assistant';
 import { Modal } from './components/Modal';
 import type {RecordDraft} from './components/RecordEditor';
@@ -19,6 +18,8 @@ import {appErrorSchema} from '@ofe/contracts/runtime';
 import {z} from 'zod';
 const initialPage=():Page=>navigation.find((item)=>item.id===new URL(location.href).searchParams.get('view'))?.id??'overview';
 const Career=lazy(()=>import('./components/Career'));
+const Followups=lazy(()=>import('./components/TranscriptOutputs').then(module=>({default:module.Followups})));
+const Feedback=lazy(()=>import('./components/TranscriptOutputs').then(module=>({default:module.Feedback})));
 const CrmEnrichment=lazy(()=>import('./components/CrmEnrichment').then(module=>({default:module.CrmEnrichment})));
 const CallWorkspace=lazy(()=>import('./components/CallWorkspace').then(module=>({default:module.CallWorkspace})));
 const NoteVault=lazy(()=>import('./components/NoteVault'));
@@ -375,8 +376,8 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
         {page==='demos'&&<Suspense fallback={<p role="status">Loading demo registry...</p>}><Demos key={`${accountId??'all'}:${demoCallId??'all'}`} state={state} accountId={accountId} callId={demoCallId} onChange={applyState} onCustomer={id=>{if(active&&id!==accountId){setNotice({error:true,message:'Finish or cancel research before changing its customer scope.'});return;}selectAccount(id);setPage('accounts');}} onCall={actions.callWorkspace} onOpenLink={actions.openLink} onClearCall={()=>setDemoCallId(undefined)}/></Suspense>}
         {page==='tickets'&&<Suspense fallback={<p role="status">Loading customer tickets...</p>}><Tickets key={accountId??'none'} account={workspace.accounts.find(account=>account.id===accountId)} state={state} onSettings={()=>setPage('settings')} onOpenLink={actions.openLink}/></Suspense>}
         {page==='vault'&&<Suspense fallback={<p role="status">Loading workspace vault...</p>}><NoteVault state={state} onOpenLink={actions.openLink} onChange={applyState}/></Suspense>}
-        {page==='followups'&&<Followups state={state} onOpenLink={actions.openLink}/>}
-        {page==='feedback'&&<Feedback state={state} onOpenLink={actions.openLink} onChange={applyState}/>}
+        {page==='followups'&&<Suspense fallback={<p role="status">Loading source-backed follow-ups...</p>}><Followups state={state} onOpenLink={actions.openLink}/></Suspense>}
+        {page==='feedback'&&<Suspense fallback={<p role="status">Loading source-backed feedback...</p>}><Feedback state={state} onOpenLink={actions.openLink} onChange={applyState}/></Suspense>}
         {page==='releases'&&<Suspense fallback={<p role="status">Loading release feeds...</p>}><Releases state={state} onOpenLink={actions.openLink}/></Suspense>}
         {page==='week'&&<Suspense fallback={<p role="status">Loading private calendar workspace...</p>}><WorkWeek/></Suspense>}
         {page==='reminders'&&<Suspense fallback={<p role="status">Loading reminders and schedules...</p>}><Reminders/></Suspense>}

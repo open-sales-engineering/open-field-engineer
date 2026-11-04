@@ -26,7 +26,7 @@ export class ExperienceService{
 export class NotificationService{
   constructor(readonly repository:WorkspaceRepository){}
   async add(input:unknown){
-    const data=notificationInputSchema.parse(input);const fingerprint=createHash('sha256').update(JSON.stringify({code:data.code,message:data.message,view:data.view})).digest('hex');
+    const data=notificationInputSchema.parse(input);const fingerprint=createHash('sha256').update(JSON.stringify({code:data.code,message:data.groupKey??data.message,view:data.view})).digest('hex');
     await this.repository.transaction(client=>client.query("INSERT INTO user_notifications(workspace_id,user_id,id,fingerprint,body) VALUES($1,$2,$3,$4,$5) ON CONFLICT(workspace_id,user_id,fingerprint) DO UPDATE SET occurrences=user_notifications.occurrences+1,body=excluded.body,is_read=false,is_dismissed=false,updated_at=now()",[this.repository.principal.workspaceId,this.repository.principal.user.id,randomUUID(),fingerprint,data]));
     return this.list();
   }

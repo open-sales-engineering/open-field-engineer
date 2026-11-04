@@ -100,6 +100,15 @@ checks, single-use dispatch and durable uncertain outcomes prevent blind replay.
 Read-only reconciliation may inspect an original historical target without
 overwriting newer shared facts. See [native account actions](native-account-actions.md).
 
+Native Gmail/Outlook sources reuse the state/PKCE/session-bound authorization
+lifecycle with separate mailbox scopes/tokens. Explicit private source policies
+authorize bounded deterministic self-inbox reads and optional automatic
+schedules. Raw messages/triage remain owner-private; customer follow-up imports
+and private reminders require source review. Exact native mailbox-draft
+confirmations prove recipient/body/owner and an unsent provider draft. No send
+operation exists. These domain OAuth grants do not expose credentials or blanket
+authority to generic API/MCP/model tools. See [native mailboxes](native-mailboxes.md).
+
 Provider/MCP/calendar credentials use context-bound AES-256-GCM. The 32-byte
 server master key is not stored in PostgreSQL or sent to the client. AAD binds
 ciphertext to workspace, user, configuration and credential slot. Arbitrary

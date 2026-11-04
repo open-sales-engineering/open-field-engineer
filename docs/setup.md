@@ -170,6 +170,13 @@ The app does not claim that deleting a local token revokes an external grant.
 Dispatches interrupted before their result was persisted become uncertain when
 you open action history after two minutes; they are not retried automatically.
 
+## Native mailboxes
+
+Gmail and Outlook mailbox discovery/drafts use a separate native OAuth callback
+and separately requested scopes. Register
+`${OFE_PUBLIC_URL}/api/v1/mailboxes/oauth/callback` before enabling those features.
+See [native mailbox setup and source policies](native-mailboxes.md).
+
 ## Desktop client
 
 Build first, then run `npm run desktop` with `OFE_SERVER_URL` set to your server.

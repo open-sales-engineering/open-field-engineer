@@ -1,4 +1,4 @@
-import {useEffect,useState,type FormEvent} from 'react';
+import {lazy,Suspense,useEffect,useState,type FormEvent} from 'react';
 import {z} from 'zod';
 import type {AppState} from '@ofe/contracts';
 import {discoveryStateSchema,discoveryPurposeSchema,releaseSchema,type DiscoveryProfile} from '@ofe/contracts/domain';
@@ -8,6 +8,7 @@ import {Modal} from './Modal';
 
 type State=z.infer<typeof discoveryStateSchema>;
 const defaultMapping={records:'records',id:'id',title:'title',content:'content',occurredAt:'occurredAt',end:'end',participants:'participants',requester:'requester',recipients:'recipients',actionable:'actionable',copied:'copied',url:'url',meetingId:'meetingId',commercial:'commercial',public:'public',private:'isPrivate',isDirect:'isDirect',isChannel:'isChannel',channelType:'channelType',owner:'owner',dependencies:'dependencies'};
+const Mailboxes=lazy(()=>import('./Mailboxes'));
 export default function SourceDiscovery({state,onChange}:{state:AppState;onChange(state:AppState):void}){
   const [data,setData]=useState<State>({profiles:[],candidates:[]});
   const [editing,setEditing]=useState<DiscoveryProfile|null>();
@@ -52,6 +53,7 @@ export default function SourceDiscovery({state,onChange}:{state:AppState;onChang
     if(result.ok){setData(result.value);const next=await client.load();if(next.ok)onChange(next.value);else setError(next.error.message);}else setError(result.error.message);
   }
   return <div className="settings-stack">
+    <Suspense fallback={<p role="status">Loading native mailbox sources...</p>}><Mailboxes state={state} onChange={onChange}/></Suspense>
     <section className="privacy-strip"><div><strong>Source-specific discovery, not generic research</strong><p>Original requester/participant evidence, exact customer matching, bounded windows and private reviewed suggestions. External reads require fresh exact approval. Applying a suggestion is a separate action.</p></div></section>
     <div className="section-tools"><label>Source purpose<select value={filter} onChange={event=>setFilter(event.target.value)}><option value="">All purposes</option>{discoveryPurposeSchema.options.map(value=><option key={value}>{value}</option>)}</select></label><label>Window start (UTC)<input type="date" value={start} onChange={event=>setStart(event.target.value)}/></label><label>Exclusive window end (UTC)<input type="date" value={end} onChange={event=>setEnd(event.target.value)}/></label><button type="button" className="button secondary" disabled={busy} onClick={()=>{void reload();}}>Reload suggestions</button><button type="button" className="button" disabled={busy||state.role==='viewer'} onClick={()=>{setConnectorId('');setEditing(null);}}>Add source profile</button></div>
     {error&&<p role="status" className="form-error">{error}</p>}

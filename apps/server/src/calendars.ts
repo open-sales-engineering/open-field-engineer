@@ -1,15 +1,13 @@
 import {randomUUID,createHash} from 'node:crypto';
-import * as oauth from 'openid-client';
 import {Temporal} from '@js-temporal/polyfill';
 import {z} from 'zod';
 import {calendarConnectionSchema,calendarEventSchema,calendarActionInputSchema,calendarActionSchema,calendarCorrectionSchema} from '@ofe/contracts/domain';
 import {WorkspaceRepository} from './repository.js';
-import {opaqueToken,tokenHash} from './cryptography.js';
 import {OperationError} from './errors.js';
 import {requestJson} from './providers.js';
+import {NativeAuthorizationService,nativeOAuthConfiguration} from './native-oauth.js';
 
 type Provider='google'|'outlook';
-const tokensSchema=z.object({access_token:z.string(),refresh_token:z.string().optional(),expires_at:z.number()});
 const sourceHash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export function normalizeCalendarEvent(raw:unknown,provider:Provider,timezone:string){
   const row=z.record(z.string(),z.unknown()).parse(raw);
@@ -45,23 +43,11 @@ export function normalizeCalendarEvent(raw:unknown,provider:Provider,timezone:st
 }
 export class CalendarService{
   constructor(readonly repository:WorkspaceRepository){}
-  private oauth(provider:Provider,write=false){
-    const config=this.repository.config;
-    const id=provider==='google'?config.OFE_GOOGLE_CLIENT_ID:config.OFE_MICROSOFT_CLIENT_ID;
-    const secret=provider==='google'?config.OFE_GOOGLE_CLIENT_SECRET:config.OFE_MICROSOFT_CLIENT_SECRET;
-    if(!id||!secret)throw new OperationError('OFE_CALENDAR_CONFIG',`The server administrator must register and configure the ${provider==='google'?'Google':'Microsoft'} calendar OAuth client first.`,503);
-    const issuer=provider==='google'?'https://accounts.google.com':`https://login.microsoftonline.com/${config.OFE_MICROSOFT_TENANT}/v2.0`;
-    const configuration=new oauth.Configuration({
-      issuer,authorization_endpoint:provider==='google'?'https://accounts.google.com/o/oauth2/v2/auth':`https://login.microsoftonline.com/${config.OFE_MICROSOFT_TENANT}/oauth2/v2.0/authorize`,
-      token_endpoint:provider==='google'?'https://oauth2.googleapis.com/token':`https://login.microsoftonline.com/${config.OFE_MICROSOFT_TENANT}/oauth2/v2.0/token`,
-      token_endpoint_auth_methods_supported:['client_secret_post'],
-    },id,secret);
-    configuration.timeout=20;
-    const scope=provider==='google'
-      ?`https://www.googleapis.com/auth/calendar.readonly${write?' https://www.googleapis.com/auth/calendar.events':''}`
-      :`offline_access User.Read ${write?'Calendars.ReadWrite':'Calendars.Read'}`;
-    return{configuration,scope};
-  }
+  private oauth(provider:Provider,write=false){return nativeOAuthConfiguration(this.repository.config,provider,'calendar',write);}
+  private authorization(){return new NativeAuthorizationService(this.repository,'calendar',async(client,id)=>{
+    await client.query('DELETE FROM calendar_events WHERE workspace_id=$1 AND user_id=$2 AND connection_id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
+    await client.query('DELETE FROM calendar_corrections WHERE workspace_id=$1 AND user_id=$2 AND connection_id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
+  });}
   async list(){
     return this.repository.transaction(async(client)=>(await client.query('SELECT * FROM calendar_connections WHERE workspace_id=$1 AND user_id=$2 ORDER BY created_at,id',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows.map((row)=>calendarConnectionSchema.parse({id:row.id,provider:row.provider,label:row.label,connected:row.is_connected,writeEnabled:row.write_enabled,authorizationGeneration:row.authorization_generation})));
   }
@@ -100,57 +86,14 @@ export class CalendarService{
     return this.list();
   }
   async authorize(id:string,sessionHash:string){
-    const connection=await this.connection(id);
-    const {configuration,scope}=this.oauth(connection.provider,connection.writeEnabled);
-    const state=opaqueToken();const browser=opaqueToken();const verifier=oauth.randomPKCECodeVerifier();
-    const hash=tokenHash(state);
-    await this.repository.transaction(async(client)=>{
-      const generation=await client.query('UPDATE calendar_connections SET authorization_generation=authorization_generation+1 WHERE workspace_id=$1 AND user_id=$2 AND id=$3 RETURNING authorization_generation',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
-      if(!generation.rowCount)throw new OperationError('OFE_NOT_FOUND','Calendar connection not found.',404);
-      await client.query("DELETE FROM oauth_states WHERE workspace_id=$1 AND user_id=$2 AND owner_id=$3 AND purpose='calendar'",[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
-      await client.query("INSERT INTO oauth_states(state_hash,browser_hash,purpose,user_id,workspace_id,owner_id,encrypted_payload,expires_at) VALUES($1,$2,'calendar',$3,$4,$5,$6,now()+interval '10 minutes')",[hash,tokenHash(browser),this.repository.principal.user.id,this.repository.principal.workspaceId,id,this.repository.secrets.encrypt(JSON.stringify({verifier,sessionHash,provider:connection.provider,writeEnabled:connection.writeEnabled,generation:generation.rows[0].authorization_generation}),`calendar:${this.repository.principal.user.id}:${hash}`)]);
-    });
-    const parameters:Record<string,string>={redirect_uri:`${this.repository.config.publicOrigin}/api/v1/calendars/oauth/callback`,response_type:'code',scope,state,code_challenge_method:'S256',code_challenge:await oauth.calculatePKCECodeChallenge(verifier)};
-    if(connection.provider==='google'){parameters.access_type='offline';parameters.prompt='consent';}
-    return{url:oauth.buildAuthorizationUrl(configuration,parameters).toString(),browserToken:browser};
+    return this.authorization().authorize(id,sessionHash);
   }
   async callback(id:string,state:string,encrypted:string,currentUrl:URL,sessionHash:string){
-    const connection=await this.connection(id);
-    const saved=z.object({verifier:z.string(),sessionHash:z.string(),provider:z.enum(['google','outlook']),writeEnabled:z.boolean(),generation:z.number().int().positive()}).parse(JSON.parse(this.repository.secrets.decrypt(encrypted,`calendar:${this.repository.principal.user.id}:${tokenHash(state)}`)));
-    if(saved.sessionHash!==sessionHash||saved.provider!==connection.provider||saved.writeEnabled!==connection.writeEnabled)throw new OperationError('OFE_CALENDAR_STATE','The session or calendar configuration changed. Start authorization again.',409);
-    const {configuration}=this.oauth(connection.provider,connection.writeEnabled);
-    let tokens;
-    try{tokens=await oauth.authorizationCodeGrant(configuration,currentUrl,{expectedState:state,pkceCodeVerifier:saved.verifier});}
-    catch{throw new OperationError('OFE_CALENDAR_OAUTH','Calendar authorization could not be verified. Reconnect and check the registered callback URL.',401);}
-    await this.repository.transaction(async(client)=>{
-      const current=await client.query('UPDATE calendar_connections SET is_connected=true,authorization_generation=authorization_generation+1,updated_at=now() WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND authorization_generation=$4 RETURNING id',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,saved.generation]);
-      if(!current.rowCount)throw new OperationError('OFE_CALENDAR_STATE','Calendar authorization was superseded or disconnected. Start sign-in again.',409);
-      await client.query('DELETE FROM calendar_events WHERE workspace_id=$1 AND user_id=$2 AND connection_id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
-      await client.query('DELETE FROM calendar_corrections WHERE workspace_id=$1 AND user_id=$2 AND connection_id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
-      await this.repository.saveSecretWith(client,id,'calendar-tokens',JSON.stringify({access_token:tokens.access_token,refresh_token:tokens.refresh_token,expires_at:Date.now()+Number(tokens.expires_in??3600)*1000}));
-    },true);
+    await this.authorization().callback(id,state,encrypted,currentUrl,sessionHash);
     return this.list();
   }
   private async access(id:string){
-    const connection=await this.connection(id);
-    if(!connection.connected)throw new OperationError('OFE_CALENDAR_DISCONNECTED','Connect this calendar before syncing.',409);
-    const secret=await this.repository.secret(id,'calendar-tokens');
-    if(!secret)throw new OperationError('OFE_CALENDAR_DISCONNECTED','Calendar credentials are unavailable. Reconnect.',409);
-    let tokens=tokensSchema.parse(JSON.parse(secret));
-    if(tokens.expires_at>Date.now()+60_000)return{connection,token:tokens.access_token};
-    await this.repository.transaction(async(client)=>{
-      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`${this.repository.principal.user.id}:${id}:calendar-refresh`]);
-      const current=await this.repository.secretWith(client,id,'calendar-tokens');
-      if(!current)throw new OperationError('OFE_CALENDAR_DISCONNECTED','Calendar credentials were removed.',409);
-      tokens=tokensSchema.parse(JSON.parse(current));if(tokens.expires_at>Date.now()+60_000)return;
-      if(!tokens.refresh_token)throw new OperationError('OFE_CALENDAR_RECONNECT','The calendar needs a new interactive sign-in.',409);
-      try{
-        const refreshed=await oauth.refreshTokenGrant(this.oauth(connection.provider,connection.writeEnabled).configuration,tokens.refresh_token);
-        tokens={access_token:refreshed.access_token,refresh_token:refreshed.refresh_token??tokens.refresh_token,expires_at:Date.now()+Number(refreshed.expires_in??3600)*1000};
-        await this.repository.saveSecretWith(client,id,'calendar-tokens',JSON.stringify(tokens));
-      }catch(error){if(error instanceof OperationError)throw error;throw new OperationError('OFE_CALENDAR_REFRESH','Calendar access could not refresh. Reconnect in Work Week.',401);}
-    });
-    return{connection,token:tokens.access_token};
+    return this.authorization().access(id);
   }
   async remoteEvents(id:string,start:string,end:string,timezone:string,signal=AbortSignal.timeout(300_000)){
     const {connection,token}=await this.access(id);

@@ -46,6 +46,8 @@ import {DailyService} from './daily.js';
 import {CareerFileService} from './career-files.js';
 import {CareerCatchUpService} from './career-catchup.js';
 import {NativeWorkflowService} from './native-workflows.js';
+import {MailboxService} from './mailboxes.js';
+import {MailboxDraftService} from './mailbox-drafts.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -102,6 +104,13 @@ export async function createApplication(config: ServerConfig, database = new Dat
     return new WorkspaceRepository(database, principal, secrets, config);
   }
   const state = async (repo: WorkspaceRepository) => ({ ...await repo.state(), jobs: await jobs.list(repo) });
+  async function mailboxSchedule(repo:WorkspaceRepository,id:string){
+    const connection=await new MailboxService(repo).connection(id);
+    if(!connection.settings.automatic||!connection.connected)throw new OperationError('OFE_MAILBOX_SCHEDULE','Enable automatic native reads and connect this mailbox before scheduling it.',409);
+    const current=await repo.transaction(async client=>(await client.query('SELECT request FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[repo.principal.workspaceId,repo.principal.user.id,id])).rows[0]);
+    if(current&&current.request.mailbox?.connectionId!==id)throw new OperationError('OFE_MAILBOX_SCHEDULE','This native source schedule identity belongs to another workflow.',409);
+    return new ScheduleService(repo,jobs).save({id,name:`Native mailbox: ${connection.label}`,intervalMinutes:connection.settings.intervalMinutes,startDelayMinutes:0,enabled:true,request:{runId:randomUUID(),threadId:randomUUID(),prompt:'Scan the explicitly authorized native self mailbox under its saved bounded source policy. Never send mail.',connectorIds:[],workflow:'mailbox-scan',mailbox:{connectionId:id,expectedVersion:connection.version}}});
+  }
   function json<T>(response: Response, value: T, status = 200) { return response.status(status).json({ ok: true, value } satisfies Result<T>); }
   function route(method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, handler: (request: Request, response: Response) => Promise<unknown>) {
     app[method](path, (request, response, next) => { void handler(request, response).catch(next); });
@@ -292,6 +301,37 @@ export async function createApplication(config: ServerConfig, database = new Dat
     return json(response,{queuedProfiles:queued,failures,unconfigured,status:failures.length||unconfigured.length?'partial':'queued',coverage:'Separate private one-shot tasks; each source still requires fresh exact approval. Failures remain visible per schedule/task.'},202);
   });
   route('get','/api/v1/calendars/connections',async(request,response)=>json(response,await new CalendarService(await repository(request)).list()));
+  route('get','/api/v1/mailboxes',async(request,response)=>json(response,await new MailboxService(await repository(request)).list()));
+  route('post','/api/v1/mailboxes',async(request,response)=>json(response,await new MailboxService(await repository(request,true)).create(request.body),201));
+  route('put','/api/v1/mailboxes/:id/settings',async(request,response)=>{
+    const repo=await repository(request,true),id=idSchema.parse(request.params.id);jobs.invalidate(repo,'connector',id);
+    const result=await new MailboxService(repo).settings(id,request.body),connection=result.connections.find(connection=>connection.id===id);
+    if(connection?.settings.automatic&&connection.connected)await mailboxSchedule(repo,id);return json(response,result);
+  });
+  route('post','/api/v1/mailboxes/:id/schedules',async(request,response)=>json(response,await mailboxSchedule(await repository(request,true),idSchema.parse(request.params.id)),201));
+  route('get','/api/v1/mailbox-drafts',async(request,response)=>json(response,await new MailboxDraftService(await repository(request)).list()));
+  route('post','/api/v1/mailbox-drafts',async(request,response)=>json(response,await new MailboxDraftService(await repository(request,true)).preview(request.body),201));
+  route('post','/api/v1/mailbox-drafts/:id/confirmations',async(request,response)=>json(response,await new MailboxDraftService(await repository(request,true)).confirm(idSchema.parse(request.params.id),request.body)));
+  route('post','/api/v1/mailbox-drafts/:id/reconciliations',async(request,response)=>json(response,await new MailboxDraftService(await repository(request,true)).confirm(idSchema.parse(request.params.id),request.body,AbortSignal.timeout(180_000),true)));
+  route('post','/api/v1/mailboxes/:id/disconnections',async(request,response)=>{const repo=await repository(request,true),id=idSchema.parse(request.params.id);jobs.invalidate(repo,'connector',id);return json(response,await new MailboxService(repo).disconnect(id));});
+  route('post','/api/v1/mailboxes/messages/:id/reviews',async(request,response)=>json(response,await new MailboxService(await repository(request,true)).review(idSchema.parse(request.params.id),request.body)));
+  route('post','/api/v1/mailboxes/:id/authorizations',async(request,response)=>{
+    const session=await mutationSession(request),repo=await repository(request);
+    const id=idSchema.parse(request.params.id);jobs.invalidate(repo,'connector',id);
+    const result=await new MailboxService(repo).authorization().authorize(id,session.hash);
+    response.cookie(oauthCookie,result.browserToken,{...cookieOptions,maxAge:600_000});return json(response,{url:result.url});
+  });
+  route('get','/api/v1/mailboxes/oauth/callback',async(request,response)=>{
+    const session=await authenticated(request),input=z.object({state:z.string().min(32).max(200),code:z.string().min(1).max(4096)}).parse(request.query);
+    const browser=cookies(request)[oauthCookie];if(!browser)throw new OperationError('OFE_MAILBOX_STATE','The native mailbox browser state expired. Reconnect its source.');
+    const rows=await database.pool.query("DELETE FROM oauth_states WHERE state_hash=$1 AND browser_hash=$2 AND purpose='mailbox' AND user_id=$3 AND expires_at>now() RETURNING *",[tokenHash(input.state),tokenHash(browser),session.user.id]);
+    if(!rows.rowCount)throw new OperationError('OFE_MAILBOX_STATE','Mailbox state expired or was already consumed.');
+    const saved=z.object({workspace_id:z.uuid(),owner_id:z.uuid(),encrypted_payload:z.string()}).parse(rows.rows[0]),principal=await auth.principal(session,saved.workspace_id);
+    const repo=new WorkspaceRepository(database,principal,secrets,config),mailbox=new MailboxService(repo);
+    await mailbox.authorization().callback(saved.owner_id,input.state,saved.encrypted_payload,new URL(request.originalUrl,config.publicOrigin),session.hash);
+    if((await mailbox.connection(saved.owner_id)).settings.automatic)await mailboxSchedule(repo,saved.owner_id);
+    response.clearCookie(oauthCookie,cookieOptions);return response.redirect(303,`${config.publicOrigin}/?view=discovery&mailbox=connected`);
+  });
   route('post','/api/v1/calendars/connections',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).create(request.body),201));
   route('post','/api/v1/calendars/connections/:id/authorizations',async(request,response)=>{
     const session=await mutationSession(request);const repo=await repository(request);
@@ -403,7 +443,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
     const target = new URL(input.config.url);
     if (config.NODE_ENV !== 'test' && !repo.principal.user.isPlatformAdmin && ['localhost','127.0.0.1','[::1]'].includes(target.hostname)) throw new OperationError('OFE_MCP_LOCAL', 'Only a platform administrator can configure server-local MCP endpoints.', 403);
     const previous = await repo.getConnector(input.config.id);
-    if(['calendar-google','calendar-outlook'].includes(input.config.kind)||previous&&['calendar-google','calendar-outlook'].includes(previous.kind))throw new OperationError('OFE_CALENDAR_CONFIG','Manage calendar connections in Work Week, not generic MCP settings.');
+    if(['calendar-google','calendar-outlook','mail-google','mail-outlook'].includes(input.config.kind)||previous&&['calendar-google','calendar-outlook','mail-google','mail-outlook'].includes(previous.kind))throw new OperationError('OFE_NATIVE_CONFIG','Manage calendar/mailbox connections in their dedicated native workspaces, not generic MCP settings.');
     jobs.invalidate(repo, 'connector', input.config.id);
     await new CredentialResolver(repo).saveConnector(input);
     return json(response, await state(repo));

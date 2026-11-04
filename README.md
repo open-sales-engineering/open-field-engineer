@@ -33,6 +33,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 - [API-first integrations and MCP](docs/integrations.md)
 - [Reviewed source discovery and imports](docs/discovery.md)
 - [Native CRM teams and reviewed issue publication](docs/native-account-actions.md)
+- [Native mailbox discovery, reply evidence and reviewed drafts](docs/native-mailboxes.md)
 - [Reflection writing and scoped memory](docs/career-memory.md)
 - [Customer catalogs, CSV imports and workbooks](docs/customer-data.md)
 - [Calendar corrections and reviewed meeting imports](docs/calendar-workflows.md)

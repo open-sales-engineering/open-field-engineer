@@ -6,6 +6,7 @@ export * from './ui.js';
 export * from './intent.js';
 export * from './daily.js';
 export * from './native.js';
+export * from './mailbox.js';
 
 const id = z.uuid();
 const title = z.string().trim().min(1).max(200);
@@ -162,6 +163,9 @@ export const followupInputSchema=z.object({
 export const followupSchema=followupInputSchema.omit({expectedVersion:true}).extend({
   id:z.uuid(),accountId:z.uuid(),callId:z.uuid().optional(),transcriptId:z.uuid().optional(),sourceQuote:z.string(),version:z.number().int().positive(),createdAt:z.string(),updatedAt:z.string(),
   sourceRef:z.string().optional(),requester:z.email().optional(),recipient:z.email().optional(),
+  mailbox:z.object({connectionId:id,provider:z.enum(['google','outlook']),threadId:z.string().max(500),selfEmail:z.email(),requesters:z.array(z.email()).max(20)}).strict().optional(),
+  mailboxDraft:z.object({id,providerId:z.string().max(500),createdAt:z.iso.datetime(),sent:z.literal(false)}).strict().optional(),
+  replyEvidence:z.object({connectionId:id,messageId:z.string().max(500),receivedAt:z.iso.datetime(),sender:z.email()}).strict().optional(),
 });
 export const feedbackSchema=z.object({
   id:z.uuid(),accountId:z.uuid(),callId:z.uuid(),transcriptId:z.uuid(),type:z.enum(['feature-request','pain-point','bug']),

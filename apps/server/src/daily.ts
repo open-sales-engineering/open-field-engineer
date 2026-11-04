@@ -11,6 +11,7 @@ import {CalendarService} from './calendars.js';
 import {VaultService} from './vault.js';
 import {requireWrite} from './database.js';
 import {OperationError} from './errors.js';
+import {authoredMailText} from './mailbox-evidence.js';
 
 export function dailyDate(input:z.infer<typeof dailyRequestSchema>){
   try{return input.date?Temporal.PlainDate.from(input.date):Temporal.Now.plainDateISO(input.timezone);}catch{throw new OperationError('OFE_TIMEZONE','Choose a valid daily date and IANA timezone.');}
@@ -55,12 +56,14 @@ export class DailyService{
       changes.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
       const releases=(await new ReleaseService(this.repository).list()).releases.filter(release=>release.publishedAt&&release.publishedAt.slice(0,10)>=input.from!&&release.publishedAt.slice(0,10)<=input.through!);
       sections.push({title:'Recorded product releases',items:releases.map(release=>`${release.title} / ${release.stage}`),coverage:'Cached configured feeds only; no live or private release sources were acquired.'},{title:'Pending customer follow-ups',items:followups.filter(row=>row.status==='pending').map(row=>row.title),coverage:'Saved source-backed follow-ups only; no mailbox/chat scan was performed.'},{title:'Baseline account changes',items:changes.map(change=>`${change.name}: ${change.delta} ${change.currency} (${change.before} to ${change.after})`),coverage:baseline?'Comparable recorded revenue/currency snapshots only. Missing or changed currencies are unknown, never zero.':'No baseline selected; historical account change is unknown.'});
+      const privateMessages=await this.repository.transaction(async client=>(await client.query("SELECT m.body FROM mailbox_messages m JOIN mailbox_connections c ON c.workspace_id=m.workspace_id AND c.user_id=m.user_id AND c.id=m.connection_id WHERE m.workspace_id=$1 AND m.user_id=$2 AND c.settings->>'privateTriage'='true' AND m.status<>'ignored' AND m.body->>'receivedAt'>=$3 AND m.body->>'receivedAt'<$4 ORDER BY m.body->>'receivedAt' DESC LIMIT 15",[this.repository.principal.workspaceId,this.repository.principal.user.id,`${input.from}T00:00:00.000Z`,`${Temporal.PlainDate.from(input.through!).add({days:1})}T00:00:00.000Z`])).rows);
+      sections.push({title:'Private native mailbox triage',items:privateMessages.map(row=>{const message=z.object({subject:z.string(),text:z.string(),sender:z.email(),receivedAt:z.string()}).parse(row.body);return`${message.subject} / ${message.sender} / ${message.receivedAt}\n${authoredMailText(message.text).slice(0,1000)}`;}),coverage:'At most 15 original, self-recipient cached native mailbox messages from explicitly enabled private triage sources. Quoted/forwarded/automatic material was rejected before admission. This owner-private excerpt is not customer drafting context and does not certify complete mailbox/chat coverage.'});
     }
     const calendar=await new CalendarService(this.repository).week({start:date,timezone:input.timezone});
     const workday=calendar.days.find(day=>day.date===date)?.workday??false;
     const leave=input.leave.some(period=>period.start<=date&&period.end>=date);
     const now=new Date().toISOString(),id=randomUUID();
-    const result=dailyRunSchema.parse({id,kind:input.kind,date,timezone:input.timezone,createdAt:now,priorities:input.kind==='morning'?priorities:[],wrap:input.kind==='wrap-up'?wrap:[],changes,sections,coverage:`Recorded workspace and private cached calendar only. ${workday&&!leave?'Configured workday.':'Non-workday/recorded leave; priorities remain an explicit manual review.'} Calendar acceptance is not proof of attendance. No private-message triage or external account/warehouse acquisition was performed.`});
+    const result=dailyRunSchema.parse({id,kind:input.kind,date,timezone:input.timezone,createdAt:now,priorities:input.kind==='morning'?priorities:[],wrap:input.kind==='wrap-up'?wrap:[],changes,sections,coverage:`Recorded workspace, private cached calendar and explicitly enabled private native mailbox cache only. ${workday&&!leave?'Configured workday.':'Non-workday/recorded leave; priorities remain an explicit manual review.'} Calendar acceptance is not proof of attendance. No live chat or external account/warehouse acquisition was performed by this daily run.`});
     await this.repository.transaction(async client=>{
       signal.throwIfAborted();
       const job=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND status='running' AND cancellation_requested=false AND lease_expires_at>now() FOR UPDATE",[this.repository.principal.workspaceId,this.repository.principal.user.id,request.runId]);

@@ -32,6 +32,6 @@ export type UiPreferences=z.infer<typeof uiPreferencesSchema>;
 export const uiExperienceSchema=z.object({settings:uiPreferencesSchema,version:z.number().int().nonnegative()});
 export type UiExperience=z.infer<typeof uiExperienceSchema>;
 export const notificationInputSchema=z.object({
-  code:z.string().regex(/^[A-Z][A-Z0-9_]{0,100}$/),level:z.enum(['info','error']),message:z.string().min(1).max(4000),view:viewKeySchema.optional(),requestId:z.string().max(100).optional(),
+  code:z.string().regex(/^[A-Z][A-Z0-9_]{0,100}$/),level:z.enum(['info','warning','error']),message:z.string().min(1).max(4000),view:viewKeySchema.optional(),requestId:z.string().max(100).optional(),groupKey:z.string().min(1).max(200).optional(),
 }).strict();
 export const notificationSchema=notificationInputSchema.extend({id:z.uuid(),count:z.number().int().positive(),read:z.boolean(),dismissed:z.boolean(),createdAt:z.iso.datetime(),updatedAt:z.iso.datetime()});
