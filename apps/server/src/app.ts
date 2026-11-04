@@ -39,6 +39,8 @@ import {DiscoveryService} from './discovery.js';
 import {CustomerDataService} from './customer-data.js';
 import {MeetingService} from './meetings.js';
 import {ExperienceService,NotificationService} from './experience.js';
+import {WritingService} from './writing.js';
+import {AppHelpService} from './app-help.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -158,6 +160,11 @@ export async function createApplication(config: ServerConfig, database = new Dat
     return json(response,{application:'Open Field Engineer',version:'0.2.0',architecture:'client/server',generatedAt:new Date().toISOString(),node:process.version,credentialStorage:'Server AES-256-GCM',database:'PostgreSQL / row-level workspace isolation',jobs:ownJobs.reduce<Record<string,number>>((counts,job)=>({...counts,[job.status]:(counts[job.status]??0)+1}),{}),coverage:'Counts cover this user’s most recent 100 tasks. No credentials, source text, customer records or endpoint configuration are included.'});
   });
   route('get','/api/v1/career',async(request,response)=>json(response,await new CareerService(await repository(request)).list()));
+  route('get','/api/v1/app-help',async(request,response)=>json(response,await new AppHelpService(await repository(request)).knowledge(z.string().max(200).parse(request.query.q??''))));
+  route('get','/api/v1/business-schema',async(request,response)=>json(response,await new AppHelpService(await repository(request)).schema(request.query)));
+  route('get','/api/v1/writing/proposals',async(request,response)=>json(response,await new WritingService(await repository(request)).list()));
+  route('get','/api/v1/writing/examples',async(request,response)=>json(response,await new WritingService(await repository(request)).examples()));
+  route('post','/api/v1/writing/proposals/:id/reviews',async(request,response)=>json(response,await new WritingService(await repository(request,true)).review(idSchema.parse(request.params.id),request.body)));
   route('get','/api/v1/experience',async(request,response)=>json(response,await new ExperienceService(await repository(request)).get()));
   route('put','/api/v1/experience',async(request,response)=>json(response,await new ExperienceService(await repository(request,true)).save(request.body)));
   route('get','/api/v1/notifications',async(request,response)=>json(response,await new NotificationService(await repository(request)).list()));
@@ -202,7 +209,8 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('delete','/api/v1/accounts/:id/ticket-source',async(request,response)=>json(response,await new TicketService(await repository(request,true)).remove(idSchema.parse(request.params.id),request.body)));
   route('get','/api/v1/customization',async(request,response)=>json(response,await new CustomizationService(await repository(request)).get()));
   route('put','/api/v1/customization',async(request,response)=>json(response,await new CustomizationService(await repository(request,true)).save(request.body)));
-  route('get','/api/v1/memory',async(request,response)=>json(response,await new MemoryService(await repository(request)).list(memoryPurposeSchema.parse(request.query.purpose??'work'),z.string().max(500).parse(request.query.q??''),request.query.accountId?z.uuid().parse(request.query.accountId):undefined,request.query.all==='true')));
+  route('get','/api/v1/memory',async(request,response)=>json(response,await new MemoryService(await repository(request)).list(memoryPurposeSchema.parse(request.query.purpose??'work'),z.string().max(500).parse(request.query.q??''),request.query.accountId?z.uuid().parse(request.query.accountId):undefined,request.query.all==='true',request.query.manage==='true')));
+  route('post','/api/v1/memory/exclusions',async(request,response)=>json(response,await new MemoryService(await repository(request,true)).exclude(request.body)));
   route('post','/api/v1/memory',async(request,response)=>json(response,await new MemoryService(await repository(request,true)).save(request.body),201));
   route('patch','/api/v1/memory/:id',async(request,response)=>{
     const data=z.object({expectedVersion:z.number().int().positive(),pinned:z.boolean()}).strict().parse(request.body);
@@ -220,6 +228,9 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('post','/api/v1/rfi/proposals/:id/reviews',async(request,response)=>json(response,await new RfiService(await repository(request,true)).review(idSchema.parse(request.params.id),request.body)));
   route('get','/api/v1/rfi/documents/:id/exports',async(request,response)=>json(response,await new RfiService(await repository(request)).export(idSchema.parse(request.params.id))));
   route('delete','/api/v1/rfi/documents/:id',async(request,response)=>json(response,await new RfiService(await repository(request,true)).remove(idSchema.parse(request.params.id),z.object({expectedVersion:z.number().int().positive()}).parse(request.body).expectedVersion)));
+  route('delete','/api/v1/rfi/questions/:id',async(request,response)=>json(response,await new RfiService(await repository(request,true)).removeItem('question',idSchema.parse(request.params.id),z.object({expectedVersion:z.number().int().positive()}).strict().parse(request.body).expectedVersion)));
+  route('delete','/api/v1/rfi/sources/:id',async(request,response)=>json(response,await new RfiService(await repository(request,true)).removeItem('source',idSchema.parse(request.params.id),z.object({expectedVersion:z.number().int().positive()}).strict().parse(request.body).expectedVersion)));
+  route('post','/api/v1/rfi/documents/:id/reassignments',async(request,response)=>json(response,await new RfiService(await repository(request,true)).reassign(idSchema.parse(request.params.id),request.body)));
   route('get','/api/v1/field-events',async(request,response)=>json(response,await new EventService(await repository(request)).list()));
   route('post','/api/v1/field-events',async(request,response)=>json(response,await new EventService(await repository(request,true)).save(request.body),201));
   route('delete','/api/v1/field-events/:id',async(request,response)=>json(response,await new EventService(await repository(request,true)).remove(idSchema.parse(request.params.id),z.object({expectedVersion:z.number().int().positive()}).parse(request.body).expectedVersion)));
@@ -296,6 +307,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('delete','/api/v1/career/records/:id',async(request,response)=>{
     const repo=await repository(request,true);
     const input=z.object({expectedVersion:z.number().int().positive()}).strict().parse(request.body);
+    jobs.invalidate(repo,'record',idSchema.parse(request.params.id));
     return json(response,await new CareerService(repo).remove(idSchema.parse(request.params.id),input.expectedVersion));
   });
   route('post','/api/v1/career/proposals/:id/reviews',async(request,response)=>json(response,await new CareerService(await repository(request,true)).review(idSchema.parse(request.params.id),request.body)));

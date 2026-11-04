@@ -56,4 +56,14 @@ describe('reviewed evidence-backed RFI/RFP answers',()=>{
     const exported=await client.request(`/api/v1/rfi/documents/${context.document.id}/exports`);
     expect((await exported.json()).value.csv).toContain(`"'=Fixture question"`);
   });
+  it('manages source/question deletion and resets answers when scope is explicitly reassigned',async()=>{
+    const context=await seed();await generate(context);
+    const proposal=(await(await client.request('/api/v1/rfi')).json()).value.proposals[0];
+    await client.request(`/api/v1/rfi/proposals/${proposal.id}/reviews`,'POST',{expectedVersion:proposal.version,action:'apply',answer:'Reviewed synthetic answer with bound source.'});
+    const removed=await client.request(`/api/v1/rfi/sources/${context.source.id}`,'DELETE',{expectedVersion:context.source.version});
+    expect(removed.status).toBe(200);const after=(await removed.json()).value;expect(after.questions[0].answer).toBe('');expect(after.questions[0].status).toBe('unanswered');
+    const moved=await client.request(`/api/v1/rfi/documents/${context.document.id}/reassignments`,'POST',{expectedVersion:context.document.version,approvedSourceIds:[],confirm:true});
+    expect(moved.status).toBe(200);const movedState=(await moved.json()).value;expect(movedState.documents[0].accountId).toBeUndefined();expect(movedState.questions[0].id).not.toBe(context.question.id);
+    expect((await client.request(`/api/v1/rfi/questions/${movedState.questions[0].id}`,'DELETE',{expectedVersion:movedState.questions[0].version})).status).toBe(200);
+  });
 });

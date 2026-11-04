@@ -137,6 +137,41 @@ export class RfiService{
       await client.query("UPDATE rfi_proposals SET body=body||$3::jsonb,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2",[this.repository.principal.workspaceId,id,JSON.stringify({status:decision.action==='apply'?'applied':'discarded'})]);
     },true);return this.list();
   }
+  async removeItem(kind:'question'|'source',id:string,version:number){
+    requireWrite(this.repository.principal);
+    await this.repository.transaction(async client=>{
+      const table=kind==='question'?'rfi_questions':'rfi_sources';
+      const removed=await client.query(`DELETE FROM ${table} WHERE workspace_id=$1 AND id=$2 AND version=$3 RETURNING document_id`,[this.repository.principal.workspaceId,id,version]);
+      if(!removed.rowCount)throw new OperationError('OFE_RFI_STALE','The questionnaire item changed or was removed.',409);
+      if(kind==='source'){
+        const documentId=z.uuid().parse(removed.rows[0]?.document_id);
+        const questions=await client.query('SELECT * FROM rfi_questions WHERE workspace_id=$1 AND document_id=$2 FOR UPDATE',[this.repository.principal.workspaceId,documentId]);
+        for(const row of questions.rows){
+          const question=rfiQuestionSchema.parse({...row.body,id:row.id,documentId,version:row.version});
+          if(!question.sourceIds.includes(id))continue;
+          await client.query('UPDATE rfi_questions SET body=$3,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2',[this.repository.principal.workspaceId,question.id,{...row.body,answer:'',status:'unanswered',sourceIds:question.sourceIds.filter(sourceId=>sourceId!==id)}]);
+        }
+        await client.query("UPDATE rfi_proposals SET body=body||'{\"status\":\"discarded\"}'::jsonb,version=version+1 WHERE workspace_id=$1 AND document_id=$2 AND body->>'status'='pending'",[this.repository.principal.workspaceId,documentId]);
+      }
+    },true);return this.list();
+  }
+  async reassign(documentId:string,input:unknown){
+    requireWrite(this.repository.principal);
+    const data=z.object({expectedVersion:z.number().int().positive(),accountId:z.uuid().optional(),approvedSourceIds:z.array(z.uuid()).max(1000),confirm:z.literal(true)}).strict().parse(input);
+    await this.repository.transaction(async client=>{
+      const row=(await client.query('SELECT * FROM rfi_documents WHERE workspace_id=$1 AND id=$2 FOR UPDATE',[this.repository.principal.workspaceId,documentId])).rows[0];
+      if(!row||row.version!==data.expectedVersion)throw new OperationError('OFE_RFI_STALE','The RFI workspace changed. Reload before reassigning.',409);
+      if(data.accountId&&!(await client.query('SELECT 1 FROM accounts WHERE workspace_id=$1 AND id=$2',[this.repository.principal.workspaceId,data.accountId])).rowCount)throw new OperationError('OFE_NOT_FOUND','The destination customer is unavailable.',404);
+      const sources=(await client.query('SELECT id FROM rfi_sources WHERE workspace_id=$1 AND document_id=$2 FOR UPDATE',[this.repository.principal.workspaceId,documentId])).rows.map(row=>z.uuid().parse(row.id));
+      if(data.approvedSourceIds.some(id=>!sources.includes(id)))throw new OperationError('OFE_RFI_SOURCE','Approve only sources currently in this RFI workspace.');
+      await client.query('DELETE FROM rfi_sources WHERE workspace_id=$1 AND document_id=$2 AND NOT(id=ANY($3::uuid[]))',[this.repository.principal.workspaceId,documentId,data.approvedSourceIds]);
+      const questions=await client.query('SELECT body FROM rfi_questions WHERE workspace_id=$1 AND document_id=$2',[this.repository.principal.workspaceId,documentId]);
+      await client.query('DELETE FROM rfi_questions WHERE workspace_id=$1 AND document_id=$2',[this.repository.principal.workspaceId,documentId]);
+      for(const question of questions.rows)await client.query('INSERT INTO rfi_questions(workspace_id,id,document_id,body) VALUES($1,$2,$3,$4)',[this.repository.principal.workspaceId,randomUUID(),documentId,{...question.body,answer:'',status:'unanswered',sourceIds:[]}]);
+      await client.query('UPDATE rfi_documents SET account_id=$3,body=$4,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2',[this.repository.principal.workspaceId,documentId,data.accountId??null,{...row.body,accountId:data.accountId}]);
+      await client.query("INSERT INTO audit_events(workspace_id,user_id,action,target_id,metadata) VALUES($1,$2,'rfi.reassigned',$3,$4)",[this.repository.principal.workspaceId,this.repository.principal.user.id,documentId,{approvedSources:data.approvedSourceIds.length,resetAnswers:questions.rowCount}]);
+    },true);return this.list();
+  }
   async remove(documentId:string,version:number){
     requireWrite(this.repository.principal);
     await this.repository.transaction(async(client)=>{

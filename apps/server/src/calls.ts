@@ -12,6 +12,10 @@ import {CustomizationService} from './customization.js';
 import {MemoryService} from './memory.js';
 
 const hash=(text:string)=>createHash('sha256').update(text).digest('hex');
+export function followupRecord(input:unknown){
+  const row=z.object({body:z.record(z.string(),z.unknown()),id:z.uuid(),account_id:z.uuid(),call_id:z.uuid().nullable(),transcript_id:z.uuid().nullable(),source_quote:z.string(),version:z.number().int().positive(),created_at:z.coerce.date(),updated_at:z.coerce.date()}).parse(input);
+  return followupSchema.parse({...row.body,id:row.id,accountId:row.account_id,callId:row.call_id??undefined,transcriptId:row.transcript_id??undefined,sourceQuote:row.source_quote,version:row.version,createdAt:row.created_at.toISOString(),updatedAt:row.updated_at.toISOString()});
+}
 const followupOutput=z.object({items:z.array(z.object({
   title:z.string().min(1).max(200),body:z.string().max(40_000),channel:z.enum(['email','slack','teams']),
   dueDate:z.iso.date().optional(),sourceQuote:z.string().min(12).max(4000),
@@ -41,7 +45,7 @@ export class CallService{
     return this.transcripts(callId);
   }
   async followups(){
-    return this.repository.transaction(async(client)=>(await client.query('SELECT * FROM customer_followups WHERE workspace_id=$1 ORDER BY updated_at DESC,id',[this.repository.principal.workspaceId])).rows.map((row)=>followupSchema.parse({...row.body,id:row.id,accountId:row.account_id,callId:row.call_id??undefined,transcriptId:row.transcript_id??undefined,sourceQuote:row.source_quote,version:row.version,createdAt:new Date(row.created_at).toISOString(),updatedAt:new Date(row.updated_at).toISOString()})));
+    return this.repository.transaction(async(client)=>(await client.query('SELECT * FROM customer_followups WHERE workspace_id=$1 ORDER BY updated_at DESC,id',[this.repository.principal.workspaceId])).rows.map(followupRecord));
   }
   async feedback(){
     return this.repository.transaction(async(client)=>(await client.query('SELECT * FROM customer_feedback WHERE workspace_id=$1 ORDER BY updated_at DESC,id',[this.repository.principal.workspaceId])).rows.map((row)=>feedbackSchema.parse({...row.body,id:row.id,accountId:row.account_id,callId:row.call_id,transcriptId:row.transcript_id,sourceQuote:row.source_quote,version:row.version,createdAt:new Date(row.created_at).toISOString()})));
@@ -49,7 +53,7 @@ export class CallService{
   async saveFollowup(id:string,input:unknown){
     requireWrite(this.repository.principal);const data=followupInputSchema.parse(input);
     await this.repository.transaction(async(client)=>{
-      const result=await client.query('UPDATE customer_followups SET body=body||$4::jsonb,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2 AND version=$3',[this.repository.principal.workspaceId,id,data.expectedVersion,JSON.stringify({title:data.title,body:data.body,status:data.status,channel:data.channel,dueDate:data.dueDate,tasks:data.tasks})]);
+      const result=await client.query("UPDATE customer_followups SET body=(body-'dueDate')||$4::jsonb,version=version+1,reviewed_by=$5,updated_at=now() WHERE workspace_id=$1 AND id=$2 AND version=$3",[this.repository.principal.workspaceId,id,data.expectedVersion,JSON.stringify({title:data.title,body:data.body,status:data.status,channel:data.channel,dueDate:data.dueDate,tasks:data.tasks}),this.repository.principal.user.id]);
       if(!result.rowCount)throw new OperationError('OFE_FOLLOWUP_STALE','The follow-up changed. Reload before saving.',409);
     },true);
     return this.followups();

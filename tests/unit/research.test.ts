@@ -23,4 +23,12 @@ describe('generic research tool selection',()=>{
     await expect(catalog[2]!.execute({connectorId,toolName:'fixture_write',arguments:{}},AbortSignal.timeout(1000))).rejects.toThrow('Synthetic denial');
     expect(execute).not.toHaveBeenCalled();
   });
+  it('blocks a resolved writing API variant before approval in read-only research',async()=>{
+    const connectorId=randomUUID(),execute=vi.fn(),approve=vi.fn();
+    const writing:ExposedTool={name:'api_write',connectorId,description:'Resolved writer',parameters:{type:'object'},requiresApproval:true,readOnlyHint:false,execute};
+    const original:ExposedTool={name:'mcp_read',displayName:'paired_read',connectorId,description:'Reviewed source',parameters:{type:'object'},requiresApproval:true,readOnlyHint:true,execute,resolve:async argumentsValue=>({tool:writing,argumentsValue})};
+    const catalog=toolCatalog([original],approve,vi.fn(),true);
+    await expect(catalog[2]!.execute({connectorId,toolName:'paired_read',arguments:{}},AbortSignal.timeout(1000))).rejects.toThrow(/does not permit/);
+    expect(approve).not.toHaveBeenCalled();expect(execute).not.toHaveBeenCalled();
+  });
 });

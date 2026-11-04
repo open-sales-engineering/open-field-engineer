@@ -36,6 +36,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 - [Customer catalogs, CSV imports and workbooks](docs/customer-data.md)
 - [Calendar corrections and reviewed meeting imports](docs/calendar-workflows.md)
 - [Personal navigation, setup, shortcuts and notifications](docs/personal-workspace.md)
+- [Reviewed writing, private Chat purposes and app help](docs/writing-research.md)
 - [Architecture and safety boundaries](docs/architecture.md)
 - [Development, checks and packaging](docs/development.md)
 - [Privacy and current limits](docs/privacy.md)

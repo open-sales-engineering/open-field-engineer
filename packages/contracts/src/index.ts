@@ -106,6 +106,7 @@ export const threadSchema = z.object({
   accountId: idSchema.optional(),
   title: shortText,
   messages: z.array(messageSchema).max(200),
+  purpose:z.enum(['work','career']).default('work'),
 });
 export type Thread = z.infer<typeof threadSchema>;
 
@@ -251,7 +252,9 @@ export const runRequestSchema = z.object({
   playbookId: z.string().max(100).optional(),
   prompt: z.string().trim().min(1).max(12_000),
   connectorIds: z.array(idSchema).max(20).refine((ids) => new Set(ids).size === ids.length, 'Choose each connector once.'),
-  workflow: z.enum(['chat','research','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','call-prep','followup-extract','feedback-extract','rfi-answer']).optional(),
+  workflow: z.enum(['chat','research','career-chat','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','rfi-answer']).optional(),
+  readOnly:z.boolean().optional(),
+  modelOptions:z.object({reasoningEffort:z.enum(['none','low','medium','high']).optional(),maxOutputTokens:z.number().int().min(256).max(32768).optional()}).strict().optional(),
   modelTier:z.enum(['fast','balanced','deep']).optional(),
   career: z.object({
     periodId:idSchema.optional(),questionId:idSchema.optional(),sourceIds:z.array(idSchema).max(30),weekOf:z.iso.date().optional(),timezone:z.string().max(100).optional(),
@@ -273,6 +276,7 @@ export const runRequestSchema = z.object({
   ticketSource:z.object({sourceId:idSchema,expectedVersion:z.number().int().positive()}).strict().optional(),
   discovery:z.object({profileId:idSchema,expectedVersion:z.number().int().positive(),start:z.iso.datetime({offset:true}),end:z.iso.datetime({offset:true})}).strict().optional(),
   inventory:z.object({start:z.iso.date(),timezone:z.string().max(100)}).strict().optional(),
+  writing:z.object({followupId:idSchema.optional(),expectedVersion:z.number().int().positive().optional(),currentBody:z.string().max(40_000).optional(),exampleIds:z.array(idSchema).max(20).default([])}).strict().optional(),
 });
 export type RunRequest = z.infer<typeof runRequestSchema>;
 

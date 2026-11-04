@@ -18,6 +18,8 @@ import {validateCfpRequest} from './cfp.js';
 import {DiscoveryService,DiscoveryRunner} from './discovery.js';
 import {MeetingService,MeetingRunner} from './meetings.js';
 import {NotificationService} from './experience.js';
+import {WritingService,WritingRunner} from './writing.js';
+import {careerIntent} from '@ofe/contracts/domain';
 
 const jobRowSchema = z.object({
   id: z.uuid(), kind: z.string(), status: jobStatusSchema,
@@ -70,13 +72,22 @@ export class JobService {
   }
   async validate(repository:WorkspaceRepository,input:unknown):Promise<RunRequest>{
     const request = runRequestSchema.parse(input);
+    if((request.workflow==='chat'||request.workflow==='research')&&!request.accountId&&!request.playbookId){
+      const existing=await repository.getThread(request.threadId);
+      if(careerIntent(request.prompt)||existing?.purpose==='career'){
+        request.workflow='career-chat';request.connectorIds=[];
+        if(existing?.purpose==='work')request.threadId=request.runId;
+      }
+    }
     const direct=request.workflow==='crm-enrich'||request.workflow==='mcp-tool'||request.workflow==='zendesk-tickets'||request.workflow==='source-discover'||request.workflow==='meeting-inventory';
     if(request.playbookId==='cfp-suggestions'&&request.workflow!=='cfp-research')throw new OperationError('OFE_CFP_SCOPE','Start CFP research from the CFP suggestions workspace.',403);
     if(request.workflow==='cfp-research'){validateCfpRequest(request);request.playbookId='cfp-suggestions';}
+    if(request.workflow==='career-chat'&&(request.accountId||request.connectorIds.length||request.playbookId))throw new OperationError('OFE_CAREER_SCOPE','Private Career chat must use a separate purpose, without customer scope, playbooks or external tools.',403);
     if(!request.providerId&&!direct)request.providerId=(await new CustomizationService(repository).get()).settings.modelTiers[request.modelTier??'balanced'];
     if(request.workflow==='career-draft')await new CareerService(repository).draftContext(request);
     else if(request.workflow==='weekly-impact')await new CareerService(repository).weeklyContext(request);
     else if(request.workflow==='rfi-answer'){requireWrite(repository.principal);await new RfiService(repository).context(request);}
+    else if(request.workflow==='followup-refine'||request.workflow==='style-analyze')await new WritingService(repository).context(request);
     else if(request.workflow==='meeting-inventory')await new MeetingService(repository).validate(request);
     else if(request.workflow==='source-discover'){
       const context=await new DiscoveryService(repository).prepare(request);
@@ -128,8 +139,8 @@ export class JobService {
         const fetching=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND kind='zendesk-tickets' AND request->>'accountId'=$3 AND status IN ('queued','running','waiting_approval') LIMIT 1",[repository.principal.workspaceId,repository.principal.user.id,request.accountId]);
         if(fetching.rowCount)throw new OperationError('OFE_TICKET_BUSY','A ticket fetch is already running for this customer. Finish or cancel it first.',409);
       }
-      if(!request.workflow||request.workflow==='chat'||request.workflow==='research'||request.workflow==='cfp-research'){
-        const conversation=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND request->>'threadId'=$3 AND kind IN ('assistant','chat','research','cfp-research') AND status IN ('queued','running','waiting_approval') LIMIT 1",[repository.principal.workspaceId,repository.principal.user.id,request.threadId]);
+      if(!request.workflow||request.workflow==='chat'||request.workflow==='research'||request.workflow==='career-chat'||request.workflow==='cfp-research'){
+        const conversation=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND request->>'threadId'=$3 AND kind IN ('assistant','chat','research','career-chat','cfp-research') AND status IN ('queued','running','waiting_approval') LIMIT 1",[repository.principal.workspaceId,repository.principal.user.id,request.threadId]);
         if(conversation.rowCount)throw new OperationError('OFE_THREAD_BUSY','A task is already working in this conversation. Finish it or start a separate conversation.',409);
       }
       const inserted = await client.query(`
@@ -158,6 +169,7 @@ export class JobService {
       case 'crm-enrich':case 'mcp-tool':case 'zendesk-tickets':return new IntegrationRunner(new IntegrationWorkflowService(repository),request,emit,approve);
       case 'call-prep':case 'followup-extract':case 'feedback-extract':return new CallRunner(new CallService(repository),request,emit);
       case 'rfi-answer':return new RfiRunner(new RfiService(repository),request,emit);
+      case 'followup-refine':case 'style-analyze':return new WritingRunner(new WritingService(repository),request,emit);
       default:return new FieldHarness(repository,new CredentialResolver(repository),emit,{approve});
     }
   }

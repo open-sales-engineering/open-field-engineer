@@ -341,3 +341,4 @@ input[type=checkbox] { width: 16px; height: 16px; flex: 0 0 16px; accent-color: 
 .calendar-grid-event { position: absolute; min-height: 22px; overflow: hidden; border: 1px solid var(--line-dark); background: var(--surface); color: var(--ink); border-radius: 5px; font-size: 10px; padding: 3px; text-align: left; }
 .calendar-grid-event strong, .calendar-grid-event small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tour-highlight { outline: 3px solid var(--focus); outline-offset: 5px; }
+.message-copy { float: right; }

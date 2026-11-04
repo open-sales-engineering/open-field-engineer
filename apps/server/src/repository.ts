@@ -178,14 +178,15 @@ export class WorkspaceRepository {
       return result.rowCount ? threadSchema.parse(result.rows[0]?.body) : undefined;
     });
   }
-  async appendMessage(id: string, accountId: string | undefined, title: string, message: Thread['messages'][number]): Promise<void> {
+  async appendMessage(id: string, accountId: string | undefined, title: string, message: Thread['messages'][number],purpose:'work'|'career'='work'): Promise<void> {
     await this.transaction(async (client) => {
       const result = await client.query("SELECT body FROM entries WHERE workspace_id=$1 AND id=$2 AND kind='thread' FOR UPDATE", [this.principal.workspaceId, id]);
       const previous = result.rowCount ? threadSchema.parse(result.rows[0]?.body) : undefined;
       if (previous && previous.accountId !== accountId) throw new OperationError('OFE_SCOPE', 'A conversation cannot change account scope.', 409);
+      if(previous&&previous.purpose!==purpose)throw new OperationError('OFE_PURPOSE','A conversation cannot change between work and private Career purposes. Start a new thread.',409);
       const now = new Date().toISOString();
       await this.entry(client, 'thread', threadSchema.parse({
-        id, accountId, title: previous?.title ?? title, createdAt: previous?.createdAt ?? now, updatedAt: now,
+        id, accountId,purpose,title: previous?.title ?? title, createdAt: previous?.createdAt ?? now, updatedAt: now,
         messages: [...(previous?.messages ?? []), message],
       }), true);
     }, true);

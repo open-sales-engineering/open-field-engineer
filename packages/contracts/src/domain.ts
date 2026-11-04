@@ -3,6 +3,7 @@ import {accountStatusSchema} from './index.js';
 export * from './discovery.js';
 export * from './customer-data.js';
 export * from './ui.js';
+export * from './intent.js';
 
 const id = z.uuid();
 const title = z.string().trim().min(1).max(200);
@@ -217,8 +218,10 @@ export const memorySourceTypes=['account','engagement','opportunity','task','fol
 export const memoryEntrySchema=z.object({
   id,purpose:memoryPurposeSchema,accountId:id.optional(),kind:z.enum(['fact','preference']),content:z.string().max(12_000),sourceType:z.string(),sourceId:id,
   pinned:z.boolean(),expiresAt:z.string().optional(),version:z.number().int().positive(),updatedAt:z.string(),
+  excludedForCustomer:z.boolean().default(false),
 });
-export const workflowKeySchema=z.enum(['chat','research','cfp-research','career-draft','weekly-impact','call-prep','followup-extract','feedback-extract','rfi-answer']);
+export const writingProposalSchema=z.object({id,kind:z.enum(['followup-refine','style-analyze']),accountId:id.optional(),followupId:id.optional(),content:z.string().max(40_000),status:z.enum(['pending','applied','discarded']),version:z.number().int().positive(),createdAt:z.iso.datetime()});
+export const workflowKeySchema=z.enum(['chat','research','cfp-research','career-draft','weekly-impact','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','rfi-answer']);
 export const customizationSchema=z.object({
   modelTiers:z.object({fast:id.optional(),balanced:id.optional(),deep:id.optional()}).default({}),
   prompts:z.partialRecord(workflowKeySchema,z.string().max(6000)).default({}),

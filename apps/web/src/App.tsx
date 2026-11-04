@@ -16,7 +16,7 @@ import {navigation,type Page} from './navigation';
 import {SidebarNavigation} from './components/SidebarNavigation';
 import {AppLogo} from './components/AppLogo';
 import {ExperienceControls} from './components/ExperienceControls';
-import {uiExperienceSchema,notificationSchema,notificationInputSchema,shortcutActions} from '@ofe/contracts/domain';
+import {uiExperienceSchema,notificationSchema,notificationInputSchema,shortcutActions,careerIntent,relevantConnectorIds} from '@ofe/contracts/domain';
 import {appErrorSchema} from '@ofe/contracts/runtime';
 import {z} from 'zod';
 const initialPage=():Page=>navigation.find((item)=>item.id===new URL(location.href).searchParams.get('view'))?.id??'overview';
@@ -37,6 +37,7 @@ const CustomerDataTools=lazy(()=>import('./components/CustomerDataTools'));
 const Settings=lazy(()=>import('./components/Settings').then(module=>({default:module.Settings})));
 const RecordEditor=lazy(()=>import('./components/RecordEditor').then(module=>({default:module.RecordEditor})));
 const CallInventory=lazy(()=>import('./components/CallInventory'));
+const AppHelp=lazy(()=>import('./components/AppHelp'));
 type Confirmation =
   | { kind: 'record'; entity: Entity; id: string; label: string }
   | { kind: 'provider' | 'connector'; id: string; label: string };
@@ -102,8 +103,9 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
   const [prompt, setPrompt] = useState('');
   const [connectorIds, setConnectorIds] = useState<string[]>([]);
   const [allTools,setAllTools]=useState(true);
+  const [readOnly,setReadOnly]=useState(true),[autoSources,setAutoSources]=useState(false),[reasoning,setReasoning]=useState(''),[maxTokens,setMaxTokens]=useState('');
   const [active, setActive] = useState<ActiveAssistantRun | undefined>(() => {
-    const job = initial.jobs.find((item) => ['assistant','chat','research'].includes(item.kind)&&['queued','running','waiting_approval'].includes(item.status));
+    const job = initial.jobs.find((item) => ['assistant','chat','research','career-chat'].includes(item.kind)&&['queued','running','waiting_approval'].includes(item.status));
     return job ? { request: job.request, progress: job.progress, approval: job.approval,restored:true } : undefined;
   });
   const [editor, setEditor] = useState<RecordDraft>();
@@ -116,6 +118,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
   const [experience,setExperience]=useState(()=>initial.experience??uiExperienceSchema.parse({settings:{},version:0}));
   const [setupOpen,setSetupOpen]=useState(false),[tourOpen,setTourOpen]=useState(false),[notificationsOpen,setNotificationsOpen]=useState(false);
   const [notificationCount,setNotificationCount]=useState(0),[countdown,setCountdown]=useState(0);
+  const [helpOpen,setHelpOpen]=useState(false);
   const [enrichment,setEnrichment]=useState<Account>();
   const [callWorkspace,setCallWorkspace]=useState<Engagement>();
   const [approvalQueue,setApprovalQueue]=useState<Extract<RunEvent,{type:'approval'}>[]>(()=>initial.jobs.flatMap((job)=>job.approval?[job.approval]:[]));
@@ -296,11 +299,15 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
   async function runAssistant() {
     if (active) return;
     if (!providerId || !prompt.trim()) { setNotice({ error: true, message: 'Choose a model provider and enter a request.' }); return; }
-    const chosen=state.providers.find((row)=>row.id===providerId)?.toolsEnabled===false?[]:allTools?state.connectors.filter((row)=>row.enabled&&(row.kind==='mcp'||row.kind==='api'||row.kind==='issues')).map((row)=>row.id):connectorIds;
+    const existing=workspace.threads.find(thread=>thread.id===threadId);
+    const privateCareer=!accountId&&(careerIntent(prompt)||existing?.purpose==='career');
+    const enabled=state.connectors.filter((row)=>row.enabled&&(row.kind==='mcp'||row.kind==='api'||row.kind==='issues'));
+    const chosen=privateCareer||state.providers.find((row)=>row.id===providerId)?.toolsEnabled===false?[]:autoSources?relevantConnectorIds(prompt,enabled):allTools?enabled.map(row=>row.id):connectorIds;
     if(chosen.length>20){setNotice({error:true,message:'Select at most 20 integrations for one research run.'});return;}
-    const request = {
-      runId: crypto.randomUUID(), threadId: threadId ?? crypto.randomUUID(), accountId, providerId,
-      playbookId: playbookId || undefined, prompt: prompt.trim(), connectorIds:chosen,workflow:'research' as const,
+    const request:import('@ofe/contracts').RunRequest = {
+      runId: crypto.randomUUID(), threadId: existing&&existing.purpose!==(privateCareer?'career':'work')?crypto.randomUUID():threadId??crypto.randomUUID(),accountId,providerId,
+      playbookId:privateCareer?undefined:playbookId||undefined,prompt:prompt.trim(),connectorIds:chosen,workflow:privateCareer?'career-chat':'research',readOnly,
+      modelOptions:{reasoningEffort:reasoning?z.enum(['none','low','medium','high']).parse(reasoning):undefined,maxOutputTokens:maxTokens?Number(maxTokens):undefined},
     };
     setThreadId(request.threadId); setPrompt(''); setNotice(undefined);
     setApprovalError('');
@@ -348,6 +355,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
     <div className="workspace-shell">
       <header className="topbar"><div><h1 id="page-heading" tabIndex={-1}>{experience.settings.navigation.items[page]?.label||selectedPage.label}</h1><p>{selectedPage.description}</p><button type="button" className="text-button" onClick={()=>{const section=['accounts','pipeline','engagements','demos','tickets'].includes(page)?'settings-catalog':['career','rfi','memory','assistant','followups','feedback','cfp'].includes(page)?'settings-ai':['week','runs','vault','reminders'].includes(page)?'settings-operations':page==='releases'?'settings-connectors':'settings-personal';history.replaceState(null,'',`?view=settings#${section}`);setPage('settings');}}>Settings for this feature</button></div><div className="topbar-selectors">
         <button type="button" className="button secondary" aria-label="Open notification center" onClick={()=>setNotificationsOpen(true)}><Bell size={17} aria-hidden="true"/>Notifications {notificationCount||''}</button>
+        <button type="button" className="text-button" onClick={()=>setHelpOpen(true)}>App help / bug report</button>
         <label className="context-select"><span>Workspace</span><select value={state.workspaceId} onChange={(event) => switchWorkspace(event.target.value)}>{session.workspaces.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="context-select" id="tour-account"><span>Working account</span><select value={accountId ?? ''} disabled={Boolean(active)} onChange={(event) => selectAccount(event.target.value)}><option value="">All workspace customers / shared research</option>{workspace.accounts.map((account) => <option value={account.id} key={account.id}>{account.name}</option>)}</select></label>
       </div></header>
@@ -375,7 +383,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
         {page==='discovery'&&<Suspense fallback={<p role="status">Loading source discovery...</p>}><SourceDiscovery state={state} onChange={applyState}/></Suspense>}
         {page === 'tasks' && <TasksView tasks={scope(workspace.tasks)} accounts={workspace.accounts} actions={actions} />}
         {page === 'drafts' && <DraftsView artifacts={scope(workspace.artifacts)} accounts={workspace.accounts} actions={actions} />}
-        {page === 'assistant' && <Assistant state={state} accountId={accountId} providerId={providerId} threadId={threadId} playbookId={playbookId} prompt={prompt} connectorIds={connectorIds} active={active} allTools={allTools} setAllTools={setAllTools}
+        {page === 'assistant' && <Assistant state={state} accountId={accountId} providerId={providerId} threadId={threadId} playbookId={playbookId} prompt={prompt} connectorIds={connectorIds} active={active} allTools={allTools} setAllTools={setAllTools} readOnly={readOnly} setReadOnly={setReadOnly} autoSources={autoSources} setAutoSources={setAutoSources} reasoning={reasoning} setReasoning={setReasoning} maxTokens={maxTokens} setMaxTokens={setMaxTokens}
           setProvider={(id) => {
             setProviderId(id);
             if (state.providers.find((provider) => provider.id === id)?.toolsEnabled === false) setConnectorIds([]);
@@ -402,6 +410,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
       </main>
     </div>
     {editor && <Suspense fallback={<p role="status">Opening record editor...</p>}><RecordEditor draft={editor} accounts={workspace.accounts} catalog={state.catalog} accountId={accountId} onSave={mutate} onClose={() => setEditor(undefined)} /></Suspense>}
+    {helpOpen&&<Suspense fallback={<p role="status">Loading product help...</p>}><AppHelp onClose={()=>setHelpOpen(false)} onOpenLink={actions.openLink} onSettings={section=>{setHelpOpen(false);history.replaceState(null,'',`?view=settings#${section}`);setPage('settings');}}/></Suspense>}
     {enrichment&&<CrmEnrichment account={enrichment} state={state} onChange={applyState} onClose={()=>setEnrichment(undefined)}/>}
     {callWorkspace&&<CallWorkspace call={callWorkspace} state={state} onChange={applyState} onClose={()=>setCallWorkspace(undefined)} onDemos={()=>actions.demos(callWorkspace.accountId,callWorkspace.id)}/>}
     {confirmation && <Modal title={`Delete ${confirmation.label}?`} onClose={() => setConfirmation(undefined)} busy={confirmBusy}>

@@ -5,6 +5,7 @@ import {OperationError} from './errors.js';
 import {WorkspaceRepository} from './repository.js';
 import {MemoryService} from './memory.js';
 import {CalendarService} from './calendars.js';
+import {AppHelpService,safeTables} from './app-help.js';
 
 const featureDescriptions=[
   {id:'career',label:'Private reflections, evidence, Brag entries and promotion goals'},
@@ -39,6 +40,14 @@ export function researchContext(workspace:Workspace,repository:WorkspaceReposito
     });
   }
   context.tools.push({
+    name:'read_application_help',description:'Read committed Open Field Engineer usage/setup documentation and a source-safe bug-report template. This tool retrieves no customer, private Career or external integration data.',
+    parameters:{type:'object',properties:{query:{type:'string',maxLength:200}},required:['query'],additionalProperties:false},requiresApproval:false,
+    execute:async(input)=>JSON.stringify(await new AppHelpService(repository).knowledge(z.object({query:z.string().max(200)}).strict().parse(input).query)),
+  },{
+    name:'inspect_business_schema',description:'Inspect allowlisted physical business-table column types and foreign-key relationships with bounded pagination. This is metadata only, never SQL execution or a data-row reader.',
+    parameters:{type:'object',properties:{table:{type:'string',enum:safeTables},offset:{type:'integer',minimum:0,maximum:1000},limit:{type:'integer',minimum:1,maximum:100}},additionalProperties:false},requiresApproval:false,
+    execute:async(input)=>JSON.stringify(await new AppHelpService(repository).schema(input)),
+  },{
     name:'search_workspace_evidence',description:'Search authorized Markdown and human-reviewed RFI answers. If a customer is selected, other customer sources are excluded. Does not read private career evidence.',
     parameters:{type:'object',properties:{query:{type:'string',minLength:1,maxLength:200}},required:['query'],additionalProperties:false},requiresApproval:false,
     execute:async(input)=>{
@@ -78,6 +87,7 @@ export function toolCatalog(
   external:ExposedTool[],
   approve:(tool:ExposedTool,args:Record<string,unknown>,signal:AbortSignal)=>Promise<void>,
   used:(tool:ExposedTool)=>void,
+  readOnly=false,
 ):ExposedTool[]{
   const identity=z.object({connectorId:z.uuid(),toolName:z.string().min(1).max(200)}).strict();
   function selected(input:z.infer<typeof identity>){
@@ -106,6 +116,7 @@ export function toolCatalog(
       const data=identity.extend({arguments:z.record(z.string(),z.unknown())}).parse(input);
       const chosen=selected({connectorId:data.connectorId,toolName:data.toolName});
       const {tool,argumentsValue}=await resolveInvocation(chosen,data.arguments,signal);
+      if(readOnly&&!tool.readOnlyHint)throw new OperationError('OFE_RESEARCH_READ_ONLY','This research mode does not permit a resolved writing operation.',403);
       if(tool.requiresApproval)await approve(tool,argumentsValue,signal);
       signal.throwIfAborted();const result=await tool.execute(argumentsValue,signal);used(tool);return result;
     },

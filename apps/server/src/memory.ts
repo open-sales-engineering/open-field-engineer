@@ -54,7 +54,7 @@ export class MemoryService{
           if(body.accountIds.length>1)continue;
           facts.push({sourceType:'event',sourceId:z.uuid().parse(row.id),accountId:body.accountIds[0],content:JSON.stringify(body).slice(0,12_000),committedAt:new Date(row.updated_at).toISOString()});
         }
-        const chats=await client.query("SELECT e.id,e.account_id,e.body,e.updated_at FROM entries e WHERE e.workspace_id=$1 AND e.owner_id=$2 AND e.kind='thread' AND EXISTS(SELECT 1 FROM jobs j WHERE j.workspace_id=e.workspace_id AND j.user_id=$2 AND j.status='completed' AND j.request->>'threadId'=e.id::text) AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.workspace_id=e.workspace_id AND j.user_id=$2 AND j.status IN ('queued','running','waiting_approval') AND j.request->>'threadId'=e.id::text) ORDER BY e.updated_at DESC,e.id",this.scope());
+        const chats=await client.query("SELECT e.id,e.account_id,e.body,e.updated_at FROM entries e WHERE e.workspace_id=$1 AND e.owner_id=$2 AND e.kind='thread' AND COALESCE(e.body->>'purpose','work')='work' AND EXISTS(SELECT 1 FROM jobs j WHERE j.workspace_id=e.workspace_id AND j.user_id=$2 AND j.status='completed' AND j.request->>'threadId'=e.id::text) AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.workspace_id=e.workspace_id AND j.user_id=$2 AND j.status IN ('queued','running','waiting_approval') AND j.request->>'threadId'=e.id::text) ORDER BY e.updated_at DESC,e.id",this.scope());
         for(const row of chats.rows){
           const body=z.object({title:z.string(),messages:z.array(z.object({role:z.string(),content:z.string()}))}).parse(row.body);
           facts.push({sourceType:'chat',sourceId:z.uuid().parse(row.id),accountId:row.account_id??undefined,content:JSON.stringify({title:body.title,userAuthoredContext:body.messages.filter(message=>message.role==='user').slice(-3).map(message=>message.content)}).slice(0,12_000),committedAt:new Date(row.updated_at).toISOString()});
@@ -88,19 +88,20 @@ export class MemoryService{
       }
     });
   }
-  async list(purpose:Purpose,query='',accountId?:string,workspaceWide=false){
+  async list(purpose:Purpose,query='',accountId?:string,workspaceWide=false,includeExcluded=false){
     await this.refresh(purpose);
     const terms=[...new Set((query.toLowerCase().match(/[\p{L}\p{N}]+/gu)??[]).filter((term)=>term.length>2).slice(0,30))].join(' | ');
     return this.repository.transaction(async(client)=>{
       await this.expire(client,purpose);
       const rows=await client.query(`
-        SELECT * FROM memory_entries WHERE workspace_id=$1 AND user_id=$2 AND purpose=$3 AND
+        SELECT *,EXISTS(SELECT 1 FROM writing_exclusions x WHERE x.workspace_id=memory_entries.workspace_id AND x.user_id=memory_entries.user_id AND x.memory_id=memory_entries.id AND x.account_id=$5::uuid) AS excluded_for_customer FROM memory_entries WHERE workspace_id=$1 AND user_id=$2 AND purpose=$3 AND
           ($4 OR account_id IS NULL OR account_id=$5::uuid) AND
           ($6='' OR kind='preference' OR to_tsvector('simple',content)@@to_tsquery('simple',$6)) AND
           (is_pinned OR expires_at IS NULL OR expires_at>now())
+          AND ($7 OR NOT EXISTS(SELECT 1 FROM writing_exclusions x WHERE x.workspace_id=memory_entries.workspace_id AND x.user_id=memory_entries.user_id AND x.memory_id=memory_entries.id AND x.account_id=$5::uuid))
         ORDER BY is_pinned DESC,updated_at DESC,id LIMIT 200
-      `,[...this.scope(),purpose,workspaceWide,accountId??null,terms]);
-      return rows.rows.map((row)=>memoryEntrySchema.parse({id:row.id,purpose:row.purpose,accountId:row.account_id??undefined,kind:row.kind,content:row.content,sourceType:row.source_type,sourceId:row.source_id,pinned:row.is_pinned,expiresAt:row.expires_at?new Date(row.expires_at).toISOString():undefined,version:row.version,updatedAt:new Date(row.updated_at).toISOString()}));
+      `,[...this.scope(),purpose,workspaceWide,accountId??null,terms,includeExcluded]);
+      return rows.rows.map((row)=>memoryEntrySchema.parse({id:row.id,purpose:row.purpose,accountId:row.account_id??undefined,kind:row.kind,content:row.content,sourceType:row.source_type,sourceId:row.source_id,pinned:row.is_pinned,expiresAt:row.expires_at?new Date(row.expires_at).toISOString():undefined,version:row.version,updatedAt:new Date(row.updated_at).toISOString(),excludedForCustomer:row.excluded_for_customer}));
     });
   }
   async recall(purpose:Purpose,query:string,accountId?:string,workspaceWide=false){
@@ -136,5 +137,15 @@ export class MemoryService{
       const row=result.rows[0];
       await client.query('INSERT INTO memory_suppressions(workspace_id,user_id,purpose,source_type,source_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT(workspace_id,user_id,purpose,source_type,source_id) DO UPDATE SET source_hash=NULL',[...this.scope(),row.purpose,row.source_type,row.source_id]);
     });
+  }
+  async exclude(input:unknown){
+    const data=z.object({memoryId:z.uuid(),accountId:z.uuid(),excluded:z.boolean()}).strict().parse(input);
+    await this.repository.transaction(async client=>{
+      const memory=await client.query("SELECT 1 FROM memory_entries WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND purpose='work' AND kind='preference' AND account_id IS NULL",[...this.scope(),data.memoryId]);
+      if(!memory.rowCount)throw new OperationError('OFE_MEMORY_PREFERENCE','Only an inherited global work preference can be excluded for one customer.',409);
+      if(!(await client.query('SELECT 1 FROM accounts WHERE workspace_id=$1 AND id=$2',[this.repository.principal.workspaceId,data.accountId])).rowCount)throw new OperationError('OFE_NOT_FOUND','The preference customer is unavailable.',404);
+      if(data.excluded)await client.query('INSERT INTO writing_exclusions(workspace_id,user_id,memory_id,account_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',[...this.scope(),data.memoryId,data.accountId]);
+      else await client.query('DELETE FROM writing_exclusions WHERE workspace_id=$1 AND user_id=$2 AND memory_id=$3 AND account_id=$4',[...this.scope(),data.memoryId,data.accountId]);
+    });return null;
   }
 }
