@@ -73,7 +73,7 @@ export class NativeWorkflowService{
     if(native.purpose.startsWith('feedback-')&&!historicalSource){
       const row=(await client.query('SELECT * FROM customer_feedback WHERE workspace_id=$1 AND id=$2 AND account_id=$3 FOR SHARE',[this.repository.principal.workspaceId,native.feedbackId??null,account.id])).rows[0];
       if(!row)throw new OperationError('OFE_NOT_FOUND','Customer feedback not found.',404);
-      feedback=feedbackSchema.parse({...row.body,id:row.id,accountId:row.account_id,callId:row.call_id,transcriptId:row.transcript_id,sourceQuote:row.source_quote,version:row.version,createdAt:new Date(row.created_at).toISOString()});
+      feedback=feedbackSchema.parse({...row.body,id:row.id,accountId:row.account_id,callId:row.call_id,transcriptId:row.transcript_id??undefined,documentId:row.document_id??undefined,sourceQuote:row.source_quote,version:row.version,createdAt:new Date(row.created_at).toISOString()});
       if(feedback.version!==native.expectedFeedbackVersion)throw new OperationError('OFE_FEEDBACK_STALE','The feedback changed before native issue lookup. Reload it first.',409);
       if(native.purpose==='feedback-issue'&&(feedback.status!=='reviewed'||feedback.issueUrl))throw new OperationError('OFE_FEEDBACK_REVIEW','Review this feedback and inspect existing issue matches before creating another issue.',409);
     }

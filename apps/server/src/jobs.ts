@@ -28,6 +28,7 @@ import {MailboxService,MailboxRunner} from './mailboxes.js';
 import {CalendarAnalysisService,CalendarAnalysisRunner} from './calendar-analysis.js';
 import {AlternateCalendarService,AlternateCalendarRunner} from './alternate-calendars.js';
 import {CareerEvidenceService,CareerEvidenceRunner} from './career-evidence.js';
+import {NoteIngestionService,NoteIngestionRunner} from './note-ingestion.js';
 
 const jobRowSchema = z.object({
   id: z.uuid(), kind: z.string(), status: jobStatusSchema,
@@ -100,6 +101,7 @@ export class JobService {
     else if(request.workflow==='followup-refine'||request.workflow==='style-analyze')await new WritingService(repository).context(request);
     else if(request.workflow==='release-summarize'||request.workflow==='release-refresh')await new ReleaseService(repository).validate(request);
     else if(request.workflow==='vault-sync'){requireWrite(repository.principal);if(request.accountId||request.connectorIds.length)throw new OperationError('OFE_VAULT_SCOPE','Vault synchronization uses only the authorized shared workspace folder.');}
+    else if(request.workflow==='note-scan')await new NoteIngestionService(repository).validate(request);
     else if(request.workflow==='daily-brief')await new DailyService(repository).validate(request);
     else if(request.workflow==='mailbox-scan')await new MailboxService(repository).validate(request);
     else if(request.workflow==='week-analysis')await new CalendarAnalysisService(repository).validate(request);
@@ -191,6 +193,7 @@ export class JobService {
       case 'followup-refine':case 'style-analyze':return new WritingRunner(new WritingService(repository),request,emit);
       case 'release-summarize':case 'release-refresh':return new ReleaseRunner(new ReleaseService(repository),request,emit);
       case 'vault-sync':return new VaultRunner(new VaultService(repository),emit);
+      case 'note-scan':return new NoteIngestionRunner(new NoteIngestionService(repository),request,emit);
       case 'daily-brief':return new DailyRunner(new DailyService(repository),emit);
       case 'native-source':case 'native-action':return new NativeWorkflowRunner(new NativeWorkflowService(repository),request,emit,approve);
       case 'mailbox-scan':return new MailboxRunner(new MailboxService(repository),request,emit);

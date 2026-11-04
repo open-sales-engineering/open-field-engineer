@@ -2,6 +2,7 @@ import {lazy,Suspense,useEffect,useState,type ChangeEvent} from 'react';
 import {z} from 'zod';
 import type {AppState,Engagement} from '@ofe/contracts';
 import {transcriptSchema} from '@ofe/contracts/domain';
+import {appStateSchema} from '@ofe/contracts/runtime';
 import {client} from '../api';
 import {Modal} from './Modal';
 const NativeWorkflows=lazy(()=>import('./NativeWorkflows'));
@@ -24,6 +25,10 @@ export function CallWorkspace({call,state,onChange,onClose,onDemos}:{call:Engage
     const result=await client.request(`/calls/${call.id}/transcripts`,z.array(transcriptSchema),'POST',{content,sourceType:'manual'});
     setSaving(false);if(result.ok){setTranscripts(result.value);setSelectedId(result.value[0]?.id??'');setContent('');setMessage('Transcript saved. Repeated content is deduplicated.');}else setError(result.error.message);
   }
+  async function scaffold(){
+    setSaving(true);setError('');const result=await client.request(`/calls/${call.id}/note-scaffolds`,appStateSchema,'POST',{expectedCallUpdatedAt:call.updatedAt,confirm:true});setSaving(false);
+    if(result.ok){onChange(result.value);setMessage('Your rendered note scaffold is saved, projected and linked. Edit it in Note Vault; untouched scaffolds are never treated as customer evidence.');}else setError(result.error.message);
+  }
   async function upload(event:ChangeEvent<HTMLInputElement>){
     const file=event.target.files?.[0];if(!file)return;
     if(file.size>1_000_000){setError('Transcript uploads are limited to 1 MB.');return;}
@@ -45,6 +50,7 @@ export function CallWorkspace({call,state,onChange,onClose,onDemos}:{call:Engage
       {error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="help" role="status">{message}</p>}
       <p className="help">Transcripts are bound to this call and account. Generation is tool-free, and extracted follow-ups/feedback require exact quotes from the selected transcript. No email or message is sent.</p>
       <div className="section-tools"><p className="help">Call state: {call.status??'completed'} / {call.date||'Not scheduled'}</p><button className="button secondary" type="button" disabled={saving} onClick={onDemos}>Manage linked demos</button></div>
+      {!call.notesDocumentId&&<div className="section-tools"><p className="help">Use your personal Markdown template from AI customization to create customer-shared notes for this call.</p><button className="button secondary" type="button" disabled={saving||state.role==='viewer'} onClick={()=>{void scaffold();}}>Create call-note scaffold</button></div>}
       <label>Saved transcript<select value={selectedId} onChange={(event)=>setSelectedId(event.target.value)}><option value="">No transcript selected</option>{transcripts.map((row)=><option key={row.id} value={row.id}>{row.sourceType} / {new Date(row.createdAt).toLocaleString()} / {row.content.length} characters</option>)}</select></label>
       {selected&&<details><summary>Inspect original transcript</summary><pre className="transcript-preview">{selected.content}</pre></details>}
       <details><summary>Add or upload a transcript</summary><div className="form-stack"><label>Transcript file<input type="file" accept=".txt,.md,.vtt,.srt" onChange={(event)=>{void upload(event);}}/></label><label>Verbatim transcript<textarea rows={10} value={content} maxLength={250_000} onChange={(event)=>setContent(event.target.value)}/></label><button className="button secondary" type="button" disabled={saving||!content.trim()} onClick={()=>{void save();}}>Save transcript</button></div></details>

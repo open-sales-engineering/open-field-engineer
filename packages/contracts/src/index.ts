@@ -6,6 +6,7 @@ import {nativeSourceRequestSchema,nativeActionRequestSchema} from './native.js';
 import {mailboxScanRequestSchema} from './mailbox.js';
 import {calendarAnalysisRequestSchema,alternateCalendarRequestSchema} from './calendar-extensions.js';
 import {careerGatherRequestSchema} from './career-evidence.js';
+import {noteScanRequestSchema} from './notes.js';
 
 export const idSchema = z.uuid();
 const shortText = z.string().trim().min(1).max(200);
@@ -260,7 +261,7 @@ export const runRequestSchema = z.object({
   playbookId: z.string().max(100).optional(),
   prompt: z.string().trim().min(1).max(12_000),
   connectorIds: z.array(idSchema).max(20).refine((ids) => new Set(ids).size === ids.length, 'Choose each connector once.'),
-  workflow: z.enum(['chat','research','career-chat','cfp-research','career-draft','career-gather','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','vault-sync','daily-brief','native-source','native-action','mailbox-scan','week-analysis','calendar-alternate','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','release-summarize','release-refresh','rfi-answer']).optional(),
+  workflow: z.enum(['chat','research','career-chat','cfp-research','career-draft','career-gather','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','vault-sync','note-scan','daily-brief','native-source','native-action','mailbox-scan','week-analysis','calendar-alternate','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','release-summarize','release-refresh','rfi-answer']).optional(),
   readOnly:z.boolean().optional(),
   modelOptions:z.object({reasoningEffort:z.enum(['none','low','medium','high']).optional(),maxOutputTokens:z.number().int().min(256).max(32768).optional()}).strict().optional(),
   modelTier:z.enum(['fast','balanced','deep']).optional(),
@@ -278,7 +279,7 @@ export const runRequestSchema = z.object({
       websitePath:z.string().max(200).optional(),accountUrlPath:z.string().max(200).optional(),
     }).optional(),
   }).optional(),
-  call:z.object({callId:idSchema,transcriptId:idSchema.optional()}).optional(),
+  call:z.object({callId:idSchema,transcriptId:idSchema.optional(),documentId:idSchema.optional()}).refine(value=>!value.transcriptId||!value.documentId,'Select a transcript or call-note document, not both.').optional(),
   rfi:z.object({documentId:idSchema,questionId:idSchema,sourceIds:z.array(idSchema).min(1).max(30)}).optional(),
   cfp:z.object({topics:z.string().trim().min(1).max(2000),background:z.string().max(4000),region:z.string().max(500),formats:z.string().max(500)}).strict().optional(),
   ticketSource:z.object({sourceId:idSchema,expectedVersion:z.number().int().positive()}).strict().optional(),
@@ -293,6 +294,7 @@ export const runRequestSchema = z.object({
   weekAnalysis:calendarAnalysisRequestSchema.optional(),
   alternateCalendar:alternateCalendarRequestSchema.optional(),
   careerGather:careerGatherRequestSchema.optional(),
+  noteScan:noteScanRequestSchema.optional(),
 });
 export type RunRequest = z.infer<typeof runRequestSchema>;
 

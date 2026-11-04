@@ -53,6 +53,7 @@ import {CalendarAnalysisService} from './calendar-analysis.js';
 import {AlternateCalendarService} from './alternate-calendars.js';
 import {PortabilityService} from './portability.js';
 import {CareerEvidenceService} from './career-evidence.js';
+import {NoteIngestionService} from './note-ingestion.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -381,6 +382,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('post','/api/v1/calendars/actions/:id/confirmations',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).confirm(idSchema.parse(request.params.id))));
   route('get','/api/v1/calls/:id/transcripts',async(request,response)=>json(response,await new CallService(await repository(request)).transcripts(idSchema.parse(request.params.id))));
   route('post','/api/v1/calls/:id/transcripts',async(request,response)=>json(response,await new CallService(await repository(request,true)).addTranscript(idSchema.parse(request.params.id),request.body),201));
+  route('post','/api/v1/calls/:id/note-scaffolds',async(request,response)=>json(response,await new NoteIngestionService(await repository(request,true)).scaffold(idSchema.parse(request.params.id),request.body),201));
   route('get','/api/v1/follow-ups',async(request,response)=>json(response,await new CallService(await repository(request)).followups()));
   route('patch','/api/v1/follow-ups/:id',async(request,response)=>json(response,await new CallService(await repository(request,true)).saveFollowup(idSchema.parse(request.params.id),request.body)));
   route('get','/api/v1/feedback',async(request,response)=>json(response,await new CallService(await repository(request)).feedback()));

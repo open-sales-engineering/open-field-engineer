@@ -7,6 +7,7 @@ import {WorkspaceRepository} from './repository.js';
 import {requireWrite} from './database.js';
 import {OperationError} from './errors.js';
 import {engagementSchema,type RunRequest,type RunEvent} from '@ofe/contracts';
+import type {PoolClient} from 'pg';
 
 const hash=(text:string)=>createHash('sha256').update(text).digest('hex');
 const rowSchema=z.object({
@@ -57,7 +58,7 @@ export class VaultService{
       return document(rows.rows[0]);
     });
   }
-  async save(input:unknown){
+  async save(input:unknown,withDocument?:(client:PoolClient,id:string,contentHash:string)=>Promise<void>){
     requireWrite(this.repository.principal);
     const data=documentInputSchema.parse(input);
     if(Buffer.byteLength(data.content)>1_000_000)throw new OperationError('OFE_VAULT_SIZE','Markdown documents must not exceed 1 MB of UTF-8 data.',413);
@@ -68,14 +69,16 @@ export class VaultService{
       const previous=rows.rowCount?document(rows.rows[0]):undefined;
       if(previous&&(data.expectedVersion!==previous.version||data.path!==previous.path))throw new OperationError('OFE_VAULT_CONFLICT','The document changed or moved. Reload before saving.',409);
       if(previous&&previous.accountId!==data.accountId&&(await client.query("SELECT 1 FROM entries WHERE workspace_id=$1 AND kind='engagement' AND (body->>'notesDocumentId'=$2 OR body->>'prepDocumentId'=$2) LIMIT 1",[this.repository.principal.workspaceId,id])).rowCount)throw new OperationError('OFE_VAULT_SCOPE','Detach or review linked calls before changing the customer scope of this document.',409);
+      if(previous&&previous.accountId!==data.accountId&&(await client.query('SELECT 1 FROM customer_followups WHERE workspace_id=$1 AND document_id=$2 UNION ALL SELECT 1 FROM customer_feedback WHERE workspace_id=$1 AND document_id=$2 LIMIT 1',[this.repository.principal.workspaceId,id])).rowCount)throw new OperationError('OFE_VAULT_SCOPE','This document has source-backed follow-ups or feedback and must retain its captured customer scope.',409);
       if(!previous&&disk!==undefined)throw new OperationError('OFE_VAULT_EXISTING','A Markdown file already exists at this path. Sync the vault before editing it.',409);
       if(previous&&disk!==undefined&&hash(disk)!==previous.contentHash)throw new OperationError('OFE_VAULT_DISK_EDIT','This Markdown file was edited outside the app. Sync and review that version before saving.',409);
       if(data.accountId&&!await client.query('SELECT 1 FROM accounts WHERE workspace_id=$1 AND id=$2',[this.repository.principal.workspaceId,data.accountId]).then((result)=>result.rowCount))throw new OperationError('OFE_NOT_FOUND','Account not found.',404);
       await client.query(`
         INSERT INTO workspace_documents(workspace_id,id,account_id,title,path,kind,content,content_hash,previous_disk_hash,created_by)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-        ON CONFLICT(workspace_id,id) DO UPDATE SET account_id=excluded.account_id,title=excluded.title,content=excluded.content,content_hash=excluded.content_hash,previous_disk_hash=excluded.previous_disk_hash,projection='pending',version=workspace_documents.version+1,updated_at=now()
+        ON CONFLICT(workspace_id,id) DO UPDATE SET account_id=excluded.account_id,title=excluded.title,kind=excluded.kind,content=excluded.content,content_hash=excluded.content_hash,previous_disk_hash=excluded.previous_disk_hash,projection='pending',version=workspace_documents.version+1,updated_at=now()
       `,[this.repository.principal.workspaceId,id,data.accountId??null,data.title,data.path,data.kind,data.content,hash(data.content),disk===undefined?null:hash(disk),this.repository.principal.user.id]);
+      await withDocument?.(client,id,hash(data.content));
     },true);
     await this.project(id);
     return this.get(id);

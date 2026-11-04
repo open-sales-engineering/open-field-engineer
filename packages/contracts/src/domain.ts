@@ -10,6 +10,8 @@ export * from './mailbox.js';
 export * from './calendar-extensions.js';
 export * from './portability.js';
 export * from './career-evidence.js';
+export * from './notes.js';
+import {callNoteTemplateSchema,defaultCallNoteTemplate} from './notes.js';
 
 const id = z.uuid();
 const title = z.string().trim().min(1).max(200);
@@ -165,14 +167,14 @@ export const followupInputSchema=z.object({
   expectedVersion:z.number().int().positive(),
 }).strict();
 export const followupSchema=followupInputSchema.omit({expectedVersion:true}).extend({
-  id:z.uuid(),accountId:z.uuid(),callId:z.uuid().optional(),transcriptId:z.uuid().optional(),sourceQuote:z.string(),version:z.number().int().positive(),createdAt:z.string(),updatedAt:z.string(),
+  id:z.uuid(),accountId:z.uuid(),callId:z.uuid().optional(),transcriptId:z.uuid().optional(),documentId:z.uuid().optional(),documentEvidence:z.object({version:z.number().int().positive(),contentHash:z.string().regex(/^[a-f0-9]{64}$/)}).strict().optional(),sourceQuote:z.string(),version:z.number().int().positive(),createdAt:z.string(),updatedAt:z.string(),
   sourceRef:z.string().optional(),requester:z.email().optional(),recipient:z.email().optional(),
   mailbox:z.object({connectionId:id,provider:z.enum(['google','outlook']),threadId:z.string().max(500),selfEmail:z.email(),requesters:z.array(z.email()).max(20)}).strict().optional(),
   mailboxDraft:z.object({id,providerId:z.string().max(500),createdAt:z.iso.datetime(),sent:z.literal(false)}).strict().optional(),
   replyEvidence:z.object({connectionId:id,messageId:z.string().max(500),receivedAt:z.iso.datetime(),sender:z.email()}).strict().optional(),
 });
 export const feedbackSchema=z.object({
-  id:z.uuid(),accountId:z.uuid(),callId:z.uuid(),transcriptId:z.uuid(),type:z.enum(['feature-request','pain-point','bug']),
+  id:z.uuid(),accountId:z.uuid(),callId:z.uuid(),transcriptId:z.uuid().optional(),documentId:z.uuid().optional(),documentEvidence:z.object({version:z.number().int().positive(),contentHash:z.string().regex(/^[a-f0-9]{64}$/)}).strict().optional(),type:z.enum(['feature-request','pain-point','bug']),
   title,detail:z.string(),sourceQuote:z.string(),status:z.enum(['draft','reviewed','linked','resolved']),
   issueUrl:z.string().optional(),version:z.number().int().positive(),createdAt:z.string(),
 });
@@ -248,6 +250,7 @@ export const workflowKeySchema=z.enum(['chat','research','cfp-research','career-
 export const customizationSchema=z.object({
   modelTiers:z.object({fast:id.optional(),balanced:id.optional(),deep:id.optional()}).default({}),
   prompts:z.partialRecord(workflowKeySchema,z.string().max(6000)).default({}),
+  noteTemplate:callNoteTemplateSchema.default(defaultCallNoteTemplate),
   maxToolCalls:z.number().int().min(1).max(48).default(12),
   maxSteps:z.number().int().min(1).max(24).default(8),
   runTimeoutSeconds:z.number().int().min(60).max(1800).default(600),
