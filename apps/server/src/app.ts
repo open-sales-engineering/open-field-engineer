@@ -48,6 +48,9 @@ import {CareerCatchUpService} from './career-catchup.js';
 import {NativeWorkflowService} from './native-workflows.js';
 import {MailboxService} from './mailboxes.js';
 import {MailboxDraftService} from './mailbox-drafts.js';
+import {CalendarResponseService} from './calendar-responses.js';
+import {CalendarAnalysisService} from './calendar-analysis.js';
+import {AlternateCalendarService} from './alternate-calendars.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -355,6 +358,13 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('post','/api/v1/calendars/corrections',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).correct(request.body)));
   route('post','/api/v1/calendars/actions',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).preview(request.body),201));
   route('get','/api/v1/calendars/actions',async(request,response)=>json(response,await new CalendarService(await repository(request)).actions()));
+  route('get','/api/v1/calendars/responses',async(request,response)=>json(response,await new CalendarResponseService(await repository(request)).list()));
+  route('get','/api/v1/calendars/analyses',async(request,response)=>json(response,await new CalendarAnalysisService(await repository(request)).list()));
+  route('get','/api/v1/calendars/alternates',async(request,response)=>json(response,await new AlternateCalendarService(await repository(request)).list(request.query)));
+  route('post','/api/v1/calendars/analyses/:id/acknowledgements',async(request,response)=>json(response,await new CalendarAnalysisService(await repository(request,true)).acknowledge(idSchema.parse(request.params.id),request.body)));
+  route('post','/api/v1/calendars/responses',async(request,response)=>json(response,await new CalendarResponseService(await repository(request,true)).preview(request.body),201));
+  route('post','/api/v1/calendars/responses/:id/confirmations',async(request,response)=>json(response,await new CalendarResponseService(await repository(request,true)).confirm(idSchema.parse(request.params.id),request.body)));
+  route('post','/api/v1/calendars/responses/:id/reconciliations',async(request,response)=>json(response,await new CalendarResponseService(await repository(request,true)).reconcile(idSchema.parse(request.params.id),request.body)));
   route('post','/api/v1/calendars/actions/:id/reconciliations',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).reconcile(idSchema.parse(request.params.id),z.object({outcome:z.enum(['observed-completed','observed-absent'])}).strict().parse(request.body).outcome)));
   route('post','/api/v1/calendars/actions/:id/confirmations',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).confirm(idSchema.parse(request.params.id))));
   route('get','/api/v1/calls/:id/transcripts',async(request,response)=>json(response,await new CallService(await repository(request)).transcripts(idSchema.parse(request.params.id))));

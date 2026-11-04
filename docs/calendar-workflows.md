@@ -38,6 +38,59 @@ sources block stale previews.
 
 Imported calendar source/customer associations cannot be silently reassigned.
 Transcripts and follow-ups remain separate workflows. Calendar inventory does
-not claim unattended transcript scouting, mailbox access, invitation responses
-or automatic next-week acknowledgments. Synthetic fixtures validate protocol
-and persistence behavior, not live external tenant consent.
+not claim unattended transcript scouting or mailbox access. Synthetic fixtures
+validate protocol and persistence behavior, not live external tenant consent.
+
+## Confirmed native invitation responses
+
+Synced native invitation records expose a separate Accept/Tentative/Decline
+workflow. Preview proves the actual native owner, one self attendee, organizer,
+event version and time. Own-organizer, cancelled, ambiguous or stale invitations
+cannot be answered. Read-only calendar scope cannot dispatch a response.
+
+Confirmation displays the exact response, optional comment and whether the
+provider will notify the observed organizer. It consumes one private expiring
+preview and never changes meeting time or another attendee. Google uses
+participant-only `attendeesOmitted` updates with the source ETag; Graph uses
+its self-event response endpoints. Native reads must prove the requested
+response; declined records no longer count as busy.
+
+Interrupted/unconfirmed results remain uncertain and cannot be replayed.
+Declines can disappear from a provider's visible calendar, so the owner can
+record an explicit provider-verified observation in private history. This does
+not send another response. Authorization/disconnection changes invalidate
+pending previews; response completion cannot reload a superseded UI week.
+
+## Automatic next-week analysis
+
+Analyze the next Monday-Sunday week, or explicitly analyze the selected Monday
+in the chosen IANA timezone. Native records, private local corrections, observed
+overlaps and focus gaps produce a private versioned availability report.
+Overlapping busy minutes are merged and clipped to the exact week; observed
+duplicate meeting identities do not create false conflict pairs. This is not
+proof of attendance, completed work or customer commitments.
+
+Optional private scheduling checks hourly after the configured local weekday
+and due hour, coalescing missed intervals and admitting one saved report per
+target week. It uses existing native OAuth reads, no model/generic tool or
+calendar write. Acknowledgement is explicit and versioned; unchanged reports
+retain acknowledgement while changed availability needs review again.
+
+## Explicit alternate calendar source
+
+Work Week can read a reviewed API/MCP meeting profile without native calendars.
+Create a meeting source in Source discovery with observed ID/title/start/end/
+participants fields and the desired derived window arguments. Do not bind a
+customer/call override. Every admitted meeting must explicitly include the
+authenticated user's email; owner aliases are not guessed.
+
+Select that source and week explicitly. API-first pairings resolve before the
+exact job/call approval. Native/API errors never trigger automatic failover to
+MCP or another source. Target/catalog/version checks, scope generations and
+durable cancellation protect its private cached result.
+
+Alternate results are read-only timed-meeting availability, not native owner or
+attendance proof, and do not synthesize native connection identities, invites,
+focus writes or guest responses. An empty bounded result is not proof of complete
+availability. Native-calendar planning/actions remain separately labelled and
+use their own fresh authorization/conflict checks.

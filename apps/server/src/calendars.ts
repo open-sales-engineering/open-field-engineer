@@ -27,15 +27,18 @@ export function normalizeCalendarEvent(raw:unknown,provider:Provider,timezone:st
   const selfEmail=provider==='google'?email(attendees.find(attendee=>attendee.self===true)?.email):undefined;
   const online=row.onlineMeeting===undefined||row.onlineMeeting===null?undefined:z.object({joinUrl:z.url().optional()}).parse(row.onlineMeeting);
   const meetingUrl=typeof row.hangoutLink==='string'?row.hangoutLink:online?.joinUrl;
+  const responseStatus=provider==='google'?attendees.find(attendee=>attendee.self===true)?.responseStatus:row.responseStatus===undefined?undefined:z.object({response:z.string()}).parse(row.responseStatus).response;
   const event={
     sourceId:z.string().parse(row.id),title:typeof row.summary==='string'?row.summary:typeof row.subject==='string'?row.subject:'Untitled meeting',
-    start:instant(from),end:instant(to),allDay,busy:row.transparency!=='transparent'&&row.showAs!=='free'&&row.status!=='cancelled'&&row.isCancelled!==true,
+    start:instant(from),end:instant(to),allDay,busy:row.transparency!=='transparent'&&row.showAs!=='free'&&row.status!=='cancelled'&&row.isCancelled!==true&&responseStatus!=='declined',
     url:typeof row.htmlLink==='string'?row.htmlLink:typeof row.webLink==='string'?row.webLink:undefined,status:typeof row.status==='string'?row.status:typeof row.showAs==='string'?row.showAs:'confirmed',
     participants,organizerEmail,selfEmail,meetingUrl,
     meetingIdentity:typeof row.iCalUID==='string'?row.iCalUID:typeof row.iCalUId==='string'?row.iCalUId:undefined,
     sourceVersion:typeof row.etag==='string'?row.etag:typeof row.changeKey==='string'?row.changeKey:undefined,
     dayOff:allDay&&(row.eventType==='outOfOffice'||row.showAs==='oof'||/^(?:out of office|ooo|day off|holiday|leave|vacation)\b/i.test(String(row.summary??row.subject??''))),
     startDate:typeof from.date==='string'?from.date:undefined,endDate:typeof to.date==='string'?to.date:undefined,
+    invitation:provider==='google'?attendees.some(attendee=>attendee.self===true)&&organizer?.self!==true:row.isOrganizer===false,
+    responseStatus,
   };
   const checked=calendarEventSchema.omit({id:true,connectionId:true}).safeParse(event);
   if(!checked.success||Temporal.Instant.compare(Temporal.Instant.from(event.end),Temporal.Instant.from(event.start))<=0)throw new OperationError('OFE_CALENDAR_RESPONSE','The calendar returned an invalid event. No events from this response were cached.',502);
@@ -47,6 +50,7 @@ export class CalendarService{
   private authorization(){return new NativeAuthorizationService(this.repository,'calendar',async(client,id)=>{
     await client.query('DELETE FROM calendar_events WHERE workspace_id=$1 AND user_id=$2 AND connection_id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
     await client.query('DELETE FROM calendar_corrections WHERE workspace_id=$1 AND user_id=$2 AND connection_id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
+    await client.query("UPDATE calendar_responses SET status='cancelled',version=version+1 WHERE workspace_id=$1 AND user_id=$2 AND connection_id=$3 AND status='preview'",[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
   });}
   async list(){
     return this.repository.transaction(async(client)=>(await client.query('SELECT * FROM calendar_connections WHERE workspace_id=$1 AND user_id=$2 ORDER BY created_at,id',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows.map((row)=>calendarConnectionSchema.parse({id:row.id,provider:row.provider,label:row.label,connected:row.is_connected,writeEnabled:row.write_enabled,authorizationGeneration:row.authorization_generation})));
@@ -237,12 +241,13 @@ export class CalendarService{
   async disconnect(id:string){
     await this.connection(id);
     await this.repository.transaction(async(client)=>{
-      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`${this.repository.principal.user.id}:${id}:calendar-refresh`]);
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`${this.repository.principal.workspaceId}:${this.repository.principal.user.id}:${id}:calendar-refresh`]);
       await this.repository.saveSecretWith(client,id,'calendar-tokens',null);
       await client.query('UPDATE calendar_connections SET is_connected=false,authorization_generation=authorization_generation+1,updated_at=now() WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
       await client.query('DELETE FROM calendar_events WHERE workspace_id=$1 AND user_id=$2 AND connection_id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
       await client.query('DELETE FROM calendar_corrections WHERE workspace_id=$1 AND user_id=$2 AND connection_id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
       await client.query("UPDATE calendar_actions SET status='cancelled',updated_at=now() WHERE workspace_id=$1 AND user_id=$2 AND connection_id=$3 AND status='preview'",[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
+      await client.query("UPDATE calendar_responses SET status='cancelled',version=version+1 WHERE workspace_id=$1 AND user_id=$2 AND connection_id=$3 AND status='preview'",[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
       await client.query("DELETE FROM oauth_states WHERE workspace_id=$1 AND user_id=$2 AND owner_id=$3 AND purpose='calendar'",[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
     });
     return this.list();

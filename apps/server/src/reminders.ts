@@ -7,6 +7,7 @@ import {OperationError,appError,logFailure} from './errors.js';
 import {JobService} from './jobs.js';
 import {AuthService,userSummary} from './auth.js';
 import {Temporal} from '@js-temporal/polyfill';
+import {analysisWeek} from './calendar-analysis.js';
 
 export class ReminderService{
   constructor(readonly repository:WorkspaceRepository){}
@@ -105,6 +106,11 @@ export class ScheduleService{
       if(!result.rowCount)return undefined;
       if(result.rows[0]?.pending_request)return runRequestSchema.parse(result.rows[0].pending_request);
       const template=runRequestSchema.parse(result.rows[0]?.request);
+      if(template.workflow==='week-analysis'&&template.weekAnalysis&&!manual){
+        const now=Temporal.Now.zonedDateTimeISO(template.weekAnalysis.timezone),start=analysisWeek(template.weekAnalysis);
+        const existing=await client.query('SELECT 1 FROM calendar_analyses WHERE workspace_id=$1 AND user_id=$2 AND week_start=$3 AND timezone=$4',[this.repository.principal.workspaceId,this.repository.principal.user.id,start,template.weekAnalysis.timezone]);
+        if(existing.rowCount||now.dayOfWeek<template.weekAnalysis.dueWeekday||now.dayOfWeek===template.weekAnalysis.dueWeekday&&now.hour<template.weekAnalysis.dueHour){await client.query('UPDATE task_schedules SET next_run_at=now()+make_interval(mins=>interval_minutes) WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);return undefined;}
+      }
       if(template.workflow==='weekly-impact'&&template.career?.catchUp){
         const done=await client.query("SELECT 1 FROM career_records WHERE workspace_id=$1 AND user_id=$2 AND kind='weekly' AND body->>'weekOf'=$3 LIMIT 1",[this.repository.principal.workspaceId,this.repository.principal.user.id,template.career.weekOf]);
         if(done.rowCount||result.rows[0]?.attempts>=3){blockedMessage=done.rowCount?'A weekly artifact is already saved for this period.':'Weekly catch-up reached three admitted attempts. Review source/provider errors before explicitly retrying.';await client.query('UPDATE task_schedules SET is_enabled=false,last_error=$4 WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,done.rowCount?null:blockedMessage]);return undefined;}

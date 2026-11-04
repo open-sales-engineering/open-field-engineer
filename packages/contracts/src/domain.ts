@@ -7,6 +7,7 @@ export * from './intent.js';
 export * from './daily.js';
 export * from './native.js';
 export * from './mailbox.js';
+export * from './calendar-extensions.js';
 
 const id = z.uuid();
 const title = z.string().trim().min(1).max(200);
@@ -194,6 +195,7 @@ export const calendarEventSchema=z.object({
   meetingUrl:z.url().optional(),meetingIdentity:z.string().max(500).optional(),sourceVersion:z.string().max(500).optional(),
   dayOff:z.boolean().default(false),startDate:z.iso.date().optional(),endDate:z.iso.date().optional(),
   sourceHash:z.string().optional(),correctionVersion:z.number().int().nonnegative().default(0),localDeleted:z.boolean().default(false),
+  invitation:z.boolean().default(false),responseStatus:z.string().max(100).optional(),
 });
 export const calendarWeekSchema=z.object({start:z.iso.date(),timezone:z.string(),revision:z.number().int().nonnegative().default(0),events:z.array(calendarEventSchema),suggestions:z.array(z.object({start:z.string(),end:z.string(),label:z.string()})),days:z.array(z.object({date:z.iso.date(),start:z.string(),end:z.string(),workday:z.boolean()})).default([])});
 export const calendarCorrectionSchema=z.object({
