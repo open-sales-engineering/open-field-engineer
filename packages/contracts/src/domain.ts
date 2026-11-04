@@ -21,6 +21,7 @@ export * from './preparation.js';
 export * from './commercial-history.js';
 export * from './return-sources.js';
 export * from './source-planning.js';
+export * from './model-capabilities.js';
 import {callNoteTemplateSchema,defaultCallNoteTemplate} from './notes.js';
 
 const id = z.uuid();

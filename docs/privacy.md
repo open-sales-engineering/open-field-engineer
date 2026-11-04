@@ -37,6 +37,12 @@ Local-compatible endpoints are backend-local/reachable, not automatically
 desktop-local. Offline processing requires a genuinely local provider and no
 external integrations.
 
+Chat source planning sends the request and reviewed capability metadata to the
+selected model before connecting integrations, not private Career context or
+credentials. Optional model-capability inference requires explicit separate
+consent and uses only fixed synthetic prompts. Observations contain numeric
+telemetry/control metadata, not copied reasoning text or customer context.
+
 Workspace research may inspect authorized shared business data; selecting a
 customer restricts local customer reads. General research never reads private
 Career evidence. Career/RFI/transcript workflows have stricter source and
@@ -115,11 +121,15 @@ one-to-one parity with any other app. In particular:
   stdio/legacy SSE and task-only MCP execution are not.
 - Live integrations require operator/user credentials and provider app approval.
   Synthetic fixtures cannot certify a particular tenant's permissions or policy.
-- CRM enrichment is reviewed account-field lookup, not continuous opportunity
-  sync or CRM account-team writes.
-- Transcript assignment and Vault synchronization are manual; automatic
-  call/mailbox discovery, reply scans and background filesystem watching are absent.
-- Calendar writes create self-only events, not invitations, RSVPs or email.
+- Generic CRM lookup remains reviewed; dedicated native Salesforce policies add
+  proved account/opportunity observations and exact approved self-team writes,
+  not unrestricted or continuous CRM mutation.
+- Native calendar/mailbox/chat/issue/recording discovery requires separate
+  bounded policies. Transcript scouts and periodic Vault synchronization are
+  not blanket filesystem access or permission to import private sources.
+- Native calendar writes include self-only events and explicit own-invitation
+  responses. Native mailbox writes create confirmed unsent drafts, never send
+  mail or grant arbitrary attendee/calendar authority.
 - Scheduling is interval-based; interrupted running tasks fail safely rather
   than resuming an arbitrary external-action checkpoint.
 - Model-token streaming, signed/notarized installers, automatic updates and

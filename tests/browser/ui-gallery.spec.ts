@@ -409,6 +409,25 @@ test('captures every app destination and significant workflow/configuration surf
       await page.goto(backend.origin);await go('daily');await expect(page.getByRole('heading',{name:'Live native return-source acquisition',exact:true})).toBeVisible();await capture('live-return-source-outcomes','Actual parent-bound native source tasks complete before the private return snapshot, without old-cache substitution','daily',panel('Live native return-source acquisition'));
       await page.goto('about:blank');
     }finally{await returnChat.close();await returnFeed.close();}
+    remote.setSourcePlanReply(JSON.stringify({selected:[{id:ids.mcp,reason:'The actual reviewed evidence-reader capability answers this synthetic evaluation request.'}],coverage:'Only the necessary reviewed source was selected; every source read still requires exact approval.'}));
+    remote.setModelReply('# Synthetic reviewed routing\n\nThe selected source was actually read under its exact approval. Routing metadata alone is not evidence.');
+    const planned=await galleryJob(client,{workflow:'research',providerId:ids.provider,accountId:ids.account,prompt:'Inspect the explicitly reviewed synthetic source for the saved evaluation.',sourceSelection:'semantic',readOnly:true},true);
+    expect(planned.result.sourcePlan.selected[0].id).toBe(ids.mcp);
+    await page.goto(backend.origin);await go('accounts');await page.locator('button.account-row').filter({hasText:'Synthetic Meridian Labs'}).click();await go('assistant');await page.getByRole('combobox',{name:'Model provider',exact:true}).selectOption(ids.provider);
+    await page.getByRole('button',{name:'Inspect the explicitly reviewed synthetic source for the saved evaluation.',exact:false}).first().click();
+    await expect(page.getByRole('checkbox',{name:'Plan relevant sources semantically before connecting (default)',exact:true})).toBeChecked();
+    await capture('chat-source-default','Default semantic reviewed-capability planning with explicit/all/source-free controls','assistant');
+    await page.getByText('Reviewed source plan / planned',{exact:true}).click();
+    await capture('chat-source-plan','Durable private semantic plan with actual selected capabilities, excluded scope and exact-call approval boundary','assistant');
+    const modelControls=page.locator('details').filter({has:page.getByText('Live model capabilities',{exact:true})});
+    await page.getByText('Live model capabilities',{exact:true}).click();await page.getByRole('button',{name:'Refresh native model metadata (no inference)',exact:true}).click();
+    await expect(page.getByText(/Unknown is not supported or unsupported/)).toBeVisible();
+    await capture('model-capability-unknown','Live catalog identity without fabricated reasoning support or automatic inference','assistant',modelControls);
+    remote.setReasoningBehavior('supported');await page.getByRole('checkbox',{name:/I approve these two fixed synthetic requests/}).check();
+    await capture('model-capability-consent','Explicit bounded synthetic setting and invalid-value probe consent, without customer context or tools','assistant',modelControls);
+    await page.getByRole('button',{name:'Run confirmed synthetic probe',exact:true}).click();
+    await expect(page.getByRole('combobox',{name:'Per-turn reasoning',exact:true}).locator('option[value="native:low"]')).toHaveCount(1);
+    await capture('model-capability-observed','Private model-bound observed reasoning with real telemetry, parameter validation and independent expiry','assistant',modelControls);
     for(const item of navigation)expect(items.some(capture=>capture.page===item.id),`Missing UI evidence for ${item.id}`).toBe(true);
     expect(errors).toEqual([]);
     expect(browserExternalRequests).toEqual([]);

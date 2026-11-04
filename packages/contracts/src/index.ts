@@ -14,6 +14,7 @@ import {generationSourcesSchema} from './generation.js';
 import {preparationScoutSchema,preparationAdmissionSchema} from './preparation.js';
 import {commercialSourceRefSchema} from './commercial-history.js';
 import {sourceSelectionSchema} from './source-planning.js';
+import {reasoningEffortSchema,reasoningModeSchema,modelCapabilityRequestSchema,modelCapabilityRefSchema} from './model-capabilities.js';
 
 export const idSchema = z.uuid();
 const shortText = z.string().trim().min(1).max(200);
@@ -164,7 +165,8 @@ export const providerConfigSchema = z.object({
   model: shortText,
   toolsEnabled: z.boolean().optional(),
   maxOutputTokens:z.number().int().min(256).max(32768).optional(),
-  reasoningEffort:z.enum(['none','low','medium','high']).optional(),
+  reasoningEffort:reasoningEffortSchema.optional(),
+  reasoningMode:reasoningModeSchema.optional(),
   ...credentialFields,
 }).superRefine((value, context) => {
   if (value.keyMode === 'environment' && !value.keyEnv) {
@@ -172,6 +174,12 @@ export const providerConfigSchema = z.object({
   }
   if (value.keyMode === 'none' && value.kind !== 'compatible') {
     context.addIssue({ code: 'custom', path: ['keyMode'], message: 'This provider requires an API key.' });
+  }
+  if(value.reasoningMode&&(value.kind==='gemini'&&value.reasoningMode!=='budget'||(value.kind==='openai'||value.kind==='compatible')&&value.reasoningMode!=='native')){
+    context.addIssue({code:'custom',path:['reasoningMode'],message:'Choose the reasoning control belonging to this native provider protocol.'});
+  }
+  if(value.kind==='anthropic'&&value.reasoningMode&&value.reasoningMode!=='budget'&&value.reasoningEffort==='minimal'){
+    context.addIssue({code:'custom',path:['reasoningEffort'],message:'Minimal is not an Anthropic native/adaptive effort control.'});
   }
 });
 export type ProviderConfig = z.infer<typeof providerConfigSchema>;
@@ -269,10 +277,12 @@ export const runRequestSchema = z.object({
   playbookId: z.string().max(100).optional(),
   prompt: z.string().trim().min(1).max(12_000),
   connectorIds: z.array(idSchema).max(20).refine((ids) => new Set(ids).size === ids.length, 'Choose each connector once.'),
-  workflow: z.enum(['chat','research','career-chat','cfp-research','career-draft','career-gather','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','vault-sync','note-scan','github-work','chat-scan','gong-read','prep-scout','commercial-read','daily-brief','native-source','native-action','mailbox-scan','week-analysis','calendar-alternate','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','release-summarize','release-refresh','rfi-answer']).optional(),
+  workflow: z.enum(['chat','research','career-chat','cfp-research','career-draft','career-gather','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','vault-sync','note-scan','github-work','chat-scan','gong-read','prep-scout','commercial-read','model-capabilities','daily-brief','native-source','native-action','mailbox-scan','week-analysis','calendar-alternate','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','release-summarize','release-refresh','rfi-answer']).optional(),
   readOnly:z.boolean().optional(),
   sourceSelection:sourceSelectionSchema.optional(),
-  modelOptions:z.object({reasoningEffort:z.enum(['none','low','medium','high']).optional(),maxOutputTokens:z.number().int().min(256).max(32768).optional()}).strict().optional(),
+  modelOptions:z.object({reasoningEffort:reasoningEffortSchema.optional(),reasoningMode:reasoningModeSchema.optional(),maxOutputTokens:z.number().int().min(256).max(32768).optional()}).strict().optional(),
+  modelCapability:modelCapabilityRefSchema.optional(),
+  capabilityRequest:modelCapabilityRequestSchema.optional(),
   modelTier:z.enum(['fast','balanced','deep']).optional(),
   career: z.object({
     periodId:idSchema.optional(),questionId:idSchema.optional(),sourceIds:z.array(idSchema).max(30),weekOf:z.iso.date().optional(),timezone:z.string().max(100).optional(),catchUp:z.boolean().optional(),

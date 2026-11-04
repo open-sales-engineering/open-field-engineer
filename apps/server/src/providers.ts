@@ -27,12 +27,15 @@ export interface ModelReply {
   text: string;
   toolCalls: ToolCall[];
   native?: unknown;
+  reasoningTokens?:number;
+  reasoningObserved?:boolean;
 }
 
 const object = z.record(z.string(), z.unknown());
 const rawBlocks = z.array(object).max(100);
 const callName = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const openaiReply = z.object({
+  usage:z.object({completion_tokens_details:z.object({reasoning_tokens:z.number().int().nonnegative().optional()}).optional()}).optional(),
   choices: z.array(z.object({
     finish_reason: z.string().nullable().optional(),
     message: z.object({
@@ -47,6 +50,7 @@ const openaiReply = z.object({
 });
 const anthropicReply = z.object({ stop_reason: z.string().nullable().optional(), content: rawBlocks });
 const geminiReply = z.object({
+  usageMetadata:z.object({thoughtsTokenCount:z.number().int().nonnegative().optional()}).optional(),
   candidates: z.array(z.object({
     finishReason: z.string().optional(),
     content: z.object({ parts: rawBlocks }),
@@ -64,12 +68,12 @@ function checkedReply(reply: ModelReply): ModelReply {
   return reply;
 }
 
-export async function requestJson(
+async function send(
   url: string,
   init: RequestInit,
   signal: AbortSignal,
   http: typeof fetch = fetch,
-): Promise<unknown> {
+): Promise<Response> {
   signal.throwIfAborted();
   let response: Response;
   try {
@@ -81,16 +85,19 @@ export async function requestJson(
     }
     throw error;
   }
-  if (!response.ok) {
-    await response.body?.cancel();
-    if (response.status === 401 || response.status === 403) {
-      throw new OperationError('OFE_AUTH', 'The provider rejected the API key or its permissions. Check the key and endpoint in Settings.');
-    }
-    if (response.status === 429) {
-      throw new OperationError('OFE_RATE_LIMIT', 'The provider rate limit or quota was reached. Check your quota and try again later.');
-    }
-    throw new OperationError('OFE_PROVIDER_HTTP', `The endpoint returned HTTP ${response.status}. Check the model name, API compatibility and provider availability.`);
+  return response;
+}
+async function failedResponse(response:Response):Promise<never>{
+  await response.body?.cancel();
+  if (response.status === 401 || response.status === 403) {
+    throw new OperationError('OFE_AUTH', 'The provider rejected the API key or its permissions. Check the key and endpoint in Settings.');
   }
+  if (response.status === 429) {
+    throw new OperationError('OFE_RATE_LIMIT', 'The provider rate limit or quota was reached. Check your quota and try again later.');
+  }
+  throw new OperationError('OFE_PROVIDER_HTTP', `The endpoint returned HTTP ${response.status}. Check the model name, API compatibility and provider availability.`);
+}
+async function readJson(response:Response,signal:AbortSignal,maxBytes=1_000_000):Promise<unknown>{
   const reader = response.body?.getReader();
   if (!reader) throw invalidReply();
   let length = 0;
@@ -101,7 +108,7 @@ export async function requestJson(
       const next = await reader.read();
       if (next.done) break;
       length += next.value.byteLength;
-      if (length > 1_000_000) {
+      if (length > maxBytes) {
         await reader.cancel();
         throw new OperationError('OFE_RESPONSE_SIZE', 'The endpoint response is too large. Narrow the request and try again.');
       }
@@ -116,6 +123,11 @@ export async function requestJson(
   } catch {
     throw invalidReply();
   }
+}
+export async function requestJson(url:string,init:RequestInit,signal:AbortSignal,http:typeof fetch=fetch):Promise<unknown>{
+  const response=await send(url,init,signal,http);
+  if(!response.ok)return failedResponse(response);
+  return readJson(response,signal);
 }
 
 function endpoint(baseUrl: string, path: string): string {
@@ -189,7 +201,8 @@ function parseOpenai(value: unknown): ModelReply {
   });
   const text = choice.message.content ?? '';
   if (!text.trim() && !toolCalls.length) throw invalidReply();
-  return checkedReply({ text, toolCalls, native: { reasoning_content: choice.message.reasoning_content } });
+  const reasoningTokens=parsed.data.usage?.completion_tokens_details?.reasoning_tokens;
+  return checkedReply({ text, toolCalls, native: { reasoning_content: choice.message.reasoning_content },reasoningTokens,reasoningObserved:(reasoningTokens??0)>0||Boolean(choice.message.reasoning_content?.trim()) });
 }
 
 function parseAnthropic(value: unknown): ModelReply {
@@ -212,7 +225,7 @@ function parseAnthropic(value: unknown): ModelReply {
     }
   }
   if (!text.join('').trim() && !toolCalls.length) throw invalidReply();
-  return checkedReply({ text: text.join('\n'), toolCalls, native: parsed.data.content });
+  return checkedReply({ text: text.join('\n'), toolCalls, native: parsed.data.content,reasoningObserved:parsed.data.content.some(block=>block.type==='thinking'&&typeof block.thinking==='string'&&Boolean(block.thinking.trim())||block.type==='redacted_thinking'&&typeof block.data==='string'&&Boolean(block.data.trim())) });
 }
 
 function parseGemini(value: unknown): ModelReply {
@@ -234,40 +247,42 @@ function parseGemini(value: unknown): ModelReply {
     }
   }
   if (!text.join('').trim() && !toolCalls.length) throw invalidReply();
-  return checkedReply({ text: text.join('\n'), toolCalls, native: candidate.content.parts });
+  const reasoningTokens=parsed.data.usageMetadata?.thoughtsTokenCount;
+  return checkedReply({ text: text.join('\n'), toolCalls, native: candidate.content.parts,reasoningTokens,reasoningObserved:(reasoningTokens??0)>0||candidate.content.parts.some(part=>part.thought===true&&typeof part.text==='string'&&Boolean(part.text.trim())) });
 }
 
-export async function requestCompletion(
+function completionRequest(
   input: ProviderConfig,
   key: string | undefined,
   system: string,
   messages: ModelMessage[],
   tools: ModelTool[],
-  signal: AbortSignal,
-  http: typeof fetch = fetch,
-): Promise<ModelReply> {
+):{url:string;init:RequestInit;parse:(value:unknown)=>ModelReply} {
   const config = providerConfigSchema.parse(input);
   const outputTokens=config.maxOutputTokens??4096;
-  const thinkingBudget=config.reasoningEffort&&config.reasoningEffort!=='none'?Math.max(0,Math.min(outputTokens-512,{low:1024,medium:4096,high:8192}[config.reasoningEffort])):0;
+  const mode=config.reasoningMode??(config.kind==='anthropic'||config.kind==='gemini'?'budget':'native');
+  if(config.reasoningEffort&&(config.kind==='gemini'&&mode!=='budget'||(config.kind==='openai'||config.kind==='compatible')&&mode!=='native'))throw new OperationError('OFE_REASONING_MODE','The selected reasoning control does not belong to this provider protocol.');
+  const thinkingBudget=config.reasoningEffort&&config.reasoningEffort!=='none'?Math.max(0,Math.min(outputTokens-512,{minimal:1024,low:1024,medium:4096,high:8192,xhigh:16384,max:24576}[config.reasoningEffort])):0;
   if (config.keyMode !== 'none' && !key) throw new OperationError('OFE_KEY_MISSING', 'Configure an API key before starting this request.');
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (config.kind === 'anthropic') {
-    if(config.reasoningEffort&&config.reasoningEffort!=='none'&&outputTokens<1536)throw new OperationError('OFE_REASONING_BUDGET','Anthropic thinking requires at least 1,536 output tokens.');
+    if(mode==='budget'&&config.reasoningEffort&&config.reasoningEffort!=='none'&&outputTokens<1536)throw new OperationError('OFE_REASONING_BUDGET','Anthropic thinking requires at least 1,536 output tokens.');
+    if(mode!=='budget'&&config.reasoningEffort==='minimal')throw new OperationError('OFE_REASONING_MODE','Minimal is not an Anthropic effort control.');
     if (key) headers['x-api-key'] = key;
     headers['anthropic-version'] = '2023-06-01';
-    return parseAnthropic(await requestJson(endpoint(config.baseUrl, 'messages'), {
+    return{url:endpoint(config.baseUrl,'messages'),parse:parseAnthropic,init:{
       method: 'POST', headers,
       body: JSON.stringify({
         model: config.model, max_tokens: outputTokens, system,
-        ...(config.reasoningEffort?{thinking:thinkingBudget>0?{type:'enabled',budget_tokens:thinkingBudget}:{type:'disabled'}}:{}),
+        ...(config.reasoningEffort?mode==='budget'?{thinking:thinkingBudget>0?{type:'enabled',budget_tokens:thinkingBudget}:{type:'disabled'}}:config.reasoningEffort==='none'?{thinking:{type:'disabled'}}:{...(mode==='adaptive'?{thinking:{type:'adaptive'}}:{}),output_config:{effort:config.reasoningEffort}}:{}),
         messages: groupedMessages(messages, 'anthropic'),
         ...(tools.length ? { tools: tools.map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters })) } : {}),
       }),
-    }, signal, http));
+    }};
   }
   if (config.kind === 'gemini') {
     if (key) headers['x-goog-api-key'] = key;
-    return parseGemini(await requestJson(endpoint(config.baseUrl, `models/${encodeURIComponent(config.model.replace(/^models\//, ''))}:generateContent`), {
+    return{url:endpoint(config.baseUrl,`models/${encodeURIComponent(config.model.replace(/^models\//,''))}:generateContent`),parse:parseGemini,init:{
       method: 'POST', headers,
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
@@ -277,10 +292,10 @@ export async function requestCompletion(
           name: tool.name, description: tool.description, parametersJsonSchema: tool.parameters,
         })) }] } : {}),
       }),
-    }, signal, http));
+    }};
   }
   if (key) headers.Authorization = `Bearer ${key}`;
-  return parseOpenai(await requestJson(endpoint(config.baseUrl, 'chat/completions'), {
+  return{url:endpoint(config.baseUrl,'chat/completions'),parse:parseOpenai,init:{
     method: 'POST', headers,
     body: JSON.stringify({
       model: config.model,
@@ -291,7 +306,46 @@ export async function requestCompletion(
         type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.parameters },
       })) } : {}),
     }),
-  }, signal, http));
+  }};
+}
+export async function requestCompletion(input:ProviderConfig,key:string|undefined,system:string,messages:ModelMessage[],tools:ModelTool[],signal:AbortSignal,http:typeof fetch=fetch):Promise<ModelReply>{
+  const request=completionRequest(input,key,system,messages,tools);
+  return request.parse(await requestJson(request.url,request.init,signal,http));
+}
+
+export const capabilityProbeSystem='Synthetic model capability check. No customer data, saved context, memory or external tools. Return only the final answer.';
+export const capabilityProbePrompt='A synthetic test has integers a, b and c. Their sum is 37, a is twice b, and c is five more than b. Calculate a*b-c. Return only the integer.';
+export async function rejectsInvalidReasoning(input:ProviderConfig,key:string|undefined,signal:AbortSignal,http:typeof fetch=fetch):Promise<boolean>{
+  const request=completionRequest(input,key,capabilityProbeSystem,[{role:'user',text:capabilityProbePrompt}],[]);
+  const body=z.record(z.string(),z.unknown()).parse(JSON.parse(String(request.init.body))),marker='ofe_invalid_reasoning_probe_value';
+  let parameter:string;
+  if(input.kind==='anthropic'){
+    if(input.reasoningEffort==='none'){body.thinking={type:marker};parameter='thinking';}
+    else if(input.reasoningMode==='native'||input.reasoningMode==='adaptive'){body.output_config={effort:marker};parameter='effort';}
+    else{body.thinking={type:'enabled',budget_tokens:marker};parameter='budget_tokens';}
+  }else if(input.kind==='gemini'){body.generationConfig={...z.record(z.string(),z.unknown()).parse(body.generationConfig),thinkingConfig:{thinkingBudget:marker}};parameter='thinkingBudget';}
+  else{body.reasoning_effort=marker;parameter='reasoning_effort';}
+  const response=await send(request.url,{...request.init,body:JSON.stringify(body)},signal,http);
+  if(response.ok){await response.body?.cancel();return false;}
+  if(response.status!==400)return failedResponse(response);
+  const error=z.object({error:z.object({param:z.string().nullish(),message:z.string().max(12_000).optional()})}).safeParse(await readJson(response,signal,16_000));
+  if(!error.success)return false;
+  const message=error.data.error.message??'';
+  if(/unknown field|unknown parameter|unrecognized|unexpected field|unsupported parameter|not supported/i.test(message))return false;
+  const normalized=message.replace(/[^A-Za-z0-9]/g,'').toLowerCase(),field=parameter.replace(/[^A-Za-z0-9]/g,'').toLowerCase();
+  return error.data.error.param===parameter||message.includes(marker)&&normalized.includes(field)&&/invalid|expected|permitted|should|integer|enum|input/i.test(message);
+}
+
+export async function readModelMetadata(config:ProviderConfig,key:string|undefined,signal:AbortSignal):Promise<unknown>{
+  const headers:Record<string,string>={};
+  if(config.kind==='anthropic'){if(key)headers['x-api-key']=key;headers['anthropic-version']='2023-06-01';}
+  else if(config.kind==='gemini'){if(key)headers['x-goog-api-key']=key;}
+  else if(key)headers.Authorization=`Bearer ${key}`;
+  if(config.kind==='compatible'){
+    const list=z.object({data:z.array(z.object({id:z.string()}).passthrough()).max(10_000)}).parse(await requestJson(endpoint(config.baseUrl,'models'),{headers},signal));
+    const model=list.data.find(model=>model.id===config.model);if(!model)throw new OperationError('OFE_MODEL_NOT_LISTED','The exact configured model is absent from the current provider catalog. Review its model ID.',409);return model;
+  }
+  return requestJson(endpoint(config.baseUrl,`models/${encodeURIComponent(config.model.replace(/^models\//,''))}`),{headers},signal);
 }
 
 export async function listModels(config: ProviderConfig, key: string | undefined, signal: AbortSignal): Promise<string[]> {

@@ -18,6 +18,7 @@ import { CredentialResolver } from './credentials.js';
 import { appError, logFailure, OperationError } from './errors.js';
 import { discoverTools } from './connectors.js';
 import { listModels } from './providers.js';
+import {ModelCapabilityService} from './model-capabilities.js';
 import { beginMcpAuthorization, finishMcpAuthorization } from './mcp-oauth.js';
 import { JobService } from './jobs.js';
 import { CareerService } from './career.js';
@@ -544,6 +545,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
     if (!provider) throw new OperationError('OFE_NOT_FOUND', 'Provider not found.', 404);
     return json(response, await listModels(provider, await new CredentialResolver(repo).providerKey(provider), AbortSignal.timeout(30_000)));
   });
+  route('get','/api/v1/providers/:id/model-capabilities',async(request,response)=>json(response,await new ModelCapabilityService(await repository(request)).get(idSchema.parse(request.params.id))));
   route('get', '/api/v1/mcp/presets', async (request, response) => { await authenticated(request); return json(response, mcpPresets); });
   route('put', '/api/v1/connectors/:id', async (request, response) => {
     const repo = await repository(request, true);

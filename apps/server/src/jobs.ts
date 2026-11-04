@@ -37,6 +37,7 @@ import {PreparationService,PreparationRunner} from './preparation.js';
 import {CommercialHistoryService,CommercialHistoryRunner} from './commercial-history.js';
 import {SourceAdmissionService} from './source-admission.js';
 import {SourcePlanningService} from './source-planning.js';
+import {ModelCapabilityService,ModelCapabilityRunner} from './model-capabilities.js';
 
 const jobRowSchema = z.object({
   id: z.uuid(), kind: z.string(), status: jobStatusSchema,
@@ -91,6 +92,8 @@ export class JobService {
   }
   async validate(repository:WorkspaceRepository,input:unknown):Promise<RunRequest>{
     const request = runRequestSchema.parse(input);
+    if(request.capabilityRequest&&request.workflow!=='model-capabilities')throw new OperationError('OFE_MODEL_CAPABILITY_SCOPE','A native model probe is not general Chat, source or tool authority.',403);
+    if(request.modelCapability&&!['chat','research','career-chat'].includes(request.workflow??'chat'))throw new OperationError('OFE_MODEL_CAPABILITY_SCOPE','Observed per-turn reasoning belongs to the Chat composer.',403);
     if(request.commercialRead&&request.workflow!=='commercial-read')throw new OperationError('OFE_COMMERCIAL_SCOPE','A native commercial source reference is not generic Chat/tool authority.',403);
     if(request.prepScout&&request.workflow!=='prep-scout'||request.prepAdmission&&request.workflow!=='call-prep')throw new OperationError('OFE_PREP_SCOPE','A preparation policy/admission cannot be reused for another task purpose.',403);
     if(request.generationSources&&!['call-prep','followup-refine'].includes(request.workflow??''))throw new OperationError('OFE_GENERATION_SCOPE','External drafting evidence is not general Chat, extraction or style-analysis authority.',403);
@@ -104,12 +107,13 @@ export class JobService {
     if(request.workflow==='career-chat'&&request.sourceSelection){request.sourceSelection='none';request.connectorIds=[];}
     if(request.sourceSelection&&!['chat','research','career-chat'].includes(request.workflow??'chat'))throw new OperationError('OFE_SOURCE_SELECTION','Source planning is a dedicated Chat/research control, not authority for another workflow.',403);
     if(request.sourceSelection==='none'&&request.connectorIds.length)throw new OperationError('OFE_SOURCE_SELECTION','Source-free mode cannot carry selected integrations.',403);
-    const direct=request.workflow==='crm-enrich'||request.workflow==='mcp-tool'||request.workflow==='zendesk-tickets'||request.workflow==='source-discover'||request.workflow==='meeting-inventory'||request.workflow==='release-refresh'||request.workflow==='vault-sync'||request.workflow==='daily-brief'||request.workflow==='native-source'||request.workflow==='native-action'||request.workflow==='mailbox-scan'||request.workflow==='week-analysis'||request.workflow==='calendar-alternate'||request.workflow==='career-gather'||request.workflow==='github-work'||request.workflow==='chat-scan'||request.workflow==='gong-read'||request.workflow==='prep-scout'||request.workflow==='commercial-read';
+    const direct=request.workflow==='model-capabilities'||request.workflow==='crm-enrich'||request.workflow==='mcp-tool'||request.workflow==='zendesk-tickets'||request.workflow==='source-discover'||request.workflow==='meeting-inventory'||request.workflow==='release-refresh'||request.workflow==='vault-sync'||request.workflow==='daily-brief'||request.workflow==='native-source'||request.workflow==='native-action'||request.workflow==='mailbox-scan'||request.workflow==='week-analysis'||request.workflow==='calendar-alternate'||request.workflow==='career-gather'||request.workflow==='github-work'||request.workflow==='chat-scan'||request.workflow==='gong-read'||request.workflow==='prep-scout'||request.workflow==='commercial-read';
     if(request.playbookId==='cfp-suggestions'&&request.workflow!=='cfp-research')throw new OperationError('OFE_CFP_SCOPE','Start CFP research from the CFP suggestions workspace.',403);
     if(request.workflow==='cfp-research'){validateCfpRequest(request);request.playbookId='cfp-suggestions';}
     if(request.workflow==='career-chat'&&(request.accountId||request.connectorIds.length||request.playbookId))throw new OperationError('OFE_CAREER_SCOPE','Private Career chat must use a separate purpose, without customer scope, playbooks or external tools.',403);
     if(!request.providerId&&!direct)request.providerId=(await new CustomizationService(repository).get()).settings.modelTiers[request.modelTier??'balanced'];
-    if(request.workflow==='career-draft')await new CareerService(repository).draftContext(request);
+    if(request.workflow==='model-capabilities')await new ModelCapabilityService(repository).validate(request);
+    else if(request.workflow==='career-draft')await new CareerService(repository).draftContext(request);
     else if(request.workflow==='career-gather'){const context=await new CareerEvidenceService(repository).prepare(request);request.connectorIds=[...new Set(context.profiles.map(profile=>profile.context.config.id))];}
     else if(request.workflow==='weekly-impact')await new CareerService(repository).weeklyContext(request);
     else if(request.workflow==='rfi-answer'){requireWrite(repository.principal);await new RfiService(repository).context(request);}
@@ -151,6 +155,7 @@ export class JobService {
     }
     else requireWrite(repository.principal);
     if(!direct&&(!request.providerId||!await repository.getProvider(request.providerId)))throw new OperationError('OFE_NOT_FOUND','Provider not found.',404);
+    if(request.modelCapability)await new ModelCapabilityService(repository).validateChoice(request);
     if(!request.workflow||request.workflow==='chat'||request.workflow==='research'){
       const snapshot=await repository.snapshot();
       if(request.accountId&&!snapshot.accounts.some((row)=>row.id===request.accountId))throw new OperationError('OFE_NOT_FOUND','Account not found.',404);
@@ -194,6 +199,7 @@ export class JobService {
       }
       const active = await client.query("SELECT count(*)::integer AS count FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND status IN ('queued','running','waiting_approval')", [repository.principal.workspaceId, repository.principal.user.id]);
       if (Number(active.rows[0]?.count) >= 3) throw new OperationError('OFE_JOB_LIMIT', 'At most three tasks can run at once for this workspace and user.', 429);
+      if(request.workflow==='model-capabilities'&&(await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND kind='model-capabilities' AND request->>'providerId'=$3 AND status IN ('queued','running','waiting_approval') LIMIT 1",[repository.principal.workspaceId,repository.principal.user.id,request.providerId])).rowCount)throw new OperationError('OFE_MODEL_CAPABILITY_BUSY','This provider already has an active capability discovery. Finish or cancel it first.',409);
       if(request.workflow==='zendesk-tickets'){
         const fetching=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND kind='zendesk-tickets' AND request->>'accountId'=$3 AND status IN ('queued','running','waiting_approval') LIMIT 1",[repository.principal.workspaceId,repository.principal.user.id,request.accountId]);
         if(fetching.rowCount)throw new OperationError('OFE_TICKET_BUSY','A ticket fetch is already running for this customer. Finish or cancel it first.',409);
@@ -242,6 +248,7 @@ export class JobService {
       case 'gong-read':return new GongRunner(new GongService(repository),request,emit);
       case 'prep-scout':return new PreparationRunner(new PreparationService(repository,this),emit);
       case 'commercial-read':return new CommercialHistoryRunner(new CommercialHistoryService(repository),request,emit);
+      case 'model-capabilities':return new ModelCapabilityRunner(new ModelCapabilityService(repository),request,emit);
       case 'week-analysis':return new CalendarAnalysisRunner(new CalendarAnalysisService(repository),emit);
       case 'calendar-alternate':return new AlternateCalendarRunner(new AlternateCalendarService(repository),request,emit,approve);
       default:return new FieldHarness(repository,new CredentialResolver(repository),emit,{approve});

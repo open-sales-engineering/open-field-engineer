@@ -253,6 +253,15 @@ within a run, reject redirects, cap responses and distinguish quota,
 authentication, network, truncated-output and schema errors without logging
 provider response bodies.
 
+Owner-private live model observations bind exact provider creation, model,
+endpoint/configuration and stored/environment credential identity. Native
+metadata can declare support; optional explicitly consented fixed synthetic
+probes require both parameter-specific invalid-value rejection and matching
+native reasoning telemetry. Each observation expires independently; unknown is
+not converted to support. Verified composer choices are checked before model
+steps, while explicit unverified/legacy configuration remains visibly distinct.
+See [model capabilities](model-capabilities.md).
+
 Account chat stays within the selected customer. Explicit workspace research
 can inspect shared business data, authorized knowledge and private work memory,
 but never private Career records. External MCP tools do not inherit an automatic

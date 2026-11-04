@@ -7,6 +7,7 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
   let delay = 0;
   let modelReply:string|undefined;
   let sourcePlanReply:string|undefined;
+  let reasoningBehavior:'supported'|'ignored'|'no-telemetry'|'wrong-telemetry'|'contradictory-zero'|'unrelated-rejection'|undefined;
   let readDescription='Read synthetic evidence.';
   let toolReply='Synthetic MCP source evidence.';
   const modelRequests: unknown[] = [];
@@ -29,12 +30,16 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
         }).parse(body);
         const planning=parsed.messages.some(message=>message.role==='system'&&typeof message.content==='string'&&message.content.startsWith('Choose relevant external integrations for this one field-engineering request.'));
         if(planning){const send=()=>response.end(JSON.stringify({choices:[{finish_reason:'stop',message:{content:sourcePlanReply??JSON.stringify({selected:[],coverage:'Synthetic semantic fixture selected local evidence only; external facts were not acquired.'})}}]}));if(delay){const timer=setTimeout(send,delay);response.once('close',()=>clearTimeout(timer));}else send();return;}
+        const effort=z.object({reasoning_effort:z.string().optional()}).parse(body).reasoning_effort;
+        if(effort==='ofe_invalid_reasoning_probe_value'&&reasoningBehavior&&reasoningBehavior!=='ignored'){
+          response.statusCode=400;response.end(JSON.stringify({error:{param:reasoningBehavior==='unrelated-rejection'?'model':'reasoning_effort',message:reasoningBehavior==='unrelated-rejection'?'Synthetic unrelated model error.':'Invalid reasoning_effort enum value: ofe_invalid_reasoning_probe_value.'}}));return;
+        }
         const external = parsed.tools?.find((tool) => tool.function.name.startsWith('mcp_')||tool.function.name.startsWith('api_'));
-        const send = () => response.end(JSON.stringify({choices:[{
+        const send = () => response.end(JSON.stringify({...((reasoningBehavior==='supported'||reasoningBehavior==='wrong-telemetry'||reasoningBehavior==='contradictory-zero')&&effort?{usage:{completion_tokens_details:{reasoning_tokens:effort==='none'&&reasoningBehavior!=='wrong-telemetry'?0:12}}}:{}),choices:[{
           finish_reason:external && !parsed.messages.some((message) => message.role==='tool') ? 'tool_calls':'stop',
           message:external && !parsed.messages.some((message) => message.role==='tool') ? {
             content:null,tool_calls:[{id:'fixture-call',type:'function',function:{name:external.function.name,arguments:'{"query":"synthetic"}'}}],
-          } : {content:modelReply??'Synthetic completed evaluation with reviewed source evidence.'},
+          } : {content:modelReply??'Synthetic completed evaluation with reviewed source evidence.',...(reasoningBehavior==='contradictory-zero'?{reasoning_content:'Synthetic contradictory native reasoning content.'}:{})},
         }]}));
         if (delay) { const timer=setTimeout(send,delay); response.once('close',()=>clearTimeout(timer)); } else send();
         return;
@@ -78,6 +83,7 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
     setDelay(value:number){delay=value;},
     setModelReply(value:string|undefined){modelReply=value;},
     setSourcePlanReply(value:string|undefined){sourcePlanReply=value;},
+    setReasoningBehavior(value:typeof reasoningBehavior){reasoningBehavior=value;},
     setReadDescription(value:string){readDescription=value;},
     setToolReply(value:string){toolReply=value;},
     async close(){server.closeAllConnections();await new Promise<void>((resolve)=>server.close(()=>resolve()));},

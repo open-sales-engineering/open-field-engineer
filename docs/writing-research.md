@@ -49,6 +49,10 @@ available, every real call retains exact approval, and planning consumes one
 ordinary model step. Per-turn
 reasoning/output limits affect only that run, not saved provider configuration;
 unsupported provider/model choices fail explicitly.
+The [live model controls](model-capabilities.md) distinguish native metadata,
+parameter-aware consented synthetic observations and explicit unverified
+overrides. Unknown support is not inferred from a model name or HTTP acceptance;
+per-turn selections remain owner/model/endpoint/credential-bound.
 
 Every message has a copy control. App help retrieves committed usage docs and
 offers exact Settings cards and a source-safe bug-report template. Deploy `docs/`

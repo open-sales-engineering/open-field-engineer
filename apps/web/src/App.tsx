@@ -108,6 +108,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
   const [connectorIds, setConnectorIds] = useState<string[]>([]);
   const [allTools,setAllTools]=useState(false);
   const [readOnly,setReadOnly]=useState(true),[autoSources,setAutoSources]=useState(true),[reasoning,setReasoning]=useState(''),[maxTokens,setMaxTokens]=useState('');
+  const [reasoningCapability,setReasoningCapability]=useState<import('@ofe/contracts/domain').ModelCapabilityRef>();
   const [active, setActive] = useState<ActiveAssistantRun | undefined>(() => {
     const job = initial.jobs.find((item) => ['assistant','chat','research','career-chat'].includes(item.kind)&&['queued','running','waiting_approval'].includes(item.status));
     return job ? { request: job.request, progress: job.progress, approval: job.approval,restored:true } : undefined;
@@ -218,9 +219,13 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
     }
     return result;
   }
+  function chooseProvider(id:string){
+    setProviderId(id);setReasoning('');setReasoningCapability(undefined);setMaxTokens('');
+    if(state.providers.find(provider=>provider.id===id)?.toolsEnabled===false)setConnectorIds([]);
+  }
   async function saveProvider(input: ProviderSave): Promise<Result<AppState>> {
     const result = await clientRequest(() => api.saveProvider(input));
-    if (result.ok) { applyState(result.value); setProviderId(input.config.id); setNotice({ error: false, message: 'Provider saved. Choose it in the assistant when ready to run.' }); }
+    if (result.ok) { applyState(result.value); chooseProvider(input.config.id); setNotice({ error: false, message: 'Provider saved. Choose it in the assistant when ready to run.' }); }
     else report(result);
     return result;
   }
@@ -294,7 +299,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
       const result = await clientRequest(() => confirmation.kind === 'provider' ? api.removeProvider(confirmation.id) : api.removeConnector(confirmation.id));
       if (result.ok) {
         applyState(result.value);
-        if (confirmation.kind === 'provider' && providerId === confirmation.id) setProviderId('');
+        if (confirmation.kind === 'provider' && providerId === confirmation.id) chooseProvider('');
         if (confirmation.kind === 'connector') setConnectorIds((current) => current.filter((id) => id !== confirmation.id));
         setConfirmation(undefined);
         setNotice({ error: false, message: 'Configuration and saved credential deleted.' });
@@ -305,6 +310,9 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
   async function runAssistant() {
     if (active) return;
     if (!providerId || !prompt.trim()) { setNotice({ error: true, message: 'Choose a model provider and enter a request.' }); return; }
+    if(reasoning&&!reasoningCapability){setNotice({error:true,message:'Reload and select a current reasoning capability, or explicitly confirm an unverified override.'});return;}
+    if(maxTokens&&(!Number.isInteger(Number(maxTokens))||Number(maxTokens)<256||Number(maxTokens)>32768)){setNotice({error:true,message:'Choose an integer output budget from 256 to 32,768 tokens.'});return;}
+    const mode=reasoning?z.enum(['native','budget','adaptive']).parse(reasoning.split(':')[0]):undefined,effort=reasoning?z.enum(['none','minimal','low','medium','high','xhigh','max']).parse(reasoning.split(':')[1]):undefined;
     const existing=workspace.threads.find(thread=>thread.id===threadId);
     const privateCareer=!accountId&&(careerIntent(prompt)||existing?.purpose==='career');
     const enabled=state.connectors.filter((row)=>row.enabled&&(row.kind==='mcp'||row.kind==='api'||row.kind==='issues'));
@@ -314,7 +322,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
       runId: crypto.randomUUID(), threadId: existing&&existing.purpose!==(privateCareer?'career':'work')?crypto.randomUUID():threadId??crypto.randomUUID(),accountId,providerId,
       playbookId:privateCareer?undefined:playbookId||undefined,prompt:prompt.trim(),connectorIds:chosen,workflow:privateCareer?'career-chat':'research',readOnly,
       sourceSelection:privateCareer||state.providers.find(row=>row.id===providerId)?.toolsEnabled===false?'none':autoSources?'semantic':allTools?'all':'explicit',
-      modelOptions:{reasoningEffort:reasoning?z.enum(['none','low','medium','high']).parse(reasoning):undefined,maxOutputTokens:maxTokens?Number(maxTokens):undefined},
+      modelOptions:{reasoningEffort:effort,reasoningMode:mode,maxOutputTokens:maxTokens?Number(maxTokens):undefined},modelCapability:reasoning?reasoningCapability:undefined,
     };
     setThreadId(request.threadId); setPrompt(''); setNotice(undefined);
     setApprovalError('');
@@ -391,11 +399,8 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
         {page==='discovery'&&<Suspense fallback={<p role="status">Loading source discovery...</p>}><SourceDiscovery state={state} onChange={applyState}/></Suspense>}
         {page === 'tasks' && <TasksView tasks={scope(workspace.tasks)} accounts={workspace.accounts} actions={actions} />}
         {page === 'drafts' && <DraftsView artifacts={scope(workspace.artifacts)} accounts={workspace.accounts} actions={actions} />}
-        {page === 'assistant' && <Suspense fallback={<p role="status">Loading research composer...</p>}><Assistant state={state} accountId={accountId} providerId={providerId} threadId={threadId} playbookId={playbookId} prompt={prompt} connectorIds={connectorIds} active={active} allTools={allTools} setAllTools={setAllTools} readOnly={readOnly} setReadOnly={setReadOnly} autoSources={autoSources} setAutoSources={setAutoSources} reasoning={reasoning} setReasoning={setReasoning} maxTokens={maxTokens} setMaxTokens={setMaxTokens}
-          setProvider={(id) => {
-            setProviderId(id);
-            if (state.providers.find((provider) => provider.id === id)?.toolsEnabled === false) setConnectorIds([]);
-          }}
+        {page === 'assistant' && <Suspense fallback={<p role="status">Loading research composer...</p>}><Assistant state={state} accountId={accountId} providerId={providerId} threadId={threadId} playbookId={playbookId} prompt={prompt} connectorIds={connectorIds} active={active} allTools={allTools} setAllTools={setAllTools} readOnly={readOnly} setReadOnly={setReadOnly} autoSources={autoSources} setAutoSources={setAutoSources} reasoning={reasoning} setReasoning={(value,ref)=>{setReasoning(value);setReasoningCapability(ref);}} maxTokens={maxTokens} setMaxTokens={setMaxTokens} onState={applyState}
+          setProvider={chooseProvider}
           setThread={(id) => { setThreadId(id); }} setPlaybook={setPlaybookId} setPrompt={setPrompt} setConnectorIds={setConnectorIds}
           run={() => { void runAssistant(); }} cancel={() => { void cancelRun(); }} configure={() => setPage('settings')} openLink={actions.openLink} /></Suspense>}
         {page === 'settings' && <Suspense fallback={<p role="status">Loading settings...</p>}><Settings state={state} actions={{

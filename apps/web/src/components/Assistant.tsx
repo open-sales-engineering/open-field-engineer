@@ -1,10 +1,12 @@
 import { ArrowUp, MessageSquare, Plus, Square, WandSparkles } from 'lucide-react';
 import type { AppState, RunEvent, RunRequest } from '@ofe/contracts';
+import type {ModelCapabilityRef} from '@ofe/contracts/domain';
 import { playbooks } from '@ofe/contracts/playbooks';
 import { Markdown } from './Markdown';
 import {useState} from 'react';
 import {client} from '../api';
 import {careerIntent,chatSourcePlanSchema} from '@ofe/contracts/domain';
+import ModelControls from './ModelControls';
 
 export interface ActiveAssistantRun {
   request: RunRequest;
@@ -15,13 +17,13 @@ export interface ActiveAssistantRun {
 
 export function Assistant({
   state, accountId, providerId, threadId, playbookId, prompt, connectorIds, active,
-  allTools,setAllTools,readOnly,setReadOnly,autoSources,setAutoSources,reasoning,setReasoning,maxTokens,setMaxTokens,setProvider, setThread, setPlaybook, setPrompt, setConnectorIds, run, cancel, configure, openLink,
+  allTools,setAllTools,readOnly,setReadOnly,autoSources,setAutoSources,reasoning,setReasoning,maxTokens,setMaxTokens,setProvider, setThread, setPlaybook, setPrompt, setConnectorIds, run, cancel, configure, openLink,onState,
 }: {
   state: AppState; accountId?: string; providerId: string; threadId?: string; playbookId: string; prompt: string;
   connectorIds: string[]; active?: ActiveAssistantRun;
   allTools:boolean;setAllTools(value:boolean):void;
   readOnly:boolean;setReadOnly(value:boolean):void;autoSources:boolean;setAutoSources(value:boolean):void;
-  reasoning:string;setReasoning(value:string):void;maxTokens:string;setMaxTokens(value:string):void;
+  reasoning:string;setReasoning(value:string,ref?:ModelCapabilityRef):void;maxTokens:string;setMaxTokens(value:string):void;onState(value:AppState):void;
   setProvider(id: string): void; setThread(id?: string): void; setPlaybook(id: string): void;
   setPrompt(value: string): void; setConnectorIds(ids: string[]): void;
   run(): void; cancel(): void; configure(): void; openLink(url: string): void;
@@ -46,7 +48,7 @@ export function Assistant({
         <label>Model provider<select value={providerId} onChange={(event) => setProvider(event.target.value)} disabled={Boolean(active)}><option value="">Choose a provider</option>{state.providers.map((item) => <option key={item.id} value={item.id}>{item.label} / {item.model}</option>)}</select></label>
         <label>Playbook<select value={playbookId} onChange={(event) => setPlaybook(event.target.value)} disabled={Boolean(active)}><option value="">Freeform assistant</option>{playbooks.filter((item)=>item.id!=='cfp-suggestions').map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
       </div>
-      <div className="assistant-toolbar"><label>Per-turn reasoning<select value={reasoning} disabled={Boolean(active)} onChange={event=>setReasoning(event.target.value)}><option value="">Provider default</option><option value="none">None</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><label>Per-turn output tokens<input type="number" min={256} max={32768} value={maxTokens} placeholder={String(provider?.maxOutputTokens??4096)} disabled={Boolean(active)} onChange={event=>setMaxTokens(event.target.value)}/></label><p className="help">Overrides apply only to this run. Unsupported model/protocol choices fail explicitly; stored provider settings are unchanged.</p></div>
+      {provider&&<ModelControls key={JSON.stringify(provider)} provider={provider} reasoning={reasoning} setReasoning={setReasoning} maxTokens={maxTokens} setMaxTokens={setMaxTokens} disabled={Boolean(active)} onState={onState}/>}
       <div className="conversation-content">
         {sourcePlan.success&&<details className="panel panel-padding"><summary>Reviewed source plan / {sourcePlan.data.status}</summary><p className="help">{sourcePlan.data.coverage}</p>{sourcePlan.data.selected.map(source=><p key={source.id}><strong>{source.label}</strong>: {source.reason}</p>)}{sourcePlan.data.excluded.length>0&&<p className="help">{sourcePlan.data.excluded.length} candidates not selected; this does not assert absence of relevant source data.</p>}</details>}
         {thread?.messages.map((message, index) => <article className={`message ${message.role}`} key={`${index}-${message.createdAt}`}>

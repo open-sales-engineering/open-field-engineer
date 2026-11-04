@@ -13,6 +13,7 @@ import {researchContext,toolCatalog} from './research.js';
 import {CfpWorkflow} from './cfp.js';
 import {CareerService} from './career.js';
 import {SourcePlanningService} from './source-planning.js';
+import {ModelCapabilityService} from './model-capabilities.js';
 
 const policy = `You are a provider-neutral field engineering assistant for pre-sales and post-sales work.
 Use the user's company and product context; never assume an employer, product, repository or internal system.
@@ -79,6 +80,7 @@ export class FieldHarness {
     const configured = await this.store.getProvider(request.providerId);
     if (!configured) throw new OperationError('OFE_NOT_FOUND', 'The selected provider was not found. Configure it in Settings.');
     const provider={...configured,...request.modelOptions};
+    await new ModelCapabilityService(this.store).validateChoice(request,configured);
     const key = await this.credentials.providerKey(provider);
     const cfp=request.workflow==='cfp-research'?new CfpWorkflow(request):undefined;
     const privateCareer=request.workflow==='career-chat';
@@ -158,6 +160,7 @@ export class FieldHarness {
       for (let step = plan?.modelSteps??0; step < settings.maxSteps; step++) {
         run.signal.throwIfAborted();
         await verifyRouting();
+        await new ModelCapabilityService(this.store).validateChoice(request,configured);
         await this.emit({ runId: request.runId, type: 'progress', message: `Requesting ${provider.label} (${step + 1}/${settings.maxSteps})...` });
         const reply = await this.complete(provider, key, system, messages, tools,
           AbortSignal.any([run.signal, AbortSignal.timeout(settings.requestTimeoutSeconds*1000)]));

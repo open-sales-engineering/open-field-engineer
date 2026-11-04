@@ -11,7 +11,7 @@ import { Catalog } from './Catalog';
 import {AppearanceSettings} from './AppearanceSettings';
 import {CredentialFields} from './CredentialFields';
 import {PersonalPreferences} from './PersonalPreferences';
-import {uiExperienceSchema,type UiExperience} from '@ofe/contracts/domain';
+import {uiExperienceSchema,reasoningEffortSchema,reasoningModeSchema,type UiExperience} from '@ofe/contracts/domain';
 const AiCustomization=lazy(()=>import('./AiCustomization'));
 const Operations=lazy(()=>import('./Operations'));
 const ApiIntegrationEditor=lazy(()=>import('./ApiIntegrationEditor'));
@@ -64,12 +64,14 @@ function ProviderEditor({ provider, secure, onSave, onClose }: {
   const [toolsEnabled, setToolsEnabled] = useState(provider?.toolsEnabled !== false);
   const [maxOutputTokens,setMaxOutputTokens]=useState(provider?.maxOutputTokens??4096);
   const [reasoningEffort,setReasoningEffort]=useState<ProviderConfig['reasoningEffort']>(provider?.reasoningEffort);
+  const [reasoningMode,setReasoningMode]=useState<ProviderConfig['reasoningMode']>(provider?.reasoningMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   function changeKind(value: string) {
     const next = providerConfigSchema.shape.kind.parse(value);
     setKind(next);
+    setReasoningMode(undefined);
     setBaseUrl(presets[next].url);
     setKeyEnv(presets[next].env);
     setKeyMode(next === 'compatible' ? 'none' : secure ? 'stored' : 'environment');
@@ -77,7 +79,7 @@ function ProviderEditor({ provider, secure, onSave, onClose }: {
   async function submit(event: FormEvent) {
     event.preventDefault();
     const parsed = providerConfigSchema.safeParse({
-      id: provider?.id ?? crypto.randomUUID(), label, kind, baseUrl, model, toolsEnabled,maxOutputTokens,reasoningEffort,
+      id: provider?.id ?? crypto.randomUUID(), label, kind, baseUrl, model, toolsEnabled,maxOutputTokens,reasoningEffort,reasoningMode,
       keyMode, keyEnv: keyMode === 'environment' ? keyEnv : undefined,
     });
     if (!parsed.success) { setError(parsed.error.issues.map((issue) => issue.message).join(' ')); return; }
@@ -100,8 +102,9 @@ function ProviderEditor({ provider, secure, onSave, onClose }: {
       <CredentialFields mode={keyMode} setMode={setKeyMode} environment={keyEnv} setEnvironment={setKeyEnv} apiKey={apiKey} setApiKey={setApiKey} stored={provider?.keyMode === 'stored' && provider.hasKey} secure={secure} busy={busy} allowNone={kind === 'compatible'} />
       <label className="check-label"><input type="checkbox" checked={toolsEnabled} onChange={(event) => setToolsEnabled(event.target.checked)} disabled={busy} />Enable function calling for this model</label>
       <p className="help">Turn function calling off for text-only endpoints. Account context still works; external connectors require function calling.</p>
-      <div className="form-row"><label>Maximum output tokens<input type="number" required min={256} max={32768} value={maxOutputTokens} onChange={(event)=>setMaxOutputTokens(Number(event.target.value))} disabled={busy}/></label><label>Reasoning effort<select value={reasoningEffort??''} onChange={(event)=>setReasoningEffort(event.target.value?providerConfigSchema.shape.reasoningEffort.parse(event.target.value):undefined)} disabled={busy}><option value="">Provider default</option><option value="none">None</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div>
-      <p className="help">Reasoning settings require a model that supports the provider's reasoning/thinking API. Unsupported choices return an explicit provider error. Anthropic thinking needs at least 1,536 output tokens.</p>
+      <div className="form-row"><label>Maximum output tokens<input type="number" required min={256} max={32768} value={maxOutputTokens} onChange={(event)=>setMaxOutputTokens(Number(event.target.value))} disabled={busy}/></label><label>Reasoning effort<select value={reasoningEffort??''} onChange={(event)=>setReasoningEffort(event.target.value?reasoningEffortSchema.parse(event.target.value):undefined)} disabled={busy}><option value="">Provider default</option>{reasoningEffortSchema.options.map(effort=><option key={effort} value={effort}>{effort}</option>)}</select></label></div>
+      <label>Default reasoning protocol mode<select value={reasoningMode??''} disabled={busy} onChange={event=>setReasoningMode(event.target.value?reasoningModeSchema.parse(event.target.value):undefined)}><option value="">Existing protocol default</option>{(kind==='anthropic'?reasoningModeSchema.options:[kind==='gemini'?'budget':'native']).map(mode=><option key={mode} value={mode}>{mode}</option>)}</select></label>
+      <p className="help">Saved defaults are explicit configuration, not discovered support. Chat has live native metadata and optional consented synthetic probes. Unsupported choices fail explicitly. Anthropic manual budget mode needs at least 1,536 output tokens; adaptive/native effort is separate.</p>
       <footer className="modal-footer"><button type="button" className="button secondary" onClick={onClose} disabled={busy}>Cancel</button><button type="submit" className="button" disabled={busy}>{busy ? 'Saving...' : 'Save provider'}</button></footer>
     </form>
   </Modal>;
