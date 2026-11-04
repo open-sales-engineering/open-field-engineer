@@ -1,29 +1,29 @@
 # Functionality coverage and UI evidence
 
-Open Field Engineer 0.2.0 / code snapshot `cc9228e936b2afce3af3256fe938102f26d4d3c5`.
+Open Field Engineer 0.2.0 / code snapshot `54b3682fe82ba8ed2bb80b85bc0c960bed62aaa1`.
 Reference functional contract: local desktop reference 0.0.12, reviewed read-only.
 Generated 2026-11-04. This report is independently written in provider-neutral terms.
 
 ## Result
 
-**This is not 1:1 parity.** 180 full, 2 partial, 10 missing and 6 intentionally excluded capability bundles total **198** reference bundles. 14 independent enhancements are reported separately and do not inflate reference coverage.
+**This is not 1:1 parity.** 183 full, 1 partial, 8 missing and 6 intentionally excluded capability bundles total **198** reference bundles. 14 independent enhancements are reported separately and do not inflate reference coverage.
 
-The implementation assignment excludes **UX-02 (dashboard widget/layout customization)** in addition to the six organization-specific exclusions. Of the original 118 in-scope partial/missing bundles, 107 are now full and 11 remain partial/missing. The matrix states those remaining differences explicitly; generic connectors, fixture-only tenancy and visible menus are not completion claims.
+The implementation assignment excludes **UX-02 (dashboard widget/layout customization)** in addition to the six organization-specific exclusions. Of the original 118 in-scope partial/missing bundles, 110 are now full and 8 remain partial/missing. The matrix states those remaining differences explicitly; generic connectors, fixture-only tenancy and visible menus are not completion claims.
 
 | Classification | Count |
 | --- | ---: |
-| Full equivalents | 180 |
-| Partial foundations | 2 |
-| Missing equivalents | 10 |
+| Full equivalents | 183 |
+| Partial foundations | 1 |
+| Missing equivalents | 8 |
 | Intentionally excluded assumptions | 6 |
 | Reference inventory total | 198 |
 | In-scope reference bundles | 191 |
 | Outside this assignment, still classified in the reference inventory | 1 |
 | Original in-scope gap bundles | 118 |
-| Resolved original gap bundles | 107 |
-| Remaining original gap bundles | 11 |
+| Resolved original gap bundles | 110 |
+| Remaining original gap bundles | 8 |
 | New/extended capabilities, separate from the denominator | 14 |
-| Captured UI surfaces | 161 |
+| Captured UI surfaces | 164 |
 | App destinations represented | 24 |
 
 ## Method and evidence limits
@@ -34,7 +34,7 @@ Each row counts one independently reviewable user outcome or closely related con
 
 The reference inventory covers its documented feature families and visible feature registry. It is not a certification of the reference build or a mathematically exhaustive count of all source functions. Private source text, identifiers, prompts and assets are not included. The independent app was inspected directly, including gaps where backend support has no equivalent UI.
 
-All 161 PNGs come from a running production web build with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. There were zero uncaught page errors and zero live external tenant requests. Calendar responses are transport fixtures, not a live vendor sign-in. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
+All 164 PNGs come from a running production web build with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. There were zero uncaught page errors and zero live external tenant requests. Calendar responses are transport fixtures, not a live vendor sign-in. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
 
 ## Neutrality check
 
@@ -42,8 +42,6 @@ First-party tracked source, documentation and generated report text were checked
 
 ## Largest remaining gaps
 
-- Calls and transcripts: CALL-04 (Missing) Native editor launch and native attachment relinking.
-- Note Vault and call preparation: VLT-02 (Partial) Arbitrary local vault selection; VLT-07 (Missing) System/default/specialized note-editor launching.
 - Desktop, data protection and operations: OPS-03 (Partial) Runtime/log diagnostics and support actions; OPS-05 (Missing) Whole business-database encryption at rest; OPS-06 (Missing) Local passphrase change, hint and single-use recovery kit; OPS-07 (Missing) Automatic lock on OS lock/suspend; OPS-08 (Missing) Tray, close-to-tray and launch-at-login preferences; OPS-10 (Missing) Recovery/offline startup mode; OPS-11 (Missing) Whole-state encrypted backup and restore UI; OPS-12 (Missing) Safer in-app updates and signed installer lifecycle.
 
 ## Coverage by family
@@ -53,13 +51,13 @@ First-party tracked source, documentation and generated report text were checked
 | Workspace navigation and first-run experience | 9 | 0 | 1 | 0 | 10 |
 | Customers, catalogs and fiscal scope | 12 | 0 | 0 | 0 | 12 |
 | CRM enrichment and commercial data | 10 | 0 | 0 | 0 | 10 |
-| Calls and transcripts | 10 | 0 | 1 | 0 | 11 |
+| Calls and transcripts | 11 | 0 | 0 | 0 | 11 |
 | Daily priorities, wrap-up and return briefs | 8 | 0 | 0 | 0 | 8 |
 | Customer follow-ups | 16 | 0 | 0 | 0 | 16 |
 | Product feedback | 8 | 0 | 0 | 0 | 8 |
 | Release intelligence | 11 | 0 | 0 | 0 | 11 |
 | Work week and calendar actions | 13 | 0 | 0 | 0 | 13 |
-| Note Vault and call preparation | 10 | 1 | 1 | 0 | 12 |
+| Note Vault and call preparation | 12 | 0 | 0 | 0 | 12 |
 | Private reflections | 9 | 0 | 0 | 0 | 9 |
 | Impact ledger, goals and weekly output | 9 | 0 | 0 | 0 | 9 |
 | Questionnaires and evidence-backed answers | 8 | 0 | 0 | 0 | 8 |
@@ -138,16 +136,16 @@ UI evidence: [crm-lookup](ui-evidence/screenshots/006-crm-lookup.png), [crm-revi
 
 ## CALL: Calls and transcripts
 
-Independent-app source evidence: `apps/server/src/calls.ts`, `apps/server/src/meetings.ts`, `apps/server/src/discovery.ts`, `apps/server/src/gong.ts`, `apps/server/src/gong-evidence.ts`, `apps/web/src/components/GongWorkspace.tsx`, `apps/web/src/components/CallInventory.tsx`, `apps/web/src/components/CallWorkspace.tsx`, `apps/web/src/components/RecordEditor.tsx`.
+Independent-app source evidence: `apps/server/src/calls.ts`, `apps/server/src/meetings.ts`, `apps/server/src/discovery.ts`, `apps/server/src/gong.ts`, `apps/server/src/gong-evidence.ts`, `apps/desktop/src/native-files.ts`, `apps/desktop/src/native-session.ts`, `apps/web/src/components/NativeCallFiles.tsx`, `apps/web/src/components/GongWorkspace.tsx`, `apps/web/src/components/CallInventory.tsx`, `apps/web/src/components/CallWorkspace.tsx`, `apps/web/src/components/RecordEditor.tsx`.
 
-UI evidence: [engagements](ui-evidence/screenshots/011-engagements.png), [call-editor](ui-evidence/screenshots/012-call-editor.png), [call-workspace](ui-evidence/screenshots/013-call-workspace.png), [transcripts](ui-evidence/screenshots/014-transcripts.png), [native-gong-policy](ui-evidence/screenshots/142-native-gong-policy.png), [native-gong-recovery](ui-evidence/screenshots/144-native-gong-recovery.png), [native-gong-import](ui-evidence/screenshots/145-native-gong-import.png).
+UI evidence: [engagements](ui-evidence/screenshots/011-engagements.png), [call-editor](ui-evidence/screenshots/012-call-editor.png), [call-workspace](ui-evidence/screenshots/013-call-workspace.png), [transcripts](ui-evidence/screenshots/014-transcripts.png), [native-gong-policy](ui-evidence/screenshots/142-native-gong-policy.png), [native-gong-recovery](ui-evidence/screenshots/144-native-gong-recovery.png), [native-gong-import](ui-evidence/screenshots/145-native-gong-import.png), [native-call-relink](ui-evidence/screenshots/164-native-call-relink.png).
 
 | ID | Reference capability | Status | Implementation and material difference |
 | --- | --- | --- | --- |
 | CALL-01 | Customer-linked call records and metadata | Full | Date, duration, type, topic, notes, attendees/meeting fields and safe customer bindings. |
 | CALL-02 | Distinct preparation and call-note document links | Full | Both document bindings are preserved independently. |
 | CALL-03 | Manual/file transcript attachment and duplicate-content protection | Full | Bound transcripts and content-hash deduplication. |
-| CALL-04 | Native editor launch and native attachment relinking | Missing | Server Markdown preview/export is not an OS editor/picker integration. |
+| CALL-04 | Native editor launch and native attachment relinking | Full | The real sandboxed native client selects bounded UTF-8 attachments, rechecks actual user/workspace/session and original call/customer versions, explicitly shares exact content through HTTP, and relinks moved files only to the same saved hash. Current linked notes/preparation open through non-overwriting local mirrors and fixed system/VS Code/Obsidian actions. Original transcript provenance is never rewritten; source changes and partial local/server outcomes remain explicit. |
 | CALL-05 | Calendar-first meeting inventory and reviewed import | Full | Durable owner-scoped native calendar inventory, observed participants/meeting identity, explicit customer choice and real reviewed call creation. |
 | CALL-06 | Targeted transcript recovery for one selected meeting | Full | Native Gong user/workspace, non-private recording, actual attendee/speaker, exact CRM/commercial customer and saved meeting/date proof gate complete exact-call transcript acquisition. Pending review/direct explicit import, fresh native privacy checks, credential/source generations and atomic commit prevent ambiguous or stale attachment. |
 | CALL-07 | Unattended post-meeting transcript scout | Full | Separately opted-in durable native Gong scouting admits only owned dated missing-transcript calls under positive customer/commercial/attendance/meeting proof. Fair retry rotation, previous-version filtering before limits, complete-page/transcript budgets, separate automatic shared-import consent and explicit partial/cancellation outcomes form a real unattended collector. |
@@ -259,19 +257,19 @@ UI evidence: [work-week](ui-evidence/screenshots/058-work-week.png), [calendar-c
 
 ## VLT: Note Vault and call preparation
 
-Independent-app source evidence: `apps/server/src/vault.ts`, `apps/server/src/calls.ts`, `apps/server/src/generation.ts`, `apps/server/src/preparation.ts`, `apps/web/src/components/GenerationSources.tsx`, `apps/web/src/components/ProactivePreparation.tsx`, `apps/web/src/components/NoteVault.tsx`.
+Independent-app source evidence: `apps/server/src/vault.ts`, `apps/server/src/calls.ts`, `apps/server/src/generation.ts`, `apps/server/src/preparation.ts`, `apps/desktop/src/native-files.ts`, `apps/desktop/src/native-session.ts`, `apps/desktop/src/preload.ts`, `apps/web/src/components/NativeVault.tsx`, `apps/web/src/components/GenerationSources.tsx`, `apps/web/src/components/ProactivePreparation.tsx`, `apps/web/src/components/NoteVault.tsx`.
 
-UI evidence: [vault](ui-evidence/screenshots/028-vault.png), [vault-editor](ui-evidence/screenshots/029-vault-editor.png), [call-workspace](ui-evidence/screenshots/013-call-workspace.png), [generation-source-plan](ui-evidence/screenshots/147-generation-source-plan.png), [generation-source-coverage](ui-evidence/screenshots/148-generation-source-coverage.png), [proactive-prep-policy](ui-evidence/screenshots/149-proactive-prep-policy.png), [proactive-prep-outcomes](ui-evidence/screenshots/150-proactive-prep-outcomes.png).
+UI evidence: [vault](ui-evidence/screenshots/028-vault.png), [vault-editor](ui-evidence/screenshots/029-vault-editor.png), [call-workspace](ui-evidence/screenshots/013-call-workspace.png), [generation-source-plan](ui-evidence/screenshots/147-generation-source-plan.png), [generation-source-coverage](ui-evidence/screenshots/148-generation-source-coverage.png), [proactive-prep-policy](ui-evidence/screenshots/149-proactive-prep-policy.png), [proactive-prep-outcomes](ui-evidence/screenshots/150-proactive-prep-outcomes.png), [native-local-vault](ui-evidence/screenshots/162-native-local-vault.png), [native-editor-mirror](ui-evidence/screenshots/163-native-editor-mirror.png).
 
 | ID | Reference capability | Status | Implementation and material difference |
 | --- | --- | --- | --- |
 | VLT-01 | Markdown knowledge storage, preview, edit and export | Full | Authorized server folder with typed saved document versions. |
-| VLT-02 | Arbitrary local vault selection | Partial | The authorized server vault replaces a desktop-selected folder; no equivalent native folder picker. |
+| VLT-02 | Arbitrary local vault selection | Full | An actual native folder picker grants an ephemeral opaque local mirror/inventory permission for the configured origin and real authenticated owner/workspace/session. Metadata-only bounded discovery, exact text inspection, explicit shared/customer import consent and versioned server saves preserve the thin-client boundary. Local paths never become server filesystem roots; linked/replaced roots, hidden traversal and byte/character/entry limits are enforced without truncation. |
 | VLT-03 | Explicit external-edit synchronization and conflict protection | Full | Saved content is preserved and conflicting files are not silently replaced. |
 | VLT-04 | Automatic watcher/background scanning | Full | Persistent model-free authorized-server-folder scan schedules continue independently of the client with source/cancellation checks. |
 | VLT-05 | Processed-note archive workflow | Full | Versioned logical processed archive/restore preserves file paths, document identity and independent call-note/preparation links. |
 | VLT-06 | Filename-based note discovery and automatic call attachment | Full | Exact call-ID or customer-ID/date Markdown filenames attach only one unambiguous same-customer call; conflicts/existing different links require review. |
-| VLT-07 | System/default/specialized note-editor launching | Missing | Preview/export does not launch a server file in a desktop editor. |
+| VLT-07 | System/default/specialized note-editor launching | Full | Real native system/default, VS Code and Obsidian open-file actions operate only on selected/current local handles. Server documents are version/hash-checked and mirrored exclusively; local differences fail or require a distinct keep-both copy. Fixed encoded file-only URI formats accept no renderer commands, content or callbacks; unsupported handlers/formats and post-export scope changes fail explicitly. Synthetic native tests do not certify an installed external editor. |
 | VLT-08 | Generate a call-preparation briefing from saved customer/call evidence | Full | Saved account/CRM context, call history and selected transcript feed a tool-free briefing. |
 | VLT-09 | Separate linked preparation document | Full | Generated Markdown is projected and attached separately from call notes. |
 | VLT-10 | Automatic external-source preparation enrichment | Full | The actual preparation generator acquires separately authorized customer-bound profiles, complete qualified historical recordings and native public incident context, then saves a real source-labeled briefing. Exact API/MCP approvals, no failover, current facts/source credentials, native privacy refresh and atomic document/call attachment guard publication. |
@@ -417,7 +415,7 @@ UI evidence: [sign-in](ui-evidence/screenshots/001-sign-in.png), [sign-in-error]
 
 | ID | Reference capability | Status | Implementation and material difference |
 | --- | --- | --- | --- |
-| OPS-01 | Sandboxed renderer and privileged-service boundary | Full | Thin browser shell with no Node/preload business-data access; server owns privileged work. |
+| OPS-01 | Sandboxed renderer and privileged-service boundary | Full | Node stays disabled with context isolation and sandboxing. The narrow named native bridge grants only explicit opaque selected-file operations after exact main-frame/origin and actual server user/workspace/session checks. SSO/subframes receive no bridge; no database, command, credential or arbitrary-path API is exposed. Business workflows remain server-owned. |
 | OPS-02 | Stable actionable error codes | Full | Source-safe typed errors and request correlation IDs. |
 | OPS-03 | Runtime/log diagnostics and support actions | Partial | Source-safe runtime/task diagnostics, committed app-help bug-report cards and durable grouped error/warning history exist. Rotating operational log download and richer runtime recovery support remain incomplete. |
 | OPS-04 | Encrypted saved integration credentials | Full | Server-owned context-bound encryption; credential values are not returned. |
@@ -634,6 +632,9 @@ Full-size PNGs are supplied in the gallery and archive. Related actions can shar
 | [model-capability-unknown](ui-evidence/screenshots/159-model-capability-unknown.png) | assistant | Live catalog identity without fabricated reasoning support or automatic inference |
 | [model-capability-consent](ui-evidence/screenshots/160-model-capability-consent.png) | assistant | Explicit bounded synthetic setting and invalid-value probe consent, without customer context or tools |
 | [model-capability-observed](ui-evidence/screenshots/161-model-capability-observed.png) | assistant | Private model-bound observed reasoning with real telemetry, parameter validation and independent expiry |
+| [native-local-vault](ui-evidence/screenshots/162-native-local-vault.png) | vault | Actual hidden native folder inventory and exact reviewed sharing scope with synthetic picker |
+| [native-editor-mirror](ui-evidence/screenshots/163-native-editor-mirror.png) | vault | Real scoped native mirror, default-editor action and keep-both conflict copy with a synthetic opener |
+| [native-call-relink](ui-evidence/screenshots/164-native-call-relink.png) | engagements | Actual native note launch and moved-file relinking preserve saved call/customer/hash/provenance |
 
 ## Reproduce the evidence
 

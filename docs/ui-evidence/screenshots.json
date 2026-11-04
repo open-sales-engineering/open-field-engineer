@@ -1,8 +1,4 @@
 {
-  "capturedAt": "2026-11-04T14:28:19.744Z",
-  "synthetic": true,
-  "liveExternalRequests": 0,
-  "calendarTransport": "fixture-only",
   "captures": [
     {
       "id": "sign-in",
@@ -1130,6 +1126,32 @@
       "page": "assistant",
       "file": "161-model-capability-observed.png",
       "kind": "panel"
+    },
+    {
+      "id": "native-local-vault",
+      "title": "Actual hidden native folder inventory and exact reviewed sharing scope with synthetic picker",
+      "page": "vault",
+      "file": "162-native-local-vault.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-editor-mirror",
+      "title": "Real scoped native mirror, default-editor action and keep-both conflict copy with a synthetic opener",
+      "page": "vault",
+      "file": "163-native-editor-mirror.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-call-relink",
+      "title": "Actual native note launch and moved-file relinking preserve saved call/customer/hash/provenance",
+      "page": "engagements",
+      "file": "164-native-call-relink.png",
+      "kind": "dialog"
     }
-  ]
+  ],
+  "capturedAt": "2026-11-04T15:28:42.255Z",
+  "synthetic": true,
+  "liveExternalRequests": 0,
+  "calendarTransport": "fixture-only",
+  "nativeClient": true
 }
