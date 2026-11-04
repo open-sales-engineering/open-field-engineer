@@ -2,7 +2,7 @@
   "title": "Open Field Engineer functionality coverage",
   "referenceVersion": "0.0.12",
   "applicationVersion": "0.2.0",
-  "applicationCommit": "54b3682fe82ba8ed2bb80b85bc0c960bed62aaa1",
+  "applicationCommit": "51e0ced430bdc2e41847fe9d7783808051f52522",
   "assignmentExcluded": ["UX-02"],
   "baseline": {
     "applicationCommit": "f72ce9700e3c9dfe896966aaca386f302663ae0d",
@@ -335,12 +335,12 @@
     {
       "id": "OPS",
       "name": "Desktop, data protection and operations",
-      "code": ["apps/desktop/src/main.ts", "apps/server/src/auth.ts", "apps/server/src/cryptography.ts", "apps/server/src/errors.ts", "apps/server/src/jobs.ts"],
-      "screens": ["sign-in", "sign-in-error", "operations", "server-tasks", "core-export"],
+      "code": ["apps/desktop/src/main.ts", "apps/server/src/auth.ts", "apps/server/src/cryptography.ts", "apps/server/src/errors.ts", "apps/server/src/jobs.ts", "packages/platform/src/operational-log.ts", "apps/web/src/components/Operations.tsx"],
+      "screens": ["sign-in", "sign-in-error", "operations", "server-tasks", "core-export", "rotating-runtime-diagnostics", "operational-log-recovery"],
       "items": [
         ["01", "Sandboxed renderer and privileged-service boundary", "full", "Node stays disabled with context isolation and sandboxing. The narrow named native bridge grants only explicit opaque selected-file operations after exact main-frame/origin and actual server user/workspace/session checks. SSO/subframes receive no bridge; no database, command, credential or arbitrary-path API is exposed. Business workflows remain server-owned."],
         ["02", "Stable actionable error codes", "full", "Source-safe typed errors and request correlation IDs."],
-        ["03", "Runtime/log diagnostics and support actions", "partial", "Source-safe runtime/task diagnostics, committed app-help bug-report cards and durable grouped error/warning history exist. Rotating operational log download and richer runtime recovery support remain incomplete."],
+        ["03", "Runtime/log diagnostics and support actions", "full", "Server/native runtimes persist bounded private rotating allowlisted metadata without prompts, source bodies, labels, endpoint URLs, paths, credentials, exception text or peer-private records. Actual owner/workspace/request filtering, native diagnostic collection, corruption/degraded-state errors and independently validated downloads preserve privacy. Explicit recovery counts exact expired owned lease updates, cancels dependent source authority and checks log integrity/writability without queued/provider/uncertain-action replay. Native/browser journeys and the unchanged 390px threshold are verified."],
         ["04", "Encrypted saved integration credentials", "full", "Server-owned context-bound encryption; credential values are not returned."],
         ["05", "Whole business-database encryption at rest", "missing", "The application does not encrypt PostgreSQL as a whole; encrypted storage/backups are an operator responsibility."],
         ["06", "Local passphrase change, hint and single-use recovery kit", "missing", "Server login/SSO is a different access model, not an equivalent local encrypted-profile recovery kit."],
