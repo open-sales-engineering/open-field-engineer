@@ -80,7 +80,7 @@ export class GitHubWorkService{
     });
   }
   private reader(context:Context,signal:AbortSignal,jobId?:string):Read{
-    return async(path,parameters={})=>{signal.throwIfAborted();await this.live(context,jobId);const value=await nativeApiRead(this.repository,context.config,path,parameters,signal);await this.live(context,jobId);signal.throwIfAborted();return value;};
+    return async(path,parameters={})=>{signal.throwIfAborted();await this.live(context,jobId);const value=await nativeApiRead(this.repository,context.config,path,parameters,signal,undefined,context.credentialHash);await this.live(context,jobId);signal.throwIfAborted();return value;};
   }
   private issue(context:Context,input:unknown){
     const value=issueSchema.parse(input);githubResource(context.config,value.html_url,value.number,value.pull_request?'pull':'issue',this.repository.config.NODE_ENV==='test');

@@ -57,6 +57,7 @@ import {NoteIngestionService} from './note-ingestion.js';
 import {GitHubWorkService} from './github-work.js';
 import {ChatSourceService} from './chats.js';
 import {SourceAdmissionService} from './source-admission.js';
+import {GongService} from './gong.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -126,6 +127,13 @@ export async function createApplication(config: ServerConfig, database = new Dat
     const current=await repo.transaction(async client=>(await client.query('SELECT request FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[repo.principal.workspaceId,repo.principal.user.id,id])).rows[0]);
     if(current&&current.request.chatSource?.connectionId!==id)throw new OperationError('OFE_CHAT_SCHEDULE','The native chat schedule identity belongs to another workflow.',409);
     return new ScheduleService(repo,jobs).save({id,name:`Native chat: ${connection.label}`,intervalMinutes:connection.settings.intervalMinutes,startDelayMinutes:0,enabled:true,request:{runId:randomUUID(),threadId:randomUUID(),prompt:'Acquire bounded original self-recipient chat requests under the explicit native source policy. Never send messages.',connectorIds:[],workflow:'chat-scan',chatSource:{connectionId:id,sourceGeneration:connection.incarnation,expectedVersion:connection.version}}});
+  }
+  async function gongSchedule(repo:WorkspaceRepository,id:string){
+    const source=(await new GongService(repo).list()).sources.find(source=>source.id===id);
+    if(!source?.settings.automaticScout)throw new OperationError('OFE_GONG_SCHEDULE','Explicitly enable this native source scout before scheduling it.',409);
+    const existing=await repo.transaction(async client=>(await client.query('SELECT request FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[repo.principal.workspaceId,repo.principal.user.id,id])).rows[0]);
+    if(existing&&existing.request.gong?.sourceId!==id)throw new OperationError('OFE_GONG_SCHEDULE','This native source schedule identity belongs to another workflow.',409);
+    return new ScheduleService(repo,jobs).save({id,name:`Native transcript scout: ${source.label}`,intervalMinutes:source.settings.intervalMinutes,startDelayMinutes:0,enabled:true,request:{runId:randomUUID(),threadId:randomUUID(),prompt:'Scout only bounded owned saved meetings with unique native customer/identity/attendance proof.',connectorIds:[],workflow:'gong-read',gong:{sourceId:id,sourceGeneration:source.incarnation,expectedVersion:source.version,mode:'scout',importTranscript:false}}});
   }
   function json<T>(response: Response, value: T, status = 200) { return response.status(status).json({ ok: true, value } satisfies Result<T>); }
   function route(method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, handler: (request: Request, response: Response) => Promise<unknown>) {
@@ -427,6 +435,14 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('post','/api/v1/calendars/actions/:id/reconciliations',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).reconcile(idSchema.parse(request.params.id),z.object({outcome:z.enum(['observed-completed','observed-absent'])}).strict().parse(request.body).outcome)));
   route('post','/api/v1/calendars/actions/:id/confirmations',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).confirm(idSchema.parse(request.params.id))));
   route('get','/api/v1/calls/:id/transcripts',async(request,response)=>json(response,await new CallService(await repository(request)).transcripts(idSchema.parse(request.params.id))));
+  route('get','/api/v1/gong',async(request,response)=>json(response,await new GongService(await repository(request)).list()));
+  route('post','/api/v1/gong/sources',async(request,response)=>{
+    const repo=await repository(request,true),result=await new GongService(repo).save(request.body),id=z.uuid().parse(request.body.connectorId),source=result.sources.find(source=>source.connectorId===id);
+    if(source?.settings.automaticScout)await gongSchedule(repo,source.id);return json(response,result,201);
+  });
+  route('post','/api/v1/gong/sources/:id/schedules',async(request,response)=>json(response,await gongSchedule(await repository(request,true),idSchema.parse(request.params.id)),201));
+  route('delete','/api/v1/gong/sources/:id',async(request,response)=>json(response,await new GongService(await repository(request,true)).remove(idSchema.parse(request.params.id),request.body)));
+  route('post','/api/v1/gong/evidence/:id/imports',async(request,response)=>json(response,await new GongService(await repository(request,true)).importEvidence(idSchema.parse(request.params.id),request.body)));
   route('post','/api/v1/calls/:id/transcripts',async(request,response)=>json(response,await new CallService(await repository(request,true)).addTranscript(idSchema.parse(request.params.id),request.body),201));
   route('post','/api/v1/calls/:id/note-scaffolds',async(request,response)=>json(response,await new NoteIngestionService(await repository(request,true)).scaffold(idSchema.parse(request.params.id),request.body),201));
   route('get','/api/v1/follow-ups',async(request,response)=>json(response,await new CallService(await repository(request)).followups()));

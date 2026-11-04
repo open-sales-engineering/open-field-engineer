@@ -10,6 +10,7 @@ import {OperationError} from './errors.js';
 import {sameConfigurationTarget} from './repository.js';
 import {apiCatalog} from './api-catalog.js';
 import {requireWrite} from './database.js';
+import {connectorConfigSchema} from '@ofe/contracts';
 
 const unsafeKey=(key:string)=>['__proto__','prototype','constructor'].includes(key);
 function keys(path:string){
@@ -102,9 +103,24 @@ export async function responseJson(response:Response,readOnly:boolean,signal:Abo
   try{return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;}
   catch{throw new OperationError('OFE_API_RESPONSE','The API returned invalid or non-JSON content. Check the operation; MCP was not tried.',502);}
 }
-export async function apiHeaders(config:ConnectorConfig,credentials:CredentialResolver,hasBody=false){
+export async function apiCredentialFingerprint(config:ConnectorConfig,credentials:CredentialResolver){
+  return credentials.repository.transaction(async client=>{
+    const row=(await client.query("SELECT ciphertext FROM credentials WHERE workspace_id=$1 AND user_id=$2 AND owner_id=$3 AND slot='api-key'",[credentials.repository.principal.workspaceId,credentials.repository.principal.user.id,config.id])).rows[0];
+    return createHash('sha256').update(JSON.stringify(row?.ciphertext??config.keyMode)).digest('hex');
+  });
+}
+export async function apiHeaders(config:ConnectorConfig,credentials:CredentialResolver,hasBody=false,expectedCredentialHash?:string){
   const api=config.api;if(config.kind!=='api'||!api)throw new OperationError('OFE_API_CONFIG','The selected source is not an API connection.');
-  const secret=api.authentication==='none'?undefined:await credentials.providerKey(config);
+  const secret=await credentials.repository.transaction(async client=>{
+    requireWrite(credentials.repository.principal);
+    const row=(await client.query("SELECT body FROM configurations WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND kind='connector' FOR SHARE",[credentials.repository.principal.workspaceId,credentials.repository.principal.user.id,config.id])).rows[0];
+    const fresh=row?connectorConfigSchema.parse(row.body):undefined;
+    if(!fresh?.enabled||!sameConfigurationTarget(fresh,config)||!isDeepStrictEqual(fresh.api,config.api))throw new OperationError('OFE_API_CHANGED','The API authentication target changed before credential capture. No credential was sent.',409);
+    const credential=(await client.query("SELECT ciphertext FROM credentials WHERE workspace_id=$1 AND user_id=$2 AND owner_id=$3 AND slot='api-key' FOR SHARE",[credentials.repository.principal.workspaceId,credentials.repository.principal.user.id,config.id])).rows[0];
+    if(expectedCredentialHash&&createHash('sha256').update(JSON.stringify(credential?.ciphertext??config.keyMode)).digest('hex')!==expectedCredentialHash)throw new OperationError('OFE_API_CHANGED','The API credential changed after source/approval admission. No substitute credential was sent.',409);
+    if(api.authentication==='none')return undefined;
+    return credentials.providerKeyWith(client,config);
+  });
   const headers:Record<string,string>={Accept:api.service==='github'?'application/vnd.github+json':'application/json',...(hasBody?{'Content-Type':'application/json'}:{})};
   if(api.service==='github')headers['X-GitHub-Api-Version']='2026-03-10';
   if(secret){
@@ -120,6 +136,7 @@ export async function apiTools(config:ConnectorConfig,credentials:CredentialReso
   const reviewed=row?.discovered_tools.map(tool=>discoveredToolSchema.parse(tool))??[];
   const metadata=apiToolMetadata(config);
   const operations=apiCatalog(config);
+  const credentialFingerprint=await apiCredentialFingerprint(config,credentials);
   const current=async(name:string)=>{
     const fresh=await credentials.repository.getConnector(config.id);
     requireWrite(credentials.repository.principal);
@@ -147,7 +164,8 @@ export async function apiTools(config:ConnectorConfig,credentials:CredentialReso
         const request=prepared(args);const fresh=await current(name);const api=fresh.api!;
         const url=new URL(request.url);
         if(url.protocol!=='https:'&&!(credentials.repository.config.NODE_ENV!=='production'&&url.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(url.hostname)))throw new OperationError('OFE_API_ORIGIN','API requests require HTTPS outside loopback development fixtures.');
-        const headers=await apiHeaders(fresh,credentials,'body'in request);
+        const headers=await apiHeaders(fresh,credentials,'body'in request,credentialFingerprint);
+        signal.throwIfAborted();
         let response:Response;
         try{response=await fetch(request.url,{method:request.method,headers,...('body'in request?{body:JSON.stringify(request.body)}:{}),redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(30_000)])});}
         catch(error){

@@ -5,6 +5,7 @@ import { OperationError } from './errors.js';
 import {apiToolMetadata,apiTargetFingerprint} from './api-tools.js';
 import {sourceField} from './source-fields.js';
 import {isDeepStrictEqual} from 'node:util';
+import type {PoolClient} from 'pg';
 
 export class CredentialResolver {
   constructor(readonly repository: WorkspaceRepository) {}
@@ -76,6 +77,12 @@ export class CredentialResolver {
     }
     const value = await this.repository.secret(config.id, 'api-key');
     if (!value) throw new OperationError('OFE_KEY_MISSING', 'The provider key is missing. Replace it in Settings.');
+    return value;
+  }
+  async providerKeyWith(client:PoolClient,config:ProviderConfig|ConnectorConfig):Promise<string|undefined>{
+    if(config.keyMode!=='stored')return this.providerKey(config);
+    const value=await this.repository.secretWith(client,config.id,'api-key');
+    if(!value)throw new OperationError('OFE_KEY_MISSING','The provider key is missing. Replace it in Settings.');
     return value;
   }
 }

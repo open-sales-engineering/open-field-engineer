@@ -11,6 +11,7 @@ const defaultMapping={records:'records',id:'id',title:'title',content:'content',
 const Mailboxes=lazy(()=>import('./Mailboxes'));
 const NativeChats=lazy(()=>import('./NativeChats'));
 const SourceAdmission=lazy(()=>import('./SourceAdmission'));
+const GongWorkspace=lazy(()=>import('./GongWorkspace'));
 export default function SourceDiscovery({state,onChange}:{state:AppState;onChange(state:AppState):void}){
   const [data,setData]=useState<State>({profiles:[],candidates:[]});
   const [editing,setEditing]=useState<DiscoveryProfile|null>();
@@ -59,6 +60,7 @@ export default function SourceDiscovery({state,onChange}:{state:AppState;onChang
     <Suspense fallback={<p role="status">Loading multi-source admission...</p>}><SourceAdmission key={state.workspaceId} readonly={state.role==='viewer'} onRefresh={()=>{setSourceRefresh(current=>current+1);void reload();}}/></Suspense>
     <Suspense fallback={<p role="status">Loading native mailbox sources...</p>}><Mailboxes key={`${state.workspaceId}:${sourceRefresh}`} state={state} onChange={onChange}/></Suspense>
     <Suspense fallback={<p role="status">Loading native chat sources...</p>}><NativeChats key={`${state.workspaceId}:${sourceRefresh}`} state={state} onChange={onChange}/></Suspense>
+    <Suspense fallback={<p role="status">Loading native recorded-call sources...</p>}><GongWorkspace key={state.workspaceId} state={state} onChange={onChange}/></Suspense>
     <section className="privacy-strip"><div><strong>Source-specific discovery, not generic research</strong><p>Original requester/participant evidence, exact customer matching, bounded windows and private reviewed suggestions. Mapped API/MCP reads require fresh exact approval; native sources use their separately granted bounded read policies. Applying a suggestion is a separate action.</p></div></section>
     <div className="section-tools"><label>Source purpose<select value={filter} onChange={event=>setFilter(event.target.value)}><option value="">All purposes</option>{discoveryPurposeSchema.options.map(value=><option key={value}>{value}</option>)}</select></label><label>Window start (UTC)<input type="date" value={start} onChange={event=>setStart(event.target.value)}/></label><label>Exclusive window end (UTC)<input type="date" value={end} onChange={event=>setEnd(event.target.value)}/></label><button type="button" className="button secondary" disabled={busy} onClick={()=>{void reload();}}>Reload suggestions</button><button type="button" className="button" disabled={busy||state.role==='viewer'} onClick={()=>{setConnectorId('');setEditing(null);}}>Add source profile</button></div>
     {error&&<p role="status" className="form-error">{error}</p>}

@@ -14,6 +14,7 @@ export * from './notes.js';
 export * from './github-work.js';
 export * from './chats.js';
 export * from './source-admission.js';
+export * from './gong.js';
 import {callNoteTemplateSchema,defaultCallNoteTemplate} from './notes.js';
 
 const id = z.uuid();

@@ -124,7 +124,7 @@ export class ChatSourceService{
       signal.throwIfAborted();await this.repository.transaction(client=>this.liveWith(client,connection,jobId));
       let value:unknown;
       if(slack){
-        value=await nativeApiRead(this.repository,slack.config,path,parameters,signal);
+        value=await nativeApiRead(this.repository,slack.config,path,parameters,signal,undefined,slack.credentialHash);
         const status=z.object({ok:z.boolean(),error:z.string().max(200).optional()}).parse(value);
         if(!status.ok)throw new OperationError('OFE_CHAT_SLACK',`Native Slack rejected the source read (${status.error??'unknown vendor error'}). Check user-token scopes; MCP was not tried.`,502);
       }else{

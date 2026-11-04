@@ -125,6 +125,15 @@ version-guarded shared feedback resolution. These grants never enable generic
 tools, external writes or API-to-MCP retries. See
 [native GitHub work](native-github-work.md).
 
+Native recorded-call sources have separate bounded read policies. Exact trusted
+user/workspace, non-private recording, actual attendee/speaker, pinned CRM Account
+and observed commercial proof gate every complete transcript. Selected-meeting
+recovery and owned-call scouting preserve exact meeting identity; historical
+customer-call context remains private and cannot be relabeled as another meeting.
+Shared attachment is explicit or separately opted in. Source generations, current
+record versions and exact credentials fence both reads and commits. See
+[native recorded calls](native-recorded-calls.md).
+
 Provider/MCP/calendar credentials use context-bound AES-256-GCM. The 32-byte
 server master key is not stored in PostgreSQL or sent to the client. AAD binds
 ciphertext to workspace, user, configuration and credential slot. Arbitrary

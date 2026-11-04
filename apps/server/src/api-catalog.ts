@@ -32,6 +32,15 @@ export function apiCatalog(config:ConnectorConfig):ApiOperation[]{
     operation('get_ticket_comments','Read one page of comments for an explicit Zendesk ticket.','GET','/api/v2/tickets/{id}/comments.json',{id:remoteId,page,per_page:limit},['id'],{id:'path'}),
     operation('search','Search Zendesk using the explicitly approved native search query. Results can include tickets, users or organizations according to the query.','GET','/api/v2/search.json',{query:text,page,per_page:limit,sort_by:{enum:['updated_at','created_at','priority','status','ticket_type']},sort_order:{enum:['asc','desc']}},['query']),
   ];
+  if(config.api.service==='gong'){
+    const gongId={type:'string',pattern:'^[0-9]{1,20}$'};
+    return[
+      operation('get_user','Read one exact native Gong user, including trusted authentication email.','GET','/v2/users/{id}',{id:gongId},['id'],{id:'path'}),
+      operation('get_call','Read native metadata for one observed Gong call ID.','GET','/v2/calls/{id}',{id:gongId},['id'],{id:'path'}),
+      operation('call_details','Read bounded native recorded-call metadata, CRM context and parties. This POST is read-only.','POST','/v2/calls/extensive',{filter:{type:'object'},contentSelector:{type:'object'},cursor},['filter','contentSelector'],{},undefined,true),
+      operation('call_transcripts','Read transcripts for explicit native recorded-call IDs/date bounds. This POST is read-only.','POST','/v2/calls/transcript',{filter:{type:'object'},cursor},['filter'],{},undefined,true),
+    ];
+  }
   if(config.api.service==='salesforce'){
     const root=`/services/data/${config.api.version}`;
     const salesforceId={type:'string',pattern:'^(?:[A-Za-z0-9]{15}|[A-Za-z0-9]{18})$'};

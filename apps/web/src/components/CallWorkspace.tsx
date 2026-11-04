@@ -6,6 +6,7 @@ import {appStateSchema} from '@ofe/contracts/runtime';
 import {client} from '../api';
 import {Modal} from './Modal';
 const NativeWorkflows=lazy(()=>import('./NativeWorkflows'));
+const GongWorkspace=lazy(()=>import('./GongWorkspace'));
 
 export function CallWorkspace({call,state,onChange,onClose,onDemos}:{call:Engagement;state:AppState;onChange(state:AppState):void;onClose():void;onDemos():void}){
   const [transcripts,setTranscripts]=useState<z.infer<typeof transcriptSchema>[]>([]);
@@ -57,6 +58,7 @@ export function CallWorkspace({call,state,onChange,onClose,onDemos}:{call:Engage
       <label>Model provider<select value={providerId} onChange={(event)=>setProviderId(event.target.value)} disabled={running}><option value="">Choose a provider</option>{state.providers.map((row)=><option key={row.id} value={row.id}>{row.label} / {row.model}</option>)}</select></label>
       <div className="detail-footer"><button className="button" type="button" disabled={running||!providerId} onClick={()=>{void generate('call-prep');}}>Prepare call from CRM + history</button><button className="button secondary" type="button" disabled={running||!providerId||!selectedId} onClick={()=>{void generate('followup-extract');}}>Extract follow-ups</button><button className="button secondary" type="button" disabled={running||!providerId||!selectedId} onClick={()=>{void generate('feedback-extract');}}>Extract feedback</button></div>
       {(call.notesDocumentId||call.prepDocumentId)&&<p className="help">Linked documents: {call.notesDocumentId?`Notes ${call.notesDocumentId}`:''} {call.prepDocumentId?`Prep ${call.prepDocumentId}`:''}. Open Note Vault to inspect or export them.</p>}
+      <details><summary>Native commercial/participant-qualified transcript recovery</summary><Suspense fallback={<p role="status">Loading native recorded-call recovery...</p>}><GongWorkspace key={call.id} state={state} call={call} onChange={onChange} onTranscriptsChanged={()=>{void client.request(`/calls/${call.id}/transcripts`,z.array(transcriptSchema)).then(result=>{if(result.ok){setTranscripts(result.value);setSelectedId(result.value[0]?.id??'');}else setError(result.error.message);});}}/></Suspense></details>
       {call.notesDocumentId&&<details><summary>Publish reviewed notes to the verified account-plan issue</summary><Suspense fallback={<p role="status">Loading native publication...</p>}><NativeWorkflows state={state} onChange={onChange} accountId={call.accountId} callId={call.id}/></Suspense></details>}
     </div>
   </Modal>;
