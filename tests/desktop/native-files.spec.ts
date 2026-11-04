@@ -29,13 +29,14 @@ test('hidden native client selects local files, reviews imports, preserves confl
     const args=process.platform==='linux'&&process.env.CI?['--no-sandbox']:[];
     app=await _electron.launch({args:[...args,resolve('apps/desktop')],env:{PATH:process.env.PATH??'',HOME:process.env.HOME??'',DISPLAY:process.env.DISPLAY??'',XAUTHORITY:process.env.XAUTHORITY??'',OFE_SERVER_URL:backend.origin,OFE_CLIENT_PROFILE_DIR:profile,OFE_CLIENT_AUTOMATION:'1'}});
     await app.evaluate(({dialog,shell},paths)=>{
-      Reflect.set(globalThis,'ofeNativeFixtureFolder',paths.folder);Reflect.set(globalThis,'ofeNativeFixtureFile',paths.file);Reflect.set(globalThis,'ofeNativeFixtureOpens',[]);
+      Reflect.set(globalThis,'ofeNativeFixtureFolder',paths.folder);Reflect.set(globalThis,'ofeNativeFixtureFile',paths.file);Reflect.set(globalThis,'ofeNativeFixtureOpens',[]);Reflect.set(globalThis,'ofeNativeFixtureEditorUris',[]);
       dialog.showOpenDialog=async(...values:unknown[])=>{
         const options=values.at(-1),directory=typeof options==='object'&&options!==null&&'properties'in options&&Array.isArray(options.properties)&&options.properties.includes('openDirectory');
         const path=Reflect.get(globalThis,directory?'ofeNativeFixtureFolder':'ofeNativeFixtureFile');if(typeof path!=='string')throw new Error('Synthetic native picker fixture is missing; never open a real dialog.');
         return{canceled:false,filePaths:[path],bookmarks:[]};
       };
       shell.openPath=async path=>{const opened=Reflect.get(globalThis,'ofeNativeFixtureOpens');if(!Array.isArray(opened))throw new Error('Synthetic native opener fixture is missing; never launch a real editor.');opened.push(path);return'';};
+      shell.openExternal=async url=>{const opened=Reflect.get(globalThis,'ofeNativeFixtureEditorUris');if(!Array.isArray(opened))throw new Error('Synthetic specialized editor fixture is missing; never launch a real editor.');opened.push(url);};
     },{folder,file:transcriptPath});
     await app.evaluate(({session})=>{Reflect.set(globalThis,'ofeNativeExternalRequests',[]);session.defaultSession.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*']},(details,callback)=>{const url=new URL(details.url),allowed=['127.0.0.1','localhost','[::1]'].includes(url.hostname);if(!allowed){const requests=Reflect.get(globalThis,'ofeNativeExternalRequests');if(Array.isArray(requests))requests.push(url.origin);}callback({cancel:!allowed});});});
     const page=await app.firstWindow(),pageErrors:string[]=[];page.on('pageerror',error=>pageErrors.push(error.message));
@@ -55,8 +56,10 @@ test('hidden native client selects local files, reviews imports, preserves confl
     const imported=(await(await owner.request('/api/v1/documents')).json()).value.find((document:{title:string})=>document.title==='Synthetic reviewed native import');
     expect(imported.content).toContain('Original reviewed local content.');expect(imported.path).toBe('desktop-imports/synthetic-native.md');
     await page.getByText('Native local Markdown folder and editor',{exact:true}).click();await page.getByRole('button',{name:'Export selected server document to local folder',exact:true}).click();await expect(page.getByText('Current server content was exported and linked. Existing local edits were never overwritten.',{exact:true})).toBeVisible();
-    await page.getByRole('button',{name:'Open selected local file in default editor',exact:true}).click();
+    await page.getByRole('button',{name:'Open selected local file in native editor',exact:true}).click();
     await expect.poll(()=>app!.evaluate(()=>Reflect.get(globalThis,'ofeNativeFixtureOpens'))).toEqual([await realpath(join(folder,imported.path))]);
+    await page.getByRole('combobox',{name:'Native note editor',exact:false}).selectOption('vscode');await page.getByRole('button',{name:'Open selected local file in native editor',exact:true}).click();
+    await expect.poll(()=>app!.evaluate(()=>Reflect.get(globalThis,'ofeNativeFixtureEditorUris'))).toHaveLength(1);
     await writeFile(join(folder,imported.path),'# Synthetic unsaved external edit\n');await page.getByRole('button',{name:'Export selected server document to local folder',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Both versions were preserved');
     await page.getByRole('checkbox',{name:/If local content differs, explicitly export a separate/}).check();await page.getByRole('button',{name:'Export selected server document to local folder',exact:true}).click();await expect(page.getByRole('alert')).toHaveCount(0);expect(await readFile(join(folder,imported.path),'utf8')).toBe('# Synthetic unsaved external edit\n');
     if(captureNative)await galleryCapture(page,captureItems,'native-editor-mirror','Real scoped native mirror, default-editor action and keep-both conflict copy with a synthetic opener','vault',page.locator('details').filter({has:page.getByText('Native local Markdown folder and editor',{exact:true})}));

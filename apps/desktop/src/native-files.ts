@@ -4,7 +4,7 @@ import {open,lstat,realpath,opendir,mkdir,link,rm} from 'node:fs/promises';
 import {basename,dirname,extname,isAbsolute,join,parse,relative,sep} from 'node:path';
 import {homedir} from 'node:os';
 import type {z} from 'zod';
-import {desktopFolderSchema,desktopFileSchema,desktopContentSchema,type DesktopScope,type DesktopFolder,type DesktopFile,type DesktopContent,type DesktopResource} from '@ofe/contracts/domain';
+import {desktopFolderSchema,desktopFileSchema,desktopContentSchema,type DesktopScope,type DesktopFolder,type DesktopFile,type DesktopContent,type DesktopResource,type NativeEditor} from '@ofe/contracts/domain';
 import type {documentSchema,transcriptSchema} from '@ofe/contracts/domain';
 
 export class NativeError extends Error{
@@ -21,12 +21,17 @@ export interface NativeFileDependencies{
   chooseFolder():Promise<string|undefined>;
   chooseFile(purpose:DesktopFile['purpose']):Promise<string|undefined>;
   openPath(path:string):Promise<string>;
+  openExternal?(url:string):Promise<void>;
 }
 type Root={id:string;name:string;path:string;dev:number;ino:number;scopeKey:string};
 type File={id:string;root:Root;path:string;purpose:DesktopFile['purpose'];resource?:DesktopResource};
 const digest=(content:string)=>createHash('sha256').update(content).digest('hex');
 const inside=(root:string,path:string)=>{const child=relative(root,path);return child!==''&&child!=='..'&&!child.startsWith(`..${sep}`)&&!isAbsolute(child);};
 const resourceKey=(resource:DesktopResource)=>resource.kind==='document'?`document:${resource.id}`:`transcript:${resource.callId}:${resource.id}`;
+export function nativeEditorUri(path:string,editor:Exclude<NativeEditor,'system'>){
+  if(editor==='obsidian')return`obsidian://open?path=${encodeURIComponent(path)}`;
+  const uri=new URL('vscode://file');uri.pathname=path.replaceAll('\\','/').split('/').map(segment=>encodeURIComponent(segment)).join('/');return uri.toString();
+}
 
 export class NativeFiles{
   private readonly roots=new Map<string,Root>();
@@ -127,12 +132,18 @@ export class NativeFiles{
     const id=this.bindings.get(`${authority.key}:${resourceKey(resource)}`);if(!id)return null;
     const file=this.file(id,authority);await authority.resource(resource);const info=await this.filename(file,authority);await authority.verify();return this.dto(file,info);
   }
-  async openFile(authority:NativeAuthority,id:string,expectedHash:string){
+  async openFile(authority:NativeAuthority,id:string,expectedHash:string,editor:NativeEditor='system'){
     const file=this.file(id,authority),value=await this.read(file,authority);
     if(value.contentHash!==expectedHash)throw new NativeError('OFE_NATIVE_STALE','The local file changed. Inspect its current version before opening it.');
     if(file.resource)await authority.resource(file.resource);await authority.verify();
-    const error=await this.dependencies.openPath(file.path);
-    if(error)throw new NativeError('OFE_NATIVE_EDITOR','The system default editor could not open this selected text file. Check its file association and permissions.');
+    if(editor==='system'){
+      const error=await this.dependencies.openPath(file.path);if(error)throw new NativeError('OFE_NATIVE_EDITOR','The system default editor could not open this selected text file. Check its file association and permissions.');
+    }else{
+      if(editor==='obsidian'&&extname(file.path).toLowerCase()!=='.md')throw new NativeError('OFE_NATIVE_EDITOR','Obsidian opens Markdown notes; choose the system editor or VS Code for this transcript format.');
+      if(editor==='obsidian'&&/[#^]/.test(file.path))throw new NativeError('OFE_NATIVE_EDITOR','This filename conflicts with Obsidian heading/block URI syntax. Use the system editor or rename the selected local file.');
+      if(!this.dependencies.openExternal)throw new NativeError('OFE_NATIVE_EDITOR','This desktop does not have a supported specialized editor launcher.');
+      try{await this.dependencies.openExternal(nativeEditorUri(file.path,editor));}catch{throw new NativeError('OFE_NATIVE_EDITOR','The selected specialized editor could not be opened. Install/register its URI handler or choose the system editor.');}
+    }
     return null;
   }
   async exportDocument(authority:NativeAuthority,folderId:string,id:string,version:number,keepBoth=false){

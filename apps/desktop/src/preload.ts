@@ -22,7 +22,7 @@ const bridge:DesktopBridge={
   listFiles:(scope,folderId)=>request({action:'folder-list',scope,folderId},z.array(desktopFileSchema).max(200)),
   selectFile:(scope,purpose)=>request({action:'file-select',scope,purpose},desktopContentSchema.nullable()),
   readFile:(scope,fileId)=>request({action:'file-read',scope,fileId},desktopContentSchema),
-  openFile:(scope,fileId,expectedHash)=>request({action:'file-open',scope,fileId,expectedHash},z.null()),
+  openFile:(scope,fileId,expectedHash,editor='system')=>request({action:'file-open',scope,fileId,expectedHash,editor},z.null()),
   bindResource:(scope,fileId,resource)=>request({action:'resource-bind',scope,fileId,resource},desktopFileSchema),
   resourceFile:(scope,resource)=>request({action:'resource-file',scope,resource},desktopFileSchema.nullable()),
   exportDocument:(scope,folderId,documentId,expectedVersion,keepBoth=false)=>request({action:'document-export',scope,folderId,documentId,expectedVersion,keepBoth},desktopContentSchema),

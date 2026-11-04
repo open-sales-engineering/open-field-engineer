@@ -18,6 +18,7 @@ const nativeFiles=new NativeFiles({
   chooseFolder:async()=>{if(!window)throw new NativeError('OFE_NATIVE_WINDOW','The application window is unavailable.');const result=await dialog.showOpenDialog(window,{title:'Choose a dedicated local Markdown folder',properties:['openDirectory']});return result.canceled?undefined:result.filePaths[0];},
   chooseFile:async purpose=>{if(!window)throw new NativeError('OFE_NATIVE_WINDOW','The application window is unavailable.');const result=await dialog.showOpenDialog(window,{title:purpose==='markdown'?'Choose a local Markdown file':'Choose a local transcript attachment',properties:['openFile'],filters:[{name:purpose==='markdown'?'Markdown':'UTF-8 transcript',extensions:purpose==='markdown'?['md']:['txt','md','vtt','srt']}]});return result.canceled?undefined:result.filePaths[0];},
   openPath:path=>shell.openPath(path),
+  openExternal:url=>shell.openExternal(url),
 });
 let nativeGate:NativeSessionGate|undefined;
 ipcMain.handle('ofe:desktop',async(event,input:unknown)=>{
@@ -34,7 +35,7 @@ ipcMain.handle('ofe:desktop',async(event,input:unknown)=>{
       case 'folder-list':value=await nativeFiles.listFiles(authority,request.folderId);break;
       case 'file-select':value=await nativeFiles.selectFile(authority,request.purpose);break;
       case 'file-read':value=await nativeFiles.readFile(authority,request.fileId);break;
-      case 'file-open':value=await nativeFiles.openFile(authority,request.fileId,request.expectedHash);break;
+      case 'file-open':value=await nativeFiles.openFile(authority,request.fileId,request.expectedHash,request.editor);break;
       case 'resource-bind':value=await nativeFiles.bindResource(authority,request.fileId,request.resource);break;
       case 'resource-file':value=await nativeFiles.resourceFile(authority,request.resource);break;
       case 'document-export':value=await nativeFiles.exportDocument(authority,request.folderId,request.documentId,request.expectedVersion,request.keepBoth);break;

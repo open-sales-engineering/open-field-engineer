@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {randomUUID,createHash} from 'node:crypto';
 import {documentSchema,desktopRequestSchema} from '@ofe/contracts/domain';
-import {NativeFiles,NativeError,type NativeAuthority} from '../../apps/desktop/src/native-files';
+import {NativeFiles,NativeError,nativeEditorUri,type NativeAuthority} from '../../apps/desktop/src/native-files';
 
 const digest=(content:string)=>createHash('sha256').update(content).digest('hex');
 describe('opaque native local file permissions without server filesystem authority',()=>{
@@ -83,5 +83,16 @@ describe('opaque native local file permissions without server filesystem authori
   it('does not retain a folder permission when identity changes while the picker is pending',async()=>{
     authority.verify=async()=>{throw new NativeError('OFE_NATIVE_STALE','Synthetic session changed while choosing a folder.');};
     await expect(files.selectFolder(authority)).rejects.toMatchObject({code:'OFE_NATIVE_STALE'});expect(await files.currentFolder(authority)).toBeNull();
+  });
+  it('builds only fixed encoded specialized-editor file URIs without content, commands or callbacks',()=>{
+    const path='/synthetic local vault/note%2Fnot-a-subdirectory?#data.md',vscode=new URL(nativeEditorUri(path,'vscode')),obsidian=new URL(nativeEditorUri(path,'obsidian'));
+    expect(vscode.protocol).toBe('vscode:');expect(vscode.hostname).toBe('file');expect(decodeURIComponent(vscode.pathname)).toBe(path);expect(vscode.search).toBe('');expect(vscode.hash).toBe('');
+    expect(obsidian.protocol).toBe('obsidian:');expect(obsidian.hostname).toBe('open');expect([...obsidian.searchParams.keys()]).toEqual(['path']);expect(obsidian.searchParams.get('path')).toBe(path);
+  });
+  it('uses the fixed specialized open action and rejects an incompatible transcript editor without launching anything',async()=>{
+    const external=vi.fn<(url:string)=>Promise<void>>().mockResolvedValue(undefined),service=new NativeFiles({chooseFolder:async()=>root,chooseFile:async()=>chosen,openPath:opener,openExternal:external});
+    await writeFile(chosen,'# Synthetic registered-vault note');const selected=await service.selectFile(authority,'markdown');await service.openFile(authority,selected!.id,selected!.contentHash,'obsidian');
+    expect(new URL(external.mock.calls[0]![0]).searchParams.get('path')).toBe(await realpath(chosen));expect(opener).not.toHaveBeenCalled();external.mockClear();
+    chosen=join(root,'attachment.txt');await writeFile(chosen,'Synthetic transcript.');const transcript=await service.selectFile(authority,'transcript');await expect(service.openFile(authority,transcript!.id,transcript!.contentHash,'obsidian')).rejects.toMatchObject({code:'OFE_NATIVE_EDITOR'});expect(external).not.toHaveBeenCalled();
   });
 });

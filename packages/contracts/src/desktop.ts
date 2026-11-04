@@ -2,6 +2,8 @@ import {z} from 'zod';
 import type {Result} from './index.js';
 
 export const desktopScopeSchema=z.object({userId:z.uuid(),workspaceId:z.uuid()}).strict();
+export const nativeEditorSchema=z.enum(['system','vscode','obsidian']);
+export type NativeEditor=z.infer<typeof nativeEditorSchema>;
 export const desktopFolderSchema=z.object({id:z.uuid(),name:z.string().min(1).max(255)}).strict();
 export const desktopFileSchema=z.object({
   id:z.uuid(),name:z.string().min(1).max(255),relativePath:z.string().min(1).max(1000),
@@ -20,7 +22,7 @@ export const desktopRequestSchema=z.discriminatedUnion('action',[
   z.object({action:z.literal('folder-list'),...scope,folderId:z.uuid()}).strict(),
   z.object({action:z.literal('file-select'),...scope,purpose:z.enum(['markdown','transcript'])}).strict(),
   z.object({action:z.literal('file-read'),...scope,fileId:z.uuid()}).strict(),
-  z.object({action:z.literal('file-open'),...scope,fileId:z.uuid(),expectedHash:z.string().regex(/^[a-f0-9]{64}$/)}).strict(),
+  z.object({action:z.literal('file-open'),...scope,fileId:z.uuid(),expectedHash:z.string().regex(/^[a-f0-9]{64}$/),editor:nativeEditorSchema.default('system')}).strict(),
   z.object({action:z.literal('resource-bind'),...scope,fileId:z.uuid(),resource:desktopResourceSchema}).strict(),
   z.object({action:z.literal('resource-file'),...scope,resource:desktopResourceSchema}).strict(),
   z.object({action:z.literal('document-export'),...scope,folderId:z.uuid(),documentId:z.uuid(),expectedVersion:z.number().int().positive(),keepBoth:z.boolean().default(false)}).strict(),
@@ -39,7 +41,7 @@ export interface DesktopBridge{
   listFiles(scope:DesktopScope,folderId:string):Promise<Result<DesktopFile[]>>;
   selectFile(scope:DesktopScope,purpose:DesktopFile['purpose']):Promise<Result<DesktopContent|null>>;
   readFile(scope:DesktopScope,fileId:string):Promise<Result<DesktopContent>>;
-  openFile(scope:DesktopScope,fileId:string,expectedHash:string):Promise<Result<null>>;
+  openFile(scope:DesktopScope,fileId:string,expectedHash:string,editor?:NativeEditor):Promise<Result<null>>;
   bindResource(scope:DesktopScope,fileId:string,resource:DesktopResource):Promise<Result<DesktopFile>>;
   resourceFile(scope:DesktopScope,resource:DesktopResource):Promise<Result<DesktopFile|null>>;
   exportDocument(scope:DesktopScope,folderId:string,documentId:string,expectedVersion:number,keepBoth?:boolean):Promise<Result<DesktopContent>>;

@@ -27,7 +27,11 @@ overwritten: explicitly choose the keep-both option to create a distinct
 unsupported storage reports an error instead of using an overwriting fallback.
 A source/session change after creation reports the unlinked local copy plainly.
 
-Open the selected copy in its system default editor. External edits are not
+Open the selected copy in its system default editor, VS Code or an existing
+containing Obsidian vault. Specialized choices use only their documented fixed
+open-file URI formats, not executables, commands, content or callbacks.
+No application is installed or registered automatically; missing handlers fail
+explicitly. External edits are not
 silently uploaded, watched or substituted into shared evidence. Re-read,
 inspect and explicitly import the reviewed version. A matching moved/reselected
 file can be associated with the exact current saved document without changing
@@ -102,4 +106,6 @@ node scripts/build-coverage-report.mjs
 The native capture verifies the web gallery's code snapshot before appending
 three real native-client views. It refuses live external requests and page
 errors. Synthetic tests do not certify another OS, editor installation,
-filesystem implementation or external tenant.
+filesystem implementation or external tenant. Native URI formats follow the
+[VS Code URL reference](https://code.visualstudio.com/docs/configure/command-line#_opening-vs-code-with-urls)
+and [Obsidian URI reference](https://help.obsidian.md/uri).
