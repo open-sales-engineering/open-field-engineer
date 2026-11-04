@@ -47,7 +47,7 @@ export class CallService{
     requireWrite(this.repository.principal);const data=transcriptInputSchema.parse(input);const call=await this.call(callId);
     await this.repository.transaction(async(client)=>{
       const current=await client.query("SELECT body FROM entries WHERE workspace_id=$1 AND id=$2 AND kind='engagement' FOR UPDATE",[this.repository.principal.workspaceId,callId]);
-      if(!current.rowCount||engagementSchema.parse(current.rows[0]?.body).accountId!==call.accountId)throw new OperationError('OFE_CALL_STALE','The call changed while the transcript was being added.',409);
+      if(!current.rowCount||engagementSchema.parse(current.rows[0]?.body).accountId!==call.accountId||data.expectedCallUpdatedAt&&engagementSchema.parse(current.rows[0]?.body).updatedAt!==data.expectedCallUpdatedAt)throw new OperationError('OFE_CALL_STALE','The call changed while the transcript was being added.',409);
       await client.query('INSERT INTO call_transcripts(workspace_id,id,call_id,account_id,content,content_hash,source_type,source_ref,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(workspace_id,call_id,content_hash) DO NOTHING',[this.repository.principal.workspaceId,randomUUID(),callId,call.accountId,data.content,hash(data.content),data.sourceType,data.sourceRef??null,this.repository.principal.user.id]);
     },true);
     return this.transcripts(callId);

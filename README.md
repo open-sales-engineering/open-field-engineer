@@ -51,6 +51,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 - [Recorded event dimensions and linked analytics](docs/recorded-analytics.md)
 - [Private reminder bulk actions and workflow timelines](docs/reminder-timeline.md)
 - [Server Vault archive, links and background synchronization](docs/vault-management.md)
+- [Native local folders, editors and attachment relinking](docs/native-files.md)
 - [Call-note scaffolds and periodic action/feedback ingestion](docs/note-ingestion.md)
 - [Recorded daily priorities, wrap-up and return windows](docs/daily-briefs.md)
 - [Live native account baselines and observed change history](docs/live-account-baselines.md)

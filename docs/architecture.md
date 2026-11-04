@@ -24,15 +24,21 @@ Browser React client             Thin sandboxed Electron client
 | --- | --- |
 | `apps/server` | Authentication, PostgreSQL, credentials, integrations, jobs and workflows |
 | `apps/web` | React presentation and authenticated HTTP/SSE client |
-| `apps/desktop` | Sandboxed browser shell and safe system-browser links |
+| `apps/desktop` | Sandboxed shell, safe links and explicitly selected scoped native file handles |
 | `packages/contracts` | Zod-validated API/domain contracts and independent playbooks |
 | `tests` | Synthetic Node, PostgreSQL, browser and desktop fixtures |
 
-The web client never imports server services. The Electron process has no
-business-data preload or filesystem bridge. Its renderer has Node integration
-off, context isolation and sandboxing on, and no webviews/native permission
-grants. API responses use no-store caching, and the server applies a restrictive
-content-security policy. Markdown is rendered without executable HTML.
+The web client never imports server services. Electron has a narrow typed native
+preload, not database, command or arbitrary filesystem access. Explicit native
+pickers grant opaque origin/session/user/workspace-bound file permissions.
+Main-frame and real server-session checks gate file reads, non-overwriting
+mirrors and fixed default-editor actions. Native local paths never become server
+Vault roots; reviewed imports retain the HTTP version/ownership boundaries.
+The renderer keeps Node integration off, context isolation/sandboxing on and
+no webview/native web-permission grants. SSO pages/subframes cannot use the
+bridge. See [native files](native-files.md).
+API responses use no-store caching and a restrictive content-security policy.
+Markdown is rendered without executable HTML.
 
 Appearance is a non-sensitive, client-local preference. A small same-origin
 classic script applies the saved/system theme before React starts; runtime

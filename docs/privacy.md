@@ -14,8 +14,12 @@ access. Logical deletion is not forensic erasure from journals or backups.
 Credential values use server AES-256-GCM with a separate master key and
 workspace/user/configuration/slot binding. Clients receive availability, not
 saved values. Ordinary users cannot select arbitrary server environment
-variables. The desktop has no business database or privileged business-data
-IPC, but its Chromium profile still holds normal login/browser state.
+variables. The desktop has no business database or arbitrary privileged
+business-data IPC. Its typed native bridge permits only explicit selected local
+file operations, bound to the actual authenticated user/workspace/session and
+configured main-frame origin. Local paths are not uploaded or treated as server
+roots. Reviewed imports share their exact text; exports remain user-managed
+local copies. The Chromium profile still holds normal login/browser state.
 
 Shared customer, call, manual demo, Vault, RFI, release and event records are visible to
 authorized workspace members. Career records, conversations, integration

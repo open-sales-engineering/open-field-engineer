@@ -3,6 +3,7 @@ import type {
   AppState, AuthSession, FieldClient, JobSummary, Result, RunEvent, RunRequest,
 } from '@ofe/contracts';
 import { appErrorSchema, appStateSchema, authSessionSchema, discoveredToolSchema, jobSummarySchema, runEventSchema } from '@ofe/contracts/runtime';
+import {forgetNativeSession} from './desktop';
 
 export class HttpClient implements FieldClient {
   private session?: AuthSession;
@@ -17,6 +18,7 @@ export class HttpClient implements FieldClient {
     this.session = session;
     this.workspaceId = workspaceId;
     if (changed) {
+      forgetNativeSession();
       this.generation++;
       this.events?.close();
       this.events = undefined;
@@ -26,6 +28,7 @@ export class HttpClient implements FieldClient {
     }
   }
   clear() {
+    forgetNativeSession();
     this.generation++;
     this.events?.close(); this.events = undefined;
     this.session = undefined; this.workspaceId = ''; this.lastEvent = '0';

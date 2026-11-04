@@ -22,6 +22,7 @@ export * from './commercial-history.js';
 export * from './return-sources.js';
 export * from './source-planning.js';
 export * from './model-capabilities.js';
+export * from './desktop.js';
 import {callNoteTemplateSchema,defaultCallNoteTemplate} from './notes.js';
 
 const id = z.uuid();
@@ -154,6 +155,7 @@ export const transcriptInputSchema=z.object({
   content:z.string().min(1).max(250_000),
   sourceType:z.enum(['manual','upload','mcp']),
   sourceRef:z.string().max(1000).optional(),
+  expectedCallUpdatedAt:z.iso.datetime().optional(),
 }).strict();
 export const transcriptSchema=z.object({
   id:z.uuid(),callId:z.uuid(),accountId:z.uuid(),content:z.string(),sourceType:z.string(),sourceRef:z.string().optional(),contentHash:z.string(),createdAt:z.string(),

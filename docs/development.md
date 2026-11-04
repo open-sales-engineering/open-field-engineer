@@ -74,6 +74,7 @@ evidence with:
 ```sh
 npm run build
 OFE_CAPTURE_UI_GALLERY=1 npm run test:browser -- tests/browser/ui-gallery.spec.ts --workers=1
+OFE_CAPTURE_NATIVE_GALLERY=1 npm run test:desktop -- tests/desktop/native-files.spec.ts
 node scripts/build-coverage-report.mjs
 ```
 
@@ -85,6 +86,13 @@ and produces a PDF and full-size screenshot ZIP in the ignored
 `artifacts/functionality-coverage/` folder. An optional first argument selects a
 different output folder. Update the inventory when behavior changes; do not
 hand-edit generated totals.
+
+The native capture appends three actual hidden desktop views to the matching
+web snapshot. Its native picker/editor are synthetic fixtures; real filesystem,
+cookie-session, scope, source-version and HTTP import behavior remains active.
+Run both captures at the same committed application snapshot before building
+the combined evidence. Ordinary desktop tests never write gallery artifacts or
+control the user's existing apps.
 
 ## Database changes
 

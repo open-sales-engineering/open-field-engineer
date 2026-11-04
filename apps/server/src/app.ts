@@ -443,6 +443,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('post','/api/v1/calendars/actions/:id/reconciliations',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).reconcile(idSchema.parse(request.params.id),z.object({outcome:z.enum(['observed-completed','observed-absent'])}).strict().parse(request.body).outcome)));
   route('post','/api/v1/calendars/actions/:id/confirmations',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).confirm(idSchema.parse(request.params.id))));
   route('get','/api/v1/calls/:id/transcripts',async(request,response)=>json(response,await new CallService(await repository(request)).transcripts(idSchema.parse(request.params.id))));
+  route('get','/api/v1/calls/:id',async(request,response)=>json(response,await new CallService(await repository(request)).call(idSchema.parse(request.params.id))));
   route('get','/api/v1/gong',async(request,response)=>json(response,await new GongService(await repository(request)).list()));
   route('get','/api/v1/generation-sources',async(request,response)=>json(response,await new GenerationService(await repository(request)).catalog()));
   route('get','/api/v1/preparation-policies',async(request,response)=>json(response,await new PreparationService(await repository(request),jobs).list()));

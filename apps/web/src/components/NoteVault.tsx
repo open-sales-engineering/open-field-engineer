@@ -6,7 +6,9 @@ import type {AppState} from '@ofe/contracts';
 import {client} from '../api';
 import {Modal} from './Modal';
 import {Markdown} from './Markdown';
+import {nativeDesktop} from '../desktop';
 const NoteIngestion=lazy(()=>import('./NoteIngestion'));
+const NativeVault=lazy(()=>import('./NativeVault'));
 
 type Document=z.infer<typeof documentSchema>;
 export default function NoteVault({state,onOpenLink,onChange}:{state:AppState;onOpenLink(url:string):void;onChange(state:AppState):void}){
@@ -42,9 +44,11 @@ export default function NoteVault({state,onOpenLink,onChange}:{state:AppState;on
   function download(document:Document){const url=URL.createObjectURL(new Blob([document.content],{type:'text/markdown'}));const link=window.document.createElement('a');link.href=url;link.download=document.path.split('/').at(-1)??'document.md';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   const visible=documents.filter(document=>showArchived||!document.archived);
   const selected=visible.find((row)=>row.id===selectedId)??visible[0];
+  const native=nativeDesktop();
   return<div className="settings-stack"><section className="privacy-strip"><div><strong>Workspace Note Vault</strong><p>Markdown files live in this workspace's authorized server folder. PostgreSQL holds the saved version; external edits are synced explicitly, and conflicting versions are never silently overwritten.</p></div></section>
     <div className="section-tools"><label className="search-label"><span className="sr-only">Search vault</span><input type="search" value={search} onChange={(event)=>setSearch(event.target.value)} placeholder="Search title, path or content..."/></label><div className="inline"><button className="button secondary" type="button" disabled={busy||state.role==='viewer'} onClick={()=>{void sync();}}>Sync Markdown folder</button><button className="button" type="button" disabled={state.role==='viewer'} onClick={()=>setEditor({})}>Add Markdown document</button></div></div>
     {error&&<p className="form-error" role="alert">{error}</p>}
+    {native&&<Suspense fallback={<p role="status">Loading native Markdown controls...</p>}><NativeVault key={`${state.workspaceId}:${selected?.id??'new'}:${selected?.version??0}`} native={native} state={state} selected={selected} onSaved={(document,warning)=>{setDocuments(current=>[document,...current.filter(item=>item.id!==document.id)]);setSelectedId(document.id);setError(warning??'');}}/></Suspense>}
     <Suspense fallback={<p role="status">Loading source-note ingestion...</p>}><NoteIngestion key={state.workspaceId} state={state} selected={selected} onChange={onChange}/></Suspense>
     <div className="section-tools"><label className="check-label"><input type="checkbox" checked={showArchived} onChange={event=>setShowArchived(event.target.checked)}/>Include archived notes</label><button type="button" className="button secondary" disabled={busy||state.role==='viewer'} onClick={()=>{void toggleBackground();}}>{background?'Pause background vault scan':'Enable background vault scan'}</button>{selected&&<div className="row-actions"><button type="button" className="text-button" disabled={busy||state.role==='viewer'} onClick={()=>{void archive(selected);}}>{selected.archived?'Restore archived note':'Archive processed note'}</button><button type="button" className="text-button" disabled={busy||state.role==='viewer'} onClick={()=>setLinking(selected)}>Manage call document links</button><button type="button" className="text-button" disabled={busy||state.role==='viewer'} onClick={()=>setDeleting(selected)}>Delete saved document</button></div>}</div>
     <div className="draft-grid"><section className="panel draft-list">{visible.filter((row)=>`${row.title}\n${row.path}\n${row.content}`.toLowerCase().includes(search.toLowerCase())).map((row)=><button className={`draft-row ${selected?.id===row.id?'selected':''}`} key={row.id} type="button" onClick={()=>setSelectedId(row.id)}><span><strong>{row.title}</strong><small>{row.path} / {row.projection}{row.archived?' / Archived':''}</small></span></button>)}</section>

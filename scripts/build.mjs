@@ -9,6 +9,6 @@ await build({
   bundle: true, platform: 'node', format: 'esm', packages: 'external', target: 'node26', sourcemap: true,
 });
 await build({
-  entryPoints: ['apps/desktop/src/main.ts'], outfile: 'apps/desktop/dist/main.cjs',
+  entryPoints: {main:'apps/desktop/src/main.ts',preload:'apps/desktop/src/preload.ts'}, outdir: 'apps/desktop/dist',outExtension:{'.js':'.cjs'},
   bundle: true, platform: 'node', format: 'cjs', external: ['electron'], target: 'node26', sourcemap: true,
 });
