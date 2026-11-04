@@ -4,7 +4,7 @@ import {z} from 'zod';
 import {accountSchema,engagementSchema,engagementKindSchema,type RunRequest,type RunEvent} from '@ofe/contracts';
 import {calendarEventSchema,meetingInventorySchema,normalizeCustomerName} from '@ofe/contracts/domain';
 import {WorkspaceRepository} from './repository.js';
-import {CalendarService} from './calendars.js';
+import {CalendarService,calendarMeetingKey} from './calendars.js';
 import {CatalogService} from './catalog.js';
 import {matchCustomers} from './discovery.js';
 import {requireWrite} from './database.js';
@@ -45,7 +45,7 @@ export class MeetingService{
         const matches=matchCustomers(workspace.accounts,{title:event.title,participants:external});
         const domains=[...new Set(external.map(email=>email.toLowerCase().split('@')[1]!))];
         const unknownDomains=domains.filter(domain=>!publicMail.has(domain)&&!workspace.accounts.some(account=>account.emailDomains?.includes(domain)));
-        const sourceKey=hash({identity:event.meetingIdentity??`${connection.provider}:${event.sourceId}`,start:event.start});
+        const sourceKey=calendarMeetingKey(event,connection.provider);
         const imported=await this.repository.transaction(async client=>(await client.query('SELECT 1 FROM call_source_links WHERE workspace_id=$1 AND source_key=$2',[this.repository.principal.workspaceId,sourceKey])).rowCount!==0);
         const kind=engagementKindSchema.options.find(kind=>new RegExp(`\\b${kind}\\b`,'i').test(event.title))??'discovery';
         rows.push({event,sourceKey,selfEmail,matches,unknownDomains,topics:topics.filter(topic=>event.title.toLowerCase().includes(String(topic.data.name).toLowerCase())).map(topic=>String(topic.data.name)),imported,kind});

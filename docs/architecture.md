@@ -144,6 +144,15 @@ not implicitly reused. Source incarnations, saved facts and original credentials
 guard publication and later proposal application. See
 [generation sources](generation-sources.md).
 
+Opt-in proactive preparation policies bind one customer/model and explicit native
+calendars. Fresh owner/meeting/time/customer proof admits only existing reviewed
+upcoming calls into deduplicated one-shot preparation tasks. Each admission is
+claimed by one immutable job; policy edits/removal cancel old children. Native
+meeting data, model credentials, current records and policy/authorization
+generations are rechecked before a real linked Vault briefing can publish.
+Existing prep is never automatically replaced. See
+[proactive preparation](proactive-preparation.md).
+
 Provider/MCP/calendar credentials use context-bound AES-256-GCM. The 32-byte
 server master key is not stored in PostgreSQL or sent to the client. AAD binds
 ciphertext to workspace, user, configuration and credential slot. Arbitrary

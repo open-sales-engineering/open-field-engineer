@@ -1,10 +1,11 @@
-import {useEffect,useState,type FormEvent} from 'react';
+import {lazy,Suspense,useEffect,useState,type FormEvent} from 'react';
 import {z} from 'zod';
 import {engagementKindSchema,type AppState} from '@ofe/contracts';
 import {meetingInventorySchema} from '@ofe/contracts/domain';
 import {jobSummarySchema,appStateSchema} from '@ofe/contracts/runtime';
 import {client} from '../api';
 import {Modal} from './Modal';
+const ProactivePreparation=lazy(()=>import('./ProactivePreparation'));
 
 type Inventory=z.infer<typeof meetingInventorySchema>;
 export default function CallInventory({state,onChange}:{state:AppState;onChange(state:AppState):void}){
@@ -30,6 +31,7 @@ export default function CallInventory({state,onChange}:{state:AppState;onChange(
     {error&&<p role="alert" className="form-error">{error}</p>}{message&&<p role="status">{message}</p>}
     <div className="section-tools"><label>Inventory week starts<input type="date" value={start} onChange={event=>setStart(event.target.value)}/></label><label>Inventory timezone<input value={timezone} onChange={event=>setTimezone(event.target.value)} maxLength={100}/></label><button type="button" className="button" disabled={busy||state.role==='viewer'} onClick={()=>{void discover();}}>Discover calendar meetings</button><button type="button" className="button secondary" disabled={busy} onClick={()=>{void reload();}}>Reload meeting previews</button></div>
     {inventories.map(inventory=><details key={inventory.id} open><summary>Week {inventory.start} / {inventory.timezone} / {inventory.rows.length} observed customer meetings</summary>{inventory.rows.map(row=><div className="career-row" key={row.sourceKey}><div><strong>{row.event.title}</strong><p className="help">{row.event.start} / Participants: {row.event.participants.join(', ')} / {row.matches.length} observed customer matches</p></div><button type="button" className="button secondary" disabled={busy||row.imported||state.role==='viewer'} onClick={()=>{setReview({inventory,row});setCustomer(row.matches.length===1?row.matches[0]!:'');}}>{row.imported?'Imported':'Review meeting import'}</button></div>)}</details>)}
+    <Suspense fallback={<p role="status">Loading proactive preparation...</p>}><ProactivePreparation key={state.workspaceId} state={state} onChange={onChange}/></Suspense>
     {review&&<Modal title="Review calendar meeting import" onClose={()=>setReview(undefined)} busy={busy} wide><form className="form-stack" onSubmit={event=>{void importMeeting(event);}}>
       <h3>{review.row.event.title}</h3><p>{review.row.event.start} to {review.row.event.end}</p><p className="help">Original source participants: {review.row.event.participants.join(', ')}. Local calendar corrections do not rewrite imported source history.</p>{error&&<p role="alert" className="form-error">{error}</p>}
       <label>Reviewed customer<select required value={customer} onChange={event=>setCustomer(event.target.value)}><option value="">Choose an observed customer</option>{review.row.matches.map(id=><option key={id} value={id}>{state.workspace.accounts.find(account=>account.id===id)?.name??'Unavailable customer'}</option>)}{review.row.unknownDomains.length>0&&<option value="new">Create a reviewed customer from an observed domain</option>}</select></label>

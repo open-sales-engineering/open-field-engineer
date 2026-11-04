@@ -9,6 +9,9 @@ import {NativeAuthorizationService,nativeOAuthConfiguration} from './native-oaut
 
 type Provider='google'|'outlook';
 const sourceHash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+export function calendarMeetingKey(event:{meetingIdentity?:string;sourceId:string;start:string},provider:'google'|'outlook'){
+  return sourceHash({identity:event.meetingIdentity??`${provider}:${event.sourceId}`,start:event.start});
+}
 export function normalizeCalendarEvent(raw:unknown,provider:Provider,timezone:string){
   const row=z.record(z.string(),z.unknown()).parse(raw);
   const from=z.record(z.string(),z.unknown()).parse(row.start),to=z.record(z.string(),z.unknown()).parse(row.end);

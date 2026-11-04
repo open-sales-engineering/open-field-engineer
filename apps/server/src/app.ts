@@ -60,6 +60,7 @@ import {SourceAdmissionService} from './source-admission.js';
 import {GongService} from './gong.js';
 import {IncidentService} from './incidents.js';
 import {GenerationService} from './generation.js';
+import {PreparationService} from './preparation.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -439,6 +440,9 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('get','/api/v1/calls/:id/transcripts',async(request,response)=>json(response,await new CallService(await repository(request)).transcripts(idSchema.parse(request.params.id))));
   route('get','/api/v1/gong',async(request,response)=>json(response,await new GongService(await repository(request)).list()));
   route('get','/api/v1/generation-sources',async(request,response)=>json(response,await new GenerationService(await repository(request)).catalog()));
+  route('get','/api/v1/preparation-policies',async(request,response)=>json(response,await new PreparationService(await repository(request),jobs).list()));
+  route('post','/api/v1/preparation-policies',async(request,response)=>json(response,await new PreparationService(await repository(request,true),jobs).save(request.body),201));
+  route('delete','/api/v1/preparation-policies/:id',async(request,response)=>json(response,await new PreparationService(await repository(request,true),jobs).remove(idSchema.parse(request.params.id),request.body)));
   route('post','/api/v1/incident-sources',async(request,response)=>json(response,await new IncidentService(await repository(request,true)).save(request.body),201));
   route('delete','/api/v1/incident-sources/:id',async(request,response)=>json(response,await new IncidentService(await repository(request,true)).remove(idSchema.parse(request.params.id),request.body)));
   route('post','/api/v1/gong/sources',async(request,response)=>{

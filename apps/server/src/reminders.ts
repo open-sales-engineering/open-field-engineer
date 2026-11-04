@@ -157,7 +157,7 @@ export class ScheduleService{
     }catch(error){
       const noEvidence=error instanceof OperationError&&error.code==='OFE_CAREER_EVIDENCE'&&request.workflow==='weekly-impact'&&request.career?.catchUp===true;
       const capacity=error instanceof OperationError&&error.code==='OFE_JOB_LIMIT';
-      await this.repository.transaction((client)=>client.query('UPDATE task_schedules SET last_error=$4,pending_request=NULL,is_enabled=CASE WHEN $5 THEN false ELSE is_enabled END,next_run_at=now()+make_interval(mins=>CASE WHEN $6 THEN 1 ELSE interval_minutes END) WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,appError(error).message,noEvidence||Boolean(request.sourceBatch&&!capacity),capacity]));
+      await this.repository.transaction((client)=>client.query('UPDATE task_schedules SET last_error=$4,pending_request=NULL,is_enabled=CASE WHEN $5 THEN false ELSE is_enabled END,next_run_at=now()+make_interval(mins=>CASE WHEN $6 THEN 1 ELSE interval_minutes END) WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,appError(error).message,noEvidence||Boolean((request.sourceBatch||request.prepAdmission||request.prepScout)&&!capacity),capacity]));
       throw error;
     }
   }
