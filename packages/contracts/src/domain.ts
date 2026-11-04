@@ -243,6 +243,7 @@ const fieldEventFields=z.object({
   id:id.optional(),title,kind:z.enum(['conference','onsite','workshop','executive-briefing','webinar','other']),
   start:z.iso.date(),end:z.iso.date(),location:z.string().max(500),accountIds:z.array(id).max(100),attendees:z.number().int().min(0).max(1_000_000),
   notes:text,outcomes:text,expectedVersion:z.number().int().positive().optional(),
+  impact:z.enum(['low','medium','high','unspecified']).optional(),sentiment:z.enum(['positive','neutral','negative','mixed','unrecorded']).optional(),
 }).strict();
 export const fieldEventInputSchema=fieldEventFields.refine((value)=>value.start<=value.end,'The event end must not precede its start.');
 export const fieldEventSchema=fieldEventFields.omit({expectedVersion:true}).required({id:true}).extend({version:z.number().int().positive(),updatedAt:z.string()});
@@ -253,4 +254,7 @@ export const analyticsSchema=z.object({
   followups:z.array(z.object({status:z.string(),count:z.number().int().nonnegative()})),
   feedback:z.array(z.object({type:z.string(),count:z.number().int().nonnegative()})),
   coverage:z.string(),
+  charts:z.object({topics:z.array(z.object({key:z.string(),label:z.string(),count:z.number().int().nonnegative()})),territories:z.array(z.object({key:z.string(),label:z.string(),count:z.number().int().nonnegative()})),competitors:z.array(z.object({key:z.string(),label:z.string(),count:z.number().int().nonnegative()})),sources:z.array(z.object({key:z.string(),label:z.string(),count:z.number().int().nonnegative()}))}).optional(),
+  deltas:z.object({previousStart:z.string(),previousEnd:z.string(),calls:z.number().int(),callMinutes:z.number(),events:z.number().int()}).optional(),
+  rag:z.enum(['unknown','green','amber','red']).optional(),insight:z.string().optional(),
 });
