@@ -102,4 +102,15 @@ describe('repository-pinned native responsibilities and feedback checks',()=>{
     const renewed=await client.request('/api/v1/github-work/sources','POST',{id:seed.source.id,connectorId:seed.connectorId,expectedVersion:seed.source.version,nativeReadsConfirmed:true,settings:seed.source.settings});expect(renewed.status).toBe(201);
     expect((await(await client.request('/api/v1/schedules')).json()).value.every((row:{name:string;enabled:boolean})=>row.name!=='Native responsibility schedule'||!row.enabled)).toBe(true);
   });
+  it('rejects a deleted/recreated source target even when its numeric version is reused',async()=>{
+    const separate=await seedGitHubWork(client,fixture,{reminders:false}),count=fixture.api.requests.length,id=randomUUID();fixture.api.setDelay(600);
+    expect((await client.request('/api/v1/jobs','POST',{runId:id,threadId:id,prompt:'Keep the original immutable native target.',connectorIds:[],workflow:'github-work',githubWork:{sourceId:separate.source.id,expectedVersion:1}})).status).toBe(202);
+    await expect.poll(()=>fixture.api.requests.length).toBeGreaterThan(count);
+    expect((await client.request(`/api/v1/github-work/sources/${separate.source.id}`,'DELETE',{expectedVersion:1})).status).toBe(200);
+    const repository=await testRepository(server,client),config=(await repository.getConnector(separate.connectorId))!;
+    await repository.saveConfig('connector',{...config,repository:'other-synthetic-owner/different-repository'});
+    expect((await client.request('/api/v1/github-work/sources','POST',{id:separate.source.id,connectorId:separate.connectorId,expectedVersion:0,nativeReadsConfirmed:true,settings:separate.source.settings})).status).toBe(201);
+    await expect.poll(async()=>(await(await client.request(`/api/v1/jobs/${id}`)).json()).value.status).toBe('failed');fixture.api.setDelay(0);
+    expect((await(await client.request(`/api/v1/jobs/${id}`)).json()).value.error.code).toBe('OFE_GITHUB_STALE');expect((await items()).some((row:{sourceId:string})=>row.sourceId===separate.source.id)).toBe(false);
+  });
 });

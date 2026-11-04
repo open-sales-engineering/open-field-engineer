@@ -161,7 +161,7 @@ export async function openExternalTools(
   try {
     for (const [index, config] of configs.entries()) {
       signal.throwIfAborted();
-      if(config.kind!=='mcp'&&config.kind!=='issues'&&config.kind!=='api')throw new OperationError('OFE_CONNECTOR_KIND','Native calendar connections are available only through dedicated calendar workflows.',403);
+      if(config.kind!=='mcp'&&config.kind!=='issues'&&config.kind!=='api')throw new OperationError('OFE_CONNECTOR_KIND','Native calendar, mailbox and chat OAuth sources are available only through their dedicated workflows, not generic model tools.',403);
       if (!config.enabled) throw new OperationError('OFE_CONNECTOR_DISABLED', 'A selected connector is disabled. Enable it in Settings or remove it from this run.');
       if(config.kind==='api'){
         const native=await apiTools(config,credentials);

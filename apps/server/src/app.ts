@@ -55,6 +55,7 @@ import {PortabilityService} from './portability.js';
 import {CareerEvidenceService} from './career-evidence.js';
 import {NoteIngestionService} from './note-ingestion.js';
 import {GitHubWorkService} from './github-work.js';
+import {ChatSourceService} from './chats.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -117,6 +118,13 @@ export async function createApplication(config: ServerConfig, database = new Dat
     const current=await repo.transaction(async client=>(await client.query('SELECT request FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[repo.principal.workspaceId,repo.principal.user.id,id])).rows[0]);
     if(current&&current.request.mailbox?.connectionId!==id)throw new OperationError('OFE_MAILBOX_SCHEDULE','This native source schedule identity belongs to another workflow.',409);
     return new ScheduleService(repo,jobs).save({id,name:`Native mailbox: ${connection.label}`,intervalMinutes:connection.settings.intervalMinutes,startDelayMinutes:0,enabled:true,request:{runId:randomUUID(),threadId:randomUUID(),prompt:'Scan the explicitly authorized native self mailbox under its saved bounded source policy. Never send mail.',connectorIds:[],workflow:'mailbox-scan',mailbox:{connectionId:id,expectedVersion:connection.version}}});
+  }
+  async function chatSchedule(repo:WorkspaceRepository,id:string){
+    const connection=await new ChatSourceService(repo).connection(id);
+    if(!connection.settings.automatic||!connection.connected)throw new OperationError('OFE_CHAT_SCHEDULE','Explicitly enable automatic native reads and connect this chat source before scheduling it.',409);
+    const current=await repo.transaction(async client=>(await client.query('SELECT request FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[repo.principal.workspaceId,repo.principal.user.id,id])).rows[0]);
+    if(current&&current.request.chatSource?.connectionId!==id)throw new OperationError('OFE_CHAT_SCHEDULE','The native chat schedule identity belongs to another workflow.',409);
+    return new ScheduleService(repo,jobs).save({id,name:`Native chat: ${connection.label}`,intervalMinutes:connection.settings.intervalMinutes,startDelayMinutes:0,enabled:true,request:{runId:randomUUID(),threadId:randomUUID(),prompt:'Acquire bounded original self-recipient chat requests under the explicit native source policy. Never send messages.',connectorIds:[],workflow:'chat-scan',chatSource:{connectionId:id,sourceGeneration:connection.incarnation,expectedVersion:connection.version}}});
   }
   function json<T>(response: Response, value: T, status = 200) { return response.status(status).json({ ok: true, value } satisfies Result<T>); }
   function route(method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, handler: (request: Request, response: Response) => Promise<unknown>) {
@@ -319,6 +327,38 @@ export async function createApplication(config: ServerConfig, database = new Dat
   });
   route('get','/api/v1/calendars/connections',async(request,response)=>json(response,await new CalendarService(await repository(request)).list()));
   route('get','/api/v1/mailboxes',async(request,response)=>json(response,await new MailboxService(await repository(request)).list()));
+  route('get','/api/v1/chat-sources',async(request,response)=>json(response,await new ChatSourceService(await repository(request)).list()));
+  route('post','/api/v1/chat-sources',async(request,response)=>{
+    const repo=await repository(request,true),result=await new ChatSourceService(repo).create(request.body);
+    const connection=result.connections.find(connection=>connection.id===result.createdConnectionId);
+    if(connection?.connected&&connection.settings.automatic)await chatSchedule(repo,connection.id);
+    return json(response,result,201);
+  });
+  route('put','/api/v1/chat-sources/:id/settings',async(request,response)=>{
+    const repo=await repository(request,true),id=idSchema.parse(request.params.id);jobs.invalidate(repo,'connector',id);
+    const result=await new ChatSourceService(repo).settings(id,request.body),connection=result.connections.find(connection=>connection.id===id);
+    if(connection?.connected&&connection.settings.automatic)await chatSchedule(repo,id);return json(response,result);
+  });
+  route('post','/api/v1/chat-sources/:id/schedules',async(request,response)=>json(response,await chatSchedule(await repository(request,true),idSchema.parse(request.params.id)),201));
+  route('post','/api/v1/chat-sources/:id/disconnections',async(request,response)=>{const repo=await repository(request,true),id=idSchema.parse(request.params.id);jobs.invalidate(repo,'connector',id);return json(response,await new ChatSourceService(repo).disconnect(id));});
+  route('delete','/api/v1/chat-sources/:id',async(request,response)=>{const repo=await repository(request,true),id=idSchema.parse(request.params.id);jobs.invalidate(repo,'connector',id);return json(response,await new ChatSourceService(repo).remove(id,request.body));});
+  route('post','/api/v1/chat-sources/messages/:id/reviews',async(request,response)=>json(response,await new ChatSourceService(await repository(request,true)).review(idSchema.parse(request.params.id),request.body)));
+  route('post','/api/v1/chat-sources/:id/authorizations',async(request,response)=>{
+    const session=await mutationSession(request),repo=await repository(request,true),id=idSchema.parse(request.params.id),source=new ChatSourceService(repo);
+    if((await source.connection(id)).provider!=='teams')throw new OperationError('OFE_CHAT_AUTH','Slack uses its explicitly selected private API credential, not Microsoft OAuth.',409);
+    jobs.invalidate(repo,'connector',id);const result=await source.authorization().authorize(id,session.hash);
+    response.cookie(oauthCookie,result.browserToken,{...cookieOptions,maxAge:600_000});return json(response,{url:result.url});
+  });
+  route('get','/api/v1/chat-sources/oauth/callback',async(request,response)=>{
+    const session=await authenticated(request),input=z.object({state:z.string().min(32).max(200),code:z.string().min(1).max(4096)}).parse(request.query),browser=cookies(request)[oauthCookie];
+    if(!browser)throw new OperationError('OFE_CHAT_STATE','The native Teams browser state expired. Reconnect its source.');
+    const rows=await database.pool.query("DELETE FROM oauth_states WHERE state_hash=$1 AND browser_hash=$2 AND purpose='chat' AND user_id=$3 AND expires_at>now() RETURNING *",[tokenHash(input.state),tokenHash(browser),session.user.id]);
+    if(!rows.rowCount)throw new OperationError('OFE_CHAT_STATE','Native chat state expired or was already consumed.');
+    const saved=z.object({workspace_id:z.uuid(),owner_id:z.uuid(),encrypted_payload:z.string()}).parse(rows.rows[0]),principal=await auth.principal(session,saved.workspace_id),repo=new WorkspaceRepository(database,principal,secrets,config),source=new ChatSourceService(repo);
+    await source.authorization().callback(saved.owner_id,input.state,saved.encrypted_payload,new URL(request.originalUrl,config.publicOrigin),session.hash);
+    if((await source.connection(saved.owner_id)).settings.automatic)await chatSchedule(repo,saved.owner_id);
+    response.clearCookie(oauthCookie,cookieOptions);return response.redirect(303,`${config.publicOrigin}/?view=discovery&chat=connected`);
+  });
   route('post','/api/v1/mailboxes',async(request,response)=>json(response,await new MailboxService(await repository(request,true)).create(request.body),201));
   route('put','/api/v1/mailboxes/:id/settings',async(request,response)=>{
     const repo=await repository(request,true),id=idSchema.parse(request.params.id);jobs.invalidate(repo,'connector',id);

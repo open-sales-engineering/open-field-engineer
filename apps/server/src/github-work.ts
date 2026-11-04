@@ -71,9 +71,11 @@ export class GitHubWorkService{
     if(!request.githubWork||request.accountId)throw new OperationError('OFE_GITHUB_SCOPE','Choose an owner-private native GitHub work source, not a customer override.');
     return this.repository.transaction(client=>this.contextWith(client,request.githubWork!));
   }
+  private binding(context:Context){return hash({config:context.configHash,credential:context.credentialHash,target:context.target,source:context.source.id,version:context.source.version,settings:context.source.settings,repository:context.source.repository});}
   private async live(context:Context,jobId?:string){
     await this.repository.transaction(async client=>{
-      await this.contextWith(client,context.input);
+      const current=await this.contextWith(client,context.input);
+      if(this.binding(current)!==this.binding(context))throw new OperationError('OFE_GITHUB_STALE','The original native source binding changed or was recreated. No stale read was admitted.',409);
       if(jobId&&!(await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND status='running' AND cancellation_requested=false AND lease_expires_at>now() FOR SHARE",[...this.scope(),jobId])).rowCount)throw new OperationError('OFE_CANCELLED','The native GitHub task is no longer active.',409);
     });
   }
@@ -162,7 +164,8 @@ export class GitHubWorkService{
     const warnings:string[]=[],work=await this.collectWork(context,self,read,warnings),checks=await this.collectFeedback(context,read,warnings),last=actorSchema.parse(await read('/user'));
     if(last.id!==self.id||last.login.toLowerCase()!==self.login.toLowerCase())throw new OperationError('OFE_GITHUB_IDENTITY','The native credential actor changed during source acquisition. Nothing was committed.',409);
     await this.repository.transaction(async client=>{
-      await this.contextWith(client,context.input);signal.throwIfAborted();
+      const current=await this.contextWith(client,context.input);signal.throwIfAborted();
+      if(this.binding(current)!==this.binding(context))throw new OperationError('OFE_GITHUB_STALE','The original native source binding changed before commit.',409);
       const job=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND status='running' AND cancellation_requested=false AND lease_expires_at>now() FOR UPDATE",[...this.scope(),request.runId]);
       if(!job.rowCount)throw new OperationError('OFE_CANCELLED','Native responsibility acquisition was cancelled.',409);
       for(const item of work){

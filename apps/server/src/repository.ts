@@ -248,7 +248,9 @@ export class WorkspaceRepository {
     return this.transaction(async (client) => Boolean((await client.query('SELECT 1 FROM credentials WHERE workspace_id=$1 AND user_id=$2 AND owner_id=$3 AND slot=$4', [this.principal.workspaceId, this.principal.user.id, id, slot])).rowCount));
   }
   async saveConfig(kind: 'provider' | 'connector', config: ProviderConfig | ConnectorConfig, key?: string | null, clientSecret?: string): Promise<void> {
-    await this.transaction(async (client) => {
+    await this.transaction(client=>this.saveConfigWith(client,kind,config,key,clientSecret),true);
+  }
+  async saveConfigWith(client:PoolClient,kind:'provider'|'connector',config:ProviderConfig|ConnectorConfig,key?:string|null,clientSecret?:string):Promise<void>{
       const previous = await client.query('SELECT kind,body FROM configurations WHERE workspace_id=$1 AND user_id=$2 AND id=$3 FOR UPDATE', [this.principal.workspaceId, this.principal.user.id, config.id]);
       if (previous.rowCount && previous.rows[0]?.kind !== kind) throw new OperationError('OFE_CONFLICT', 'This identifier belongs to another configuration type.', 409);
       const previousConfig=previous.rowCount?(kind==='connector'?connectorConfigSchema.parse(previous.rows[0]?.body):providerConfigSchema.parse(previous.rows[0]?.body)):undefined;
@@ -263,10 +265,10 @@ export class WorkspaceRepository {
       }
       await this.saveSecretWith(client, config.id, 'api-key', key);
       await this.saveSecretWith(client, config.id, 'oauth-client-secret', clientSecret);
-    }, true);
   }
   async removeConfig(id: string) {
     await this.transaction(async (client) => {
+      await client.query("UPDATE task_schedules SET is_enabled=false,pending_request=NULL,last_error='The source connection was removed. Review this schedule before explicitly restoring admission.' WHERE workspace_id=$1 AND user_id=$2 AND (request->'connectorIds' ? $3::text OR request->'chatSource'->>'connectionId'=$3::text OR request->'mailbox'->>'connectionId'=$3::text)",[this.principal.workspaceId,this.principal.user.id,id]);
       const result = await client.query('DELETE FROM configurations WHERE workspace_id=$1 AND user_id=$2 AND id=$3', [this.principal.workspaceId, this.principal.user.id, id]);
       if (!result.rowCount) throw new OperationError('OFE_NOT_FOUND', 'Configuration not found.', 404);
     }, true);

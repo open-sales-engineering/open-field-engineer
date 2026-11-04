@@ -109,6 +109,14 @@ confirmations prove recipient/body/owner and an unsent provider draft. No send
 operation exists. These domain OAuth grants do not expose credentials or blanket
 authority to generic API/MCP/model tools. See [native mailboxes](native-mailboxes.md).
 
+Native Slack/Teams request sources have separate explicit bounded read grants.
+Human/native self, original sender, conversation privacy/membership and actual
+workspace/tenant relationships gate private suggestions. Teams uses a separate
+read-only OAuth token domain. Quoted mentions and bot/forwarded-only text do not
+become customer requests. Shared private-source imports need additional human
+consent; retained native triage remains owner-private and outside general
+research/memory. See [native chat sources](native-chats.md).
+
 Owner-private native GitHub work policies separately authorize a fixed, bounded
 read grammar in one configured repository. Native actor/assignee/reviewer and
 commit-SHA proof back responsibility queues and optional tombstone-aware

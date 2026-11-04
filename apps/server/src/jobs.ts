@@ -30,6 +30,7 @@ import {AlternateCalendarService,AlternateCalendarRunner} from './alternate-cale
 import {CareerEvidenceService,CareerEvidenceRunner} from './career-evidence.js';
 import {NoteIngestionService,NoteIngestionRunner} from './note-ingestion.js';
 import {GitHubWorkService,GitHubWorkRunner} from './github-work.js';
+import {ChatSourceService,ChatSourceRunner} from './chats.js';
 
 const jobRowSchema = z.object({
   id: z.uuid(), kind: z.string(), status: jobStatusSchema,
@@ -90,7 +91,7 @@ export class JobService {
         if(existing?.purpose==='work')request.threadId=request.runId;
       }
     }
-    const direct=request.workflow==='crm-enrich'||request.workflow==='mcp-tool'||request.workflow==='zendesk-tickets'||request.workflow==='source-discover'||request.workflow==='meeting-inventory'||request.workflow==='release-refresh'||request.workflow==='vault-sync'||request.workflow==='daily-brief'||request.workflow==='native-source'||request.workflow==='native-action'||request.workflow==='mailbox-scan'||request.workflow==='week-analysis'||request.workflow==='calendar-alternate'||request.workflow==='career-gather'||request.workflow==='github-work';
+    const direct=request.workflow==='crm-enrich'||request.workflow==='mcp-tool'||request.workflow==='zendesk-tickets'||request.workflow==='source-discover'||request.workflow==='meeting-inventory'||request.workflow==='release-refresh'||request.workflow==='vault-sync'||request.workflow==='daily-brief'||request.workflow==='native-source'||request.workflow==='native-action'||request.workflow==='mailbox-scan'||request.workflow==='week-analysis'||request.workflow==='calendar-alternate'||request.workflow==='career-gather'||request.workflow==='github-work'||request.workflow==='chat-scan';
     if(request.playbookId==='cfp-suggestions'&&request.workflow!=='cfp-research')throw new OperationError('OFE_CFP_SCOPE','Start CFP research from the CFP suggestions workspace.',403);
     if(request.workflow==='cfp-research'){validateCfpRequest(request);request.playbookId='cfp-suggestions';}
     if(request.workflow==='career-chat'&&(request.accountId||request.connectorIds.length||request.playbookId))throw new OperationError('OFE_CAREER_SCOPE','Private Career chat must use a separate purpose, without customer scope, playbooks or external tools.',403);
@@ -106,6 +107,7 @@ export class JobService {
     else if(request.workflow==='github-work'){const context=await new GitHubWorkService(repository).prepare(request);request.connectorIds=[context.config.id];}
     else if(request.workflow==='daily-brief')await new DailyService(repository).validate(request);
     else if(request.workflow==='mailbox-scan')await new MailboxService(repository).validate(request);
+    else if(request.workflow==='chat-scan')await new ChatSourceService(repository).validate(request);
     else if(request.workflow==='week-analysis')await new CalendarAnalysisService(repository).validate(request);
     else if(request.workflow==='calendar-alternate'){const context=await new AlternateCalendarService(repository).prepare(request);request.connectorIds=[context.source.config.id];}
     else if(request.workflow==='native-source'){const context=await new NativeWorkflowService(repository).prepareSource(request);request.connectorIds=[context.config.id];}
@@ -200,6 +202,7 @@ export class JobService {
       case 'daily-brief':return new DailyRunner(new DailyService(repository),emit);
       case 'native-source':case 'native-action':return new NativeWorkflowRunner(new NativeWorkflowService(repository),request,emit,approve);
       case 'mailbox-scan':return new MailboxRunner(new MailboxService(repository),request,emit);
+      case 'chat-scan':return new ChatSourceRunner(new ChatSourceService(repository),request,emit);
       case 'week-analysis':return new CalendarAnalysisRunner(new CalendarAnalysisService(repository),emit);
       case 'calendar-alternate':return new AlternateCalendarRunner(new AlternateCalendarService(repository),request,emit,approve);
       default:return new FieldHarness(repository,new CredentialResolver(repository),emit,{approve});

@@ -6,11 +6,12 @@ import type {WorkspaceRepository} from './repository.js';
 import {opaqueToken,tokenHash} from './cryptography.js';
 import {OperationError} from './errors.js';
 
-type Domain='calendar'|'mailbox';
+type Domain='calendar'|'mailbox'|'chat';
 type Provider='google'|'outlook';
 const tokensSchema=z.object({access_token:z.string().min(1),refresh_token:z.string().min(1).optional(),expires_at:z.number().finite()});
 const connectionSchema=z.object({id:z.uuid(),provider:z.enum(['google','outlook']),label:z.string(),connected:z.boolean(),writeEnabled:z.boolean(),authorizationGeneration:z.number().int().nonnegative()});
 export function nativeOAuthConfiguration(config:ServerConfig,provider:Provider,domain:Domain,write=false){
+  if(domain==='chat'&&(provider!=='outlook'||write))throw new OperationError('OFE_CHAT_CONFIG','Native Teams chat uses separate read-only Microsoft scopes.',403);
   const id=provider==='google'?config.OFE_GOOGLE_CLIENT_ID:config.OFE_MICROSOFT_CLIENT_ID;
   const secret=provider==='google'?config.OFE_GOOGLE_CLIENT_SECRET:config.OFE_MICROSOFT_CLIENT_SECRET;
   if(!id||!secret)throw new OperationError(`OFE_${domain.toUpperCase()}_CONFIG`,`The server administrator must register and configure the ${provider==='google'?'Google':'Microsoft'} ${domain} OAuth client first.`,503);
@@ -21,7 +22,7 @@ export function nativeOAuthConfiguration(config:ServerConfig,provider:Provider,d
     token_endpoint_auth_methods_supported:['client_secret_post'],
   },id,secret);
   configuration.timeout=20;
-  const scope=domain==='calendar'?(provider==='google'
+  const scope=domain==='chat'?'offline_access User.Read Chat.Read':domain==='calendar'?(provider==='google'
     ?`https://www.googleapis.com/auth/calendar.readonly${write?' https://www.googleapis.com/auth/calendar.events':''}`
     :`offline_access User.Read ${write?'Calendars.ReadWrite':'Calendars.Read'}`):(provider==='google'
     ?`https://www.googleapis.com/auth/gmail.readonly${write?' https://www.googleapis.com/auth/gmail.compose':''}`
@@ -29,8 +30,8 @@ export function nativeOAuthConfiguration(config:ServerConfig,provider:Provider,d
   return{configuration,scope};
 }
 export class NativeAuthorizationService{
-  private readonly table:'calendar_connections'|'mailbox_connections';
-  constructor(readonly repository:WorkspaceRepository,readonly domain:Domain,readonly clearAuthorizedCache?:(client:PoolClient,id:string)=>Promise<void>){this.table=domain==='calendar'?'calendar_connections':'mailbox_connections';}
+  private readonly table:'calendar_connections'|'mailbox_connections'|'chat_connections';
+  constructor(readonly repository:WorkspaceRepository,readonly domain:Domain,readonly clearAuthorizedCache?:(client:PoolClient,id:string)=>Promise<void>){this.table=domain==='calendar'?'calendar_connections':domain==='mailbox'?'mailbox_connections':'chat_connections';}
   private scope(){return[this.repository.principal.workspaceId,this.repository.principal.user.id];}
   private error(code:string,message:string,status=409){return new OperationError(`OFE_${this.domain.toUpperCase()}_${code}`,message,status);}
   private async connectionWith(client:PoolClient,id:string,lock=false){
@@ -49,7 +50,7 @@ export class NativeAuthorizationService{
       await client.query('DELETE FROM oauth_states WHERE workspace_id=$1 AND user_id=$2 AND owner_id=$3 AND purpose=$4',[...this.scope(),id,this.domain]);
       await client.query("INSERT INTO oauth_states(state_hash,browser_hash,purpose,user_id,workspace_id,owner_id,encrypted_payload,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,now()+interval '10 minutes')",[hash,tokenHash(browser),this.domain,this.repository.principal.user.id,this.repository.principal.workspaceId,id,this.repository.secrets.encrypt(JSON.stringify({verifier,sessionHash,provider:connection.provider,writeEnabled:connection.writeEnabled,generation:generation.rows[0].authorization_generation}),`${this.domain}:${this.repository.principal.user.id}:${hash}`)]);
     });
-    const parameters:Record<string,string>={redirect_uri:`${this.repository.config.publicOrigin}/api/v1/${this.domain==='calendar'?'calendars':'mailboxes'}/oauth/callback`,response_type:'code',scope,state,code_challenge_method:'S256',code_challenge:await oauth.calculatePKCECodeChallenge(verifier)};
+    const parameters:Record<string,string>={redirect_uri:`${this.repository.config.publicOrigin}/api/v1/${this.domain==='calendar'?'calendars':this.domain==='mailbox'?'mailboxes':'chat-sources'}/oauth/callback`,response_type:'code',scope,state,code_challenge_method:'S256',code_challenge:await oauth.calculatePKCECodeChallenge(verifier)};
     if(connection.provider==='google'){parameters.access_type='offline';parameters.prompt='consent';}
     return{url:oauth.buildAuthorizationUrl(configuration,parameters).toString(),browserToken:browser};
   }

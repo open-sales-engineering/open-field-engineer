@@ -12,6 +12,7 @@ export * from './portability.js';
 export * from './career-evidence.js';
 export * from './notes.js';
 export * from './github-work.js';
+export * from './chats.js';
 import {callNoteTemplateSchema,defaultCallNoteTemplate} from './notes.js';
 
 const id = z.uuid();
