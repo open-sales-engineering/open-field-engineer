@@ -124,7 +124,7 @@ export class CareerService {
         if(existing.rowCount&&existing.rows[0]?.id!==mutation.id)throw new OperationError('OFE_CAREER_CONFLICT','An answer was already saved for this question. Reload its current version before saving.',409);
       }
       if(mutation.kind==='source'){
-        const source=careerFields.source.parse(data),previous=mutation.id?await this.getWith(client,mutation.id,'source',true):undefined;
+        const source=careerFields.source.parse(data),previous=mutation.id&&mutation.expectedVersion!==undefined?await this.getWith(client,mutation.id,'source',true):undefined;
         const provenance=previous?careerFields.source.parse(previous.data).provenance:undefined;
         if(source.provenance&&!provenance)throw new OperationError('OFE_CAREER_PROVENANCE','Native evidence provenance is attached only by a reviewed source import, never ordinary edits.',403);
         if(provenance&&previous){
@@ -139,7 +139,7 @@ export class CareerService {
       }
       if(mutation.kind==='brag'){
         const brag=careerFields.brag.parse(data);
-        if(mutation.id){const previous=await this.getWith(client,mutation.id,'brag',true);if(previous.data.sourceType===brag.sourceType&&previous.data.sourceId===brag.sourceId&&previous.data.sourceDetached){Object.assign(data,{sourceDetached:true});}}
+        if(mutation.id&&mutation.expectedVersion!==undefined){const previous=await this.getWith(client,mutation.id,'brag',true);if(previous.data.sourceType===brag.sourceType&&previous.data.sourceId===brag.sourceId&&previous.data.sourceDetached){Object.assign(data,{sourceDetached:true});}}
         const tombstone=await client.query('SELECT 1 FROM career_tombstones WHERE workspace_id=$1 AND user_id=$2 AND source_type=$3 AND source_id=$4',[this.repository.principal.workspaceId,this.repository.principal.user.id,brag.sourceType,brag.sourceId]);
         if(tombstone.rowCount)throw new OperationError('OFE_CAREER_FORGOTTEN','This source was removed from the Brag ledger and will not be recreated.',409);
       }

@@ -8,6 +8,17 @@ describe('owner-private original Career source detachment',()=>{
   let server:Awaited<ReturnType<typeof testServer>>,client:TestClient;
   beforeEach(async()=>{server=await testServer();client=new TestClient(server.origin);await client.login();});
   afterEach(async()=>{await server.close();});
+  it('creates manual source/impact records with explicit IDs while existing IDs still require versions',async()=>{
+    for(const[kind,data]of[
+      ['source',{title:'Synthetic explicitly identified source',content:'Owner-supplied synthetic source evidence.',sourceType:'manual',url:''}],
+      ['brag',{title:'Synthetic explicitly identified impact',description:'Owner-reviewed synthetic manual impact.',date:'2026-03-16',sourceType:'manual',sourceId:randomUUID(),evidenceUrl:'',evidenceLabel:'Synthetic manual record'}],
+    ]as const){
+      const id=randomUUID();expect((await client.request('/api/v1/career/records','POST',{id,kind,data})).status).toBe(201);
+      expect((await client.request('/api/v1/career/records','POST',{id,kind,data})).status).toBe(409);
+      expect((await client.request('/api/v1/career/records','POST',{id,kind,data,expectedVersion:1})).status).toBe(201);
+      expect((await(await client.request('/api/v1/career')).json()).value.records.find((row:{id:string})=>row.id===id).version).toBe(2);
+    }
+  });
   it('detaches removed original evidence once, preserves manual goal points and refreshes the private ledger',async()=>{
     const accountId=randomUUID(),callId=randomUUID();
     await client.request('/api/v1/workspace/mutations','POST',{type:'save-account',id:accountId,name:'Synthetic source-detachment customer',industry:'',website:'',notes:''});
