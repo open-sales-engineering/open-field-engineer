@@ -51,6 +51,7 @@ function summary(row: unknown): JobSummary {
     error: value.error ?? undefined, approval: value.approval_decision==null?value.approval??undefined:undefined,result:value.result??undefined,
   };
 }
+function admissionBody(request:RunRequest):unknown{return JSON.parse(JSON.stringify({...request,runId:undefined,threadId:undefined}));}
 interface WorkflowRunner{
   run(request:RunRequest):Promise<unknown>;
   cancelAll():void;
@@ -152,6 +153,12 @@ export class JobService {
     const request=await this.validate(repository,input);
     await repository.transaction(async (client) => {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`${repository.principal.workspaceId}:${repository.principal.user.id}:jobs`]);
+      if(request.sourceBatch){
+        const entry=(await client.query('SELECT e.body,b.status FROM source_admission_entries e JOIN source_admission_batches b ON b.workspace_id=e.workspace_id AND b.user_id=e.user_id AND b.id=e.batch_id WHERE e.workspace_id=$1 AND e.user_id=$2 AND e.id=$3 AND b.id=$4 FOR SHARE OF b,e',[repository.principal.workspaceId,repository.principal.user.id,request.sourceBatch.entryId,request.sourceBatch.id])).rows[0];
+        if(!entry||entry.status!=='ready')throw new OperationError('OFE_SOURCE_BATCH_CANCELLED','The source batch is cancelled, blocked or no longer available. No source was admitted.',409);
+        const approved=runRequestSchema.parse(entry.body.request);
+        if(!isDeepStrictEqual(admissionBody(request),admissionBody(approved)))throw new OperationError('OFE_SOURCE_BATCH_SCOPE','The source task differs from its immutable batch admission. No substitute operation was admitted.',403);
+      }
       const existing=await client.query('SELECT request FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[repository.principal.workspaceId,repository.principal.user.id,request.runId]);
       if(existing.rowCount){
         if(!isDeepStrictEqual(existing.rows[0]?.request,JSON.parse(JSON.stringify(request))))throw new OperationError('OFE_JOB_CONFLICT','The task identifier is already in use.',409);

@@ -10,6 +10,7 @@ type State=z.infer<typeof discoveryStateSchema>;
 const defaultMapping={records:'records',id:'id',title:'title',content:'content',occurredAt:'occurredAt',end:'end',participants:'participants',requester:'requester',recipients:'recipients',actionable:'actionable',copied:'copied',url:'url',meetingId:'meetingId',commercial:'commercial',public:'public',private:'isPrivate',isDirect:'isDirect',isChannel:'isChannel',channelType:'channelType',owner:'owner',dependencies:'dependencies'};
 const Mailboxes=lazy(()=>import('./Mailboxes'));
 const NativeChats=lazy(()=>import('./NativeChats'));
+const SourceAdmission=lazy(()=>import('./SourceAdmission'));
 export default function SourceDiscovery({state,onChange}:{state:AppState;onChange(state:AppState):void}){
   const [data,setData]=useState<State>({profiles:[],candidates:[]});
   const [editing,setEditing]=useState<DiscoveryProfile|null>();
@@ -20,6 +21,7 @@ export default function SourceDiscovery({state,onChange}:{state:AppState;onChang
   const [customers,setCustomers]=useState<Record<string,string>>({});
   const [sameDay,setSameDay]=useState<Record<string,boolean>>({});
   const [releases,setReleases]=useState<z.infer<typeof releaseSchema>[]>([]);
+  const [sourceRefresh,setSourceRefresh]=useState(0);
   useEffect(()=>{let active=true;void client.request('/releases',z.object({releases:z.array(releaseSchema)})).then(result=>{if(!active)return;if(result.ok)setReleases(result.value.releases);else setError(result.error.message);});return()=>{active=false;};},[]);
   useEffect(()=>{let alive=true;void client.request('/discovery',discoveryStateSchema).then(result=>{if(!alive)return;if(result.ok)setData(result.value);else setError(result.error.message);});return()=>{alive=false;};},[]);
   async function save(event:FormEvent<HTMLFormElement>){
@@ -54,8 +56,9 @@ export default function SourceDiscovery({state,onChange}:{state:AppState;onChang
     if(result.ok){setData(result.value);const next=await client.load();if(next.ok)onChange(next.value);else setError(next.error.message);}else setError(result.error.message);
   }
   return <div className="settings-stack">
-    <Suspense fallback={<p role="status">Loading native mailbox sources...</p>}><Mailboxes state={state} onChange={onChange}/></Suspense>
-    <Suspense fallback={<p role="status">Loading native chat sources...</p>}><NativeChats key={state.workspaceId} state={state} onChange={onChange}/></Suspense>
+    <Suspense fallback={<p role="status">Loading multi-source admission...</p>}><SourceAdmission key={state.workspaceId} readonly={state.role==='viewer'} onRefresh={()=>{setSourceRefresh(current=>current+1);void reload();}}/></Suspense>
+    <Suspense fallback={<p role="status">Loading native mailbox sources...</p>}><Mailboxes key={`${state.workspaceId}:${sourceRefresh}`} state={state} onChange={onChange}/></Suspense>
+    <Suspense fallback={<p role="status">Loading native chat sources...</p>}><NativeChats key={`${state.workspaceId}:${sourceRefresh}`} state={state} onChange={onChange}/></Suspense>
     <section className="privacy-strip"><div><strong>Source-specific discovery, not generic research</strong><p>Original requester/participant evidence, exact customer matching, bounded windows and private reviewed suggestions. Mapped API/MCP reads require fresh exact approval; native sources use their separately granted bounded read policies. Applying a suggestion is a separate action.</p></div></section>
     <div className="section-tools"><label>Source purpose<select value={filter} onChange={event=>setFilter(event.target.value)}><option value="">All purposes</option>{discoveryPurposeSchema.options.map(value=><option key={value}>{value}</option>)}</select></label><label>Window start (UTC)<input type="date" value={start} onChange={event=>setStart(event.target.value)}/></label><label>Exclusive window end (UTC)<input type="date" value={end} onChange={event=>setEnd(event.target.value)}/></label><button type="button" className="button secondary" disabled={busy} onClick={()=>{void reload();}}>Reload suggestions</button><button type="button" className="button" disabled={busy||state.role==='viewer'} onClick={()=>{setConnectorId('');setEditing(null);}}>Add source profile</button></div>
     {error&&<p role="status" className="form-error">{error}</p>}

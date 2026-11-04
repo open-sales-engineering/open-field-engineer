@@ -56,6 +56,7 @@ import {CareerEvidenceService} from './career-evidence.js';
 import {NoteIngestionService} from './note-ingestion.js';
 import {GitHubWorkService} from './github-work.js';
 import {ChatSourceService} from './chats.js';
+import {SourceAdmissionService} from './source-admission.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   await database.assertRuntimeRole();
@@ -294,6 +295,10 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('post','/api/v1/reminders/:id/moves',async(request,response)=>json(response,await new ReminderService(await repository(request,true)).move(idSchema.parse(request.params.id),z.object({direction:z.enum(['up','down'])}).parse(request.body).direction)));
   route('delete','/api/v1/reminders/:id',async(request,response)=>json(response,await new ReminderService(await repository(request,true)).remove(idSchema.parse(request.params.id),z.object({expectedVersion:z.number().int().positive()}).parse(request.body).expectedVersion)));
   route('get','/api/v1/schedules',async(request,response)=>json(response,await new ScheduleService(await repository(request),jobs).list()));
+  route('get','/api/v1/source-admissions/catalog',async(request,response)=>json(response,await new SourceAdmissionService(await repository(request),jobs).catalog()));
+  route('get','/api/v1/source-admissions',async(request,response)=>json(response,await new SourceAdmissionService(await repository(request),jobs).list()));
+  route('post','/api/v1/source-admissions',async(request,response)=>json(response,await new SourceAdmissionService(await repository(request,true),jobs).enqueue(request.body),202));
+  route('post','/api/v1/source-admissions/:id/cancellations',async(request,response)=>json(response,await new SourceAdmissionService(await repository(request,true),jobs).cancel(idSchema.parse(request.params.id))));
   route('post','/api/v1/schedules',async(request,response)=>json(response,await new ScheduleService(await repository(request,true),jobs).save(request.body),201));
   route('post','/api/v1/schedules/:id/runs',async(request,response)=>json(response,await new ScheduleService(await repository(request,true),jobs).run(idSchema.parse(request.params.id),true),202));
   route('patch','/api/v1/schedules/:id',async(request,response)=>json(response,await new ScheduleService(await repository(request,true),jobs).enable(idSchema.parse(request.params.id),z.object({enabled:z.boolean()}).strict().parse(request.body).enabled)));

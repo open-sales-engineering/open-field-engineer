@@ -299,6 +299,7 @@ export const runRequestSchema = z.object({
   noteScan:noteScanRequestSchema.optional(),
   githubWork:githubWorkRequestSchema.optional(),
   chatSource:chatScanRequestSchema.optional(),
+  sourceBatch:z.object({id:idSchema,entryId:idSchema}).strict().optional(),
 });
 export type RunRequest = z.infer<typeof runRequestSchema>;
 

@@ -10,6 +10,7 @@ import {Temporal} from '@js-temporal/polyfill';
 import {analysisWeek} from './calendar-analysis.js';
 import type {PoolClient} from 'pg';
 
+const scheduleInputSchema=z.object({id:z.uuid().optional(),name:z.string().trim().min(1).max(200),intervalMinutes:z.number().int().min(15).max(10080),enabled:z.boolean(),request:runRequestSchema,runOnce:z.boolean().default(false),startDelayMinutes:z.number().int().min(0).max(10080).optional()}).strict();
 export class ReminderService{
   constructor(readonly repository:WorkspaceRepository){}
   async captureSourceWith(client:PoolClient,input:{sourceRef:string;title:string;description:string;priority:'urgent'|'high'|'medium'|'low';snoozedUntil?:string}){
@@ -94,10 +95,15 @@ export class ScheduleService{
     return this.repository.transaction(async(client)=>(await client.query('SELECT * FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 ORDER BY order_position,next_run_at,id',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows.map((row)=>scheduleSchema.parse({id:row.id,name:row.name,intervalMinutes:row.interval_minutes,enabled:row.is_enabled,nextRunAt:new Date(row.next_run_at).toISOString(),lastJobId:row.last_job_id??undefined,error:row.last_error??undefined,runOnce:row.run_once,position:row.order_position})));
   }
   async save(input:unknown){
-    const data=z.object({id:z.uuid().optional(),name:z.string().trim().min(1).max(200),intervalMinutes:z.number().int().min(15).max(10080),enabled:z.boolean(),request:runRequestSchema,runOnce:z.boolean().default(false),startDelayMinutes:z.number().int().min(0).max(10080).optional()}).strict().parse(input);
+    const data=scheduleInputSchema.parse(input);
     if(data.request.workflow==='mcp-tool'||data.request.workflow==='crm-enrich'||data.request.workflow==='zendesk-tickets'||data.request.workflow==='native-action'||data.request.workflow==='native-source')throw new OperationError('OFE_SCHEDULE_INTERACTIVE','Direct native actions, external tool, CRM and ticket lookups require interactive approval and cannot be scheduled.');
     const request=await this.jobs.validate(this.repository,data.request);
-    await this.repository.transaction(async client=>{
+    await this.repository.transaction(client=>this.saveWith(client,data,request));
+    return this.list();
+  }
+  async saveWith(client:PoolClient,input:unknown,request:RunRequest){
+      const data=scheduleInputSchema.parse(input);
+      if(['mcp-tool','crm-enrich','zendesk-tickets','native-action','native-source'].includes(request.workflow??''))throw new OperationError('OFE_SCHEDULE_INTERACTIVE','Direct external/native actions cannot be automatically scheduled.');
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`${this.repository.principal.workspaceId}:${this.repository.principal.user.id}:schedule-order`]);
       const id=data.id??randomUUID();
       const existing=await client.query('SELECT order_position FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id]);
@@ -108,8 +114,6 @@ export class ScheduleService{
       VALUES($1,$2,$3,$4,$5,$6,$7,now()+make_interval(mins=>$8),$9,$10)
       ON CONFLICT(workspace_id,user_id,id) DO UPDATE SET name=excluded.name,request=excluded.request,interval_minutes=excluded.interval_minutes,is_enabled=excluded.is_enabled,run_once=excluded.run_once,next_run_at=CASE WHEN excluded.is_enabled AND NOT task_schedules.is_enabled THEN excluded.next_run_at ELSE task_schedules.next_run_at END,pending_request=CASE WHEN excluded.is_enabled THEN task_schedules.pending_request ELSE NULL END,updated_at=now()
     `,[this.repository.principal.workspaceId,this.repository.principal.user.id,id,data.name,request,data.intervalMinutes,data.enabled,data.startDelayMinutes??data.intervalMinutes,data.runOnce,position]);
-    });
-    return this.list();
   }
   async run(id:string,manual=false){
     let blockedMessage:string|undefined;
@@ -152,7 +156,8 @@ export class ScheduleService{
       return job;
     }catch(error){
       const noEvidence=error instanceof OperationError&&error.code==='OFE_CAREER_EVIDENCE'&&request.workflow==='weekly-impact'&&request.career?.catchUp===true;
-      await this.repository.transaction((client)=>client.query('UPDATE task_schedules SET last_error=$4,pending_request=NULL,is_enabled=CASE WHEN $5 THEN false ELSE is_enabled END,next_run_at=now()+make_interval(mins=>interval_minutes) WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,appError(error).message,noEvidence]));
+      const capacity=error instanceof OperationError&&error.code==='OFE_JOB_LIMIT';
+      await this.repository.transaction((client)=>client.query('UPDATE task_schedules SET last_error=$4,pending_request=NULL,is_enabled=CASE WHEN $5 THEN false ELSE is_enabled END,next_run_at=now()+make_interval(mins=>CASE WHEN $6 THEN 1 ELSE interval_minutes END) WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,appError(error).message,noEvidence||Boolean(request.sourceBatch&&!capacity),capacity]));
       throw error;
     }
   }

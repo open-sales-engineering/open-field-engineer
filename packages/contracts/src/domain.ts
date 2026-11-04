@@ -13,6 +13,7 @@ export * from './career-evidence.js';
 export * from './notes.js';
 export * from './github-work.js';
 export * from './chats.js';
+export * from './source-admission.js';
 import {callNoteTemplateSchema,defaultCallNoteTemplate} from './notes.js';
 
 const id = z.uuid();
