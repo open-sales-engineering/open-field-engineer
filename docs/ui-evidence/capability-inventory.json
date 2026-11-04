@@ -2,7 +2,7 @@
   "title": "Open Field Engineer functionality coverage",
   "referenceVersion": "0.0.12",
   "applicationVersion": "0.2.0",
-  "applicationCommit": "5bb1cce85b955f9c848e3c0fc7d33af20c037a9f",
+  "applicationCommit": "e0f7462a3f6255df41dd18476493d44596378f4a",
   "assignmentExcluded": ["UX-02"],
   "baseline": {
     "applicationCommit": "f72ce9700e3c9dfe896966aaca386f302663ae0d",
@@ -95,8 +95,8 @@
     {
       "id": "DAY",
       "name": "Daily priorities, wrap-up and return briefs",
-      "code": ["apps/server/src/daily.ts", "apps/server/src/reminders.ts", "apps/server/src/mailboxes.ts", "apps/server/src/github-work.ts", "apps/web/src/components/GitHubWork.tsx", "apps/web/src/components/DailyBriefs.tsx"],
-      "screens": ["daily-priorities", "daily-scheduling", "reminders", "schedules", "native-github-queue", "native-github-policy"],
+      "code": ["apps/server/src/daily.ts", "apps/server/src/reminders.ts", "apps/server/src/mailboxes.ts", "apps/server/src/chats.ts", "apps/server/src/private-triage.ts", "apps/server/src/github-work.ts", "apps/web/src/components/GitHubWork.tsx", "apps/web/src/components/DailyBriefs.tsx"],
+      "screens": ["daily-priorities", "daily-scheduling", "reminders", "schedules", "native-github-queue", "native-github-policy", "private-native-triage"],
       "items": [
         ["01", "Deterministic morning call-preparation/follow-up priorities", "full", "Dedicated deterministic scoring of recorded upcoming unprepared calls, overdue/undrafted follow-ups and unsnoozed private reminders."],
         ["02", "Explanations, user overrides and historical morning snapshots", "full", "Owner-private saved daily runs, per-item reasons, explicit score overrides and historical export preserve the reviewed snapshot."],
@@ -105,14 +105,14 @@
         ["05", "Weekday, leave and missed-run recovery rules for daily workflows", "full", "Timezone/due-hour admission skips weekends, explicit leave, cached native day-off events and saved kind/day runs; missed intervals coalesce."],
         ["06", "Return-from-leave brief with release/follow-up/source sections", "partial", "Dedicated private return-window history, cached release/follow-up sections and opt-in native mailbox triage exist. Complete live multi-source acquisition remains incomplete."],
         ["07", "Baseline/window account-change review and ranked numeric highlights", "partial", "Private recorded account snapshots and ranked comparable revenue/currency deltas are implemented. Missing currencies remain unknown; live warehouse/history acquisition is not implemented."],
-        ["08", "Private-message triage with copy-safe bounded summaries", "partial", "Opt-in native mailbox admission rejects forwarded/quote-only/automated material and supplies at most 15 owner-private authored excerpts. Dedicated chat/DM acquisition and complete cross-source coordination remain absent."]
+        ["08", "Private-message triage with copy-safe bounded summaries", "full", "Opt-in native Slack/Teams and mailbox sources prove original sender/self and privacy context. Exact local-date cache windows merge up to 100 candidates into 15 owner-private sender/text groups with 1,000-character Unicode-safe excerpts, copy/repeat observation counts and current native authorization checks; no general/customer-context crossover."]
       ]
     },
     {
       "id": "FUP",
       "name": "Customer follow-ups",
-      "code": ["apps/server/src/calls.ts", "apps/server/src/writing.ts", "apps/server/src/mailboxes.ts", "apps/server/src/mailbox-drafts.ts", "apps/server/src/note-ingestion.ts", "apps/web/src/components/NoteIngestion.tsx", "apps/web/src/components/TranscriptOutputs.tsx", "apps/web/src/components/MailboxDraftControls.tsx", "apps/server/src/memory.ts"],
-      "screens": ["follow-ups", "follow-up-evidence", "follow-up-review", "native-inbox-review", "native-mailbox-policy", "native-mailbox-draft-confirmation", "native-mailbox-draft-history", "note-ingestion", "note-template"],
+      "code": ["apps/server/src/calls.ts", "apps/server/src/writing.ts", "apps/server/src/mailboxes.ts", "apps/server/src/mailbox-drafts.ts", "apps/server/src/chats.ts", "apps/web/src/components/NativeChats.tsx", "apps/server/src/note-ingestion.ts", "apps/web/src/components/NoteIngestion.tsx", "apps/web/src/components/TranscriptOutputs.tsx", "apps/web/src/components/MailboxDraftControls.tsx", "apps/server/src/memory.ts"],
+      "screens": ["follow-ups", "follow-up-evidence", "follow-up-review", "native-inbox-review", "native-mailbox-policy", "native-mailbox-draft-confirmation", "native-mailbox-draft-history", "note-ingestion", "note-template", "native-chat-sources", "native-chat-private-policy", "native-chat-private-share"],
       "items": [
         ["01", "Grounded follow-up extraction from call evidence", "full", "Exact current-transcript quotations are required before storing generated items."],
         ["02", "Pending/sent/replied lifecycle", "full", "Manual state records actions; it does not send communications."],
@@ -126,7 +126,7 @@
         ["10", "Dedicated remote call-intelligence enrichment", "missing", "Generic connectors do not implement verified account/participant discovery."],
         ["11", "Create a reviewed mailbox draft without sending", "full", "Native Gmail/Outlook owner OAuth, current customer-domain recipients, reviewed body/source versions, one-use exact confirmations and native unsent-draft proof. Unique markers and read-only reconciliation handle uncertainty; no send operation exists."],
         ["12", "Automatic actionable-inbox discovery", "full", "Explicit native self-inbox read grants and bounded automatic schedules, original sender/self-recipient/customer-domain admission, MIME/copy/automation guards, source dedup and reviewed follow-up import without fabricated calls."],
-        ["13", "Automatic chat-request follow-up discovery", "partial", "Reviewed mapped chat sources enforce original requester, explicit self recipient, customer domain and copy/actionability guards. A dedicated native automatic chat scan is not yet implemented."],
+        ["13", "Automatic chat-request follow-up discovery", "full", "Dedicated scheduled Slack human-user and Teams read-only OAuth collectors verify original sender/self-recipient, conversation/member/privacy evidence and exact customer domains. Rich quote/forward/bot guards, durable source receipts, source-incarnation checks and extra private-to-shared consent precede reviewed Pending follow-ups; no fictional calls or sends."],
         ["14", "Automatic note-folder action-item scanning", "full", "Persisted bounded vault ingestion scans changed projected notes with exactly one completed same-customer call. Exact quotes, captured versions/hashes, per-workflow receipts, partial diagnostics and cancellation guards produce Pending drafts without invented transcripts or sends."],
         ["15", "Automatic reply detection", "full", "Separately opt-in native detection requires an owner-reviewed manually Sent follow-up, later same-thread original customer sender and self recipient. Processed, forwarded and automated messages cannot change status."],
         ["16", "Configurable generated call-note scaffold", "full", "Owner-private validated Markdown template editor, safe literal placeholders and atomic rendered document/call attachment feed real external-edit synchronization and periodic ingestion. Untouched scaffolds cannot become customer request evidence."]
@@ -317,16 +317,16 @@
     {
       "id": "REM",
       "name": "Personal reminders and scheduling",
-      "code": ["apps/server/src/reminders.ts", "apps/server/src/discovery.ts", "apps/server/src/mailboxes.ts", "apps/server/src/github-work.ts", "apps/web/src/components/Reminders.tsx", "apps/web/src/components/GitHubWork.tsx"],
-      "screens": ["reminders", "reminder-editor", "schedules", "schedule-editor", "source-discovery", "source-profile", "native-github-queue", "native-github-policy"],
+      "code": ["apps/server/src/reminders.ts", "apps/server/src/discovery.ts", "apps/server/src/mailboxes.ts", "apps/server/src/chats.ts", "apps/server/src/source-admission.ts", "apps/server/src/github-work.ts", "apps/web/src/components/Reminders.tsx", "apps/web/src/components/GitHubWork.tsx", "apps/web/src/components/NativeChats.tsx", "apps/web/src/components/SourceAdmission.tsx"],
+      "screens": ["reminders", "reminder-editor", "schedules", "schedule-editor", "source-discovery", "source-profile", "native-github-queue", "native-github-policy", "native-chat-sources", "source-admission", "source-admission-history"],
       "items": [
         ["01", "Separate private prioritized work queue", "full", "Distinct from customer follow-ups and shared next steps."],
         ["02", "Due dates, complete/dismiss/reopen and snooze", "full", "Persisted manual lifecycle and urgency."],
         ["03", "Explicit ordering inside priority buckets", "full", "Server-owned move actions and stable positions."],
         ["04", "Deletion/source tombstones", "full", "Source identities remain suppressed after ordinary deletion."],
-        ["05", "Automatic message-source reminder discovery", "partial", "Native mailbox schedules and copy-safe original-source review create private reminders; mapped chat sources also have requester guards. Dedicated native automatic chat/Teams discovery remains incomplete."],
+        ["05", "Automatic message-source reminder discovery", "full", "Native Slack/Teams and mailbox read policies and schedules produce owner-private original-request suggestions. Actual self/membership and workspace/tenant proof, private-access/copy guards, bounded diagnostics, retention and deletion/receipt suppression precede explicit private reminder review."],
         ["06", "Automatic issue/PR work discovery", "full", "Explicit fixed native repository read grants and durable schedules acquire proved current self responsibilities/reviews and commit-bound CI. Optional private reminders preserve tombstones/decisions; absent search hits are not closure, and older checks rotate fairly within bounds."],
-        ["07", "Reviewable source suggestions with partial-source diagnostics", "partial", "Dedicated source suggestions and native mailbox per-message/page partial diagnostics are implemented. A complete multi-source reminder admission coordinator remains incomplete."],
+        ["07", "Reviewable source suggestions with partial-source diagnostics", "full", "Dedicated owner-private native/mail/issue/mapped-profile batches persist atomic ordered one-shot admissions, explicit partial opt-in, exact per-child API/MCP approvals, idempotency/live-source dedup, capacity handling and per-source upstream diagnostics. Durable cancellation gates prevent queued/direct replay while preserving prior verified results and review requirements."],
         ["08", "Bulk completed/reset operations", "full", "Explicit complete-all, clear-completed and reset, retaining source suppression unless recapture is separately confirmed."],
         ["09", "Configurable application heartbeat timeline", "full", "Private persisted workflow ordering, initial delay, one-shot mode, interval controls and coalesced stable admission identities."],
         ["10", "Missed-run admission recovery and deduplication", "full", "Server schedules coalesce missed intervals and use persisted admission identities."]

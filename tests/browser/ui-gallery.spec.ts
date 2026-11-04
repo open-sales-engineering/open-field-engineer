@@ -11,6 +11,7 @@ import {nativeFixture,seedNativeConnections} from '../support/native';
 import {mailboxFixture,seedMailbox} from '../support/mailbox';
 import {githubWorkFixture,seedGitHubWork} from '../support/github-work';
 import {invitationFixture,seedInvitation} from '../support/calendar-responses';
+import {slackChatFixture,seedSlackSource,teamsChatFixture,seedTeamsSource} from '../support/chat';
 
 const test=base.extend({
   backend:async({browserName},use)=>{
@@ -308,6 +309,23 @@ test('captures every app destination and significant workflow/configuration surf
     await page.goto('about:blank');
     await client.request('/api/v1/private-imports','POST',{confirmOwnedData:true,file:{format:'ofe-legacy-memory',schemaVersion:1,entries:[{content:'Use concise synthetic evidence-backed professional reflections.',kind:'preference',purposeHint:'career',label:'Synthetic private legacy preference'}]}});
     await page.goto(backend.origin);await go('memory');await page.getByText(/^Private import .*version 1/).click();await capture('legacy-memory-review','Owner-private legacy quarantine and explicit Career/Work scope review, not automatic recall','memory',panel('Private legacy memory quarantine and history'));
+    await page.goto('about:blank');
+    const slack=await slackChatFixture(),teams=teamsChatFixture();
+    try{
+      const slackSource=await seedSlackSource(client,slack,{allowPrivate:true,conversationIds:[slack.publicId,slack.privateId],maxConversations:2,privateTriage:true}),teamsSource=await seedTeamsSource(backend,client,teams,{privateTriage:true});
+      const batchId=randomUUID();expect((await client.request('/api/v1/source-admissions','POST',{id:batchId,sources:[{kind:'chat',id:slackSource.source.id,version:slackSource.source.version,sourceGeneration:slackSource.source.incarnation},{kind:'chat',id:teamsSource.source.id,version:teamsSource.source.version,sourceGeneration:teamsSource.source.incarnation}],lookbackDays:7,continueOnError:false})).status).toBe(202);
+      await expect.poll(async()=>(await(await client.request('/api/v1/source-admissions')).json()).value.find((batch:{id:string})=>batch.id===batchId)?.status,{timeout:10_000}).toBe('completed');
+      await page.goto(backend.origin);await go('discovery');await expect(page.getByRole('heading',{name:'Synthetic native Slack requests',exact:true})).toBeVisible();
+      await capture('native-chat-sources','Original native Slack/Teams requester, recipient, conversation privacy and owner-private review','discovery',panel('Native private Slack and Teams sources'));
+      const slackCard=page.locator('article.panel').filter({has:page.getByRole('heading',{name:'Synthetic native Slack requests',exact:true})});await slackCard.getByRole('button',{name:'Edit native chat policy',exact:true}).click();
+      await capture('native-chat-private-policy','Separate private/direct read consent, native bounds, retention and automatic admission','discovery',dialog());await close();
+      await capture('native-chat-private-share','Additional explicit private-to-customer sharing consent, never automatic promotion of triage','discovery',page.locator('article.panel').filter({has:page.getByText('slack / direct / customer-request / pending',{exact:true})}));
+      await page.getByText('Multi-source reminder admission and diagnostics',{exact:true}).click();await capture('source-admission','Durable selected-source collection with unchanged native/MCP permissions and explicit partial policy','discovery',page.locator('details.panel').filter({has:page.getByText('Multi-source reminder admission and diagnostics',{exact:true})}));
+      await page.getByText(/^Source batch .*completed/).click();await capture('source-admission-history','Independent source jobs, immutable admission identities and per-source results without auto-accepting suggestions','discovery',page.locator('details.panel').filter({has:page.getByText('Multi-source reminder admission and diagnostics',{exact:true})}));
+      await page.goto('about:blank');await galleryJob(client,{workflow:'daily-brief',prompt:'Build a bounded owner-private native message return review.',daily:{kind:'return',timezone:'UTC',from:seed.today,through:seed.today,weekdaysOnly:false,dueHour:0,leave:[]}});
+      await page.goto(backend.origin);await go('daily');await expect(page.getByRole('heading',{name:'Private native message triage',exact:true})).toBeVisible();await capture('private-native-triage','Bounded native authored-message groups and source observations stay private to the return review','daily',panel('Private native message triage'));
+      await page.goto('about:blank');
+    }finally{teams.close();await slack.close();}
     for(const item of navigation)expect(items.some(capture=>capture.page===item.id),`Missing UI evidence for ${item.id}`).toBe(true);
     expect(errors).toEqual([]);
     expect(browserExternalRequests).toEqual([]);

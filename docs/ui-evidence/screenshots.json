@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-11-04T07:22:19.037Z",
+  "capturedAt": "2026-11-04T08:49:09.663Z",
   "synthetic": true,
   "liveExternalRequests": 0,
   "calendarTransport": "fixture-only",
@@ -947,6 +947,48 @@
       "title": "Owner-private legacy quarantine and explicit Career/Work scope review, not automatic recall",
       "page": "memory",
       "file": "135-legacy-memory-review.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-chat-sources",
+      "title": "Original native Slack/Teams requester, recipient, conversation privacy and owner-private review",
+      "page": "discovery",
+      "file": "136-native-chat-sources.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-chat-private-policy",
+      "title": "Separate private/direct read consent, native bounds, retention and automatic admission",
+      "page": "discovery",
+      "file": "137-native-chat-private-policy.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-chat-private-share",
+      "title": "Additional explicit private-to-customer sharing consent, never automatic promotion of triage",
+      "page": "discovery",
+      "file": "138-native-chat-private-share.png",
+      "kind": "panel"
+    },
+    {
+      "id": "source-admission",
+      "title": "Durable selected-source collection with unchanged native/MCP permissions and explicit partial policy",
+      "page": "discovery",
+      "file": "139-source-admission.png",
+      "kind": "panel"
+    },
+    {
+      "id": "source-admission-history",
+      "title": "Independent source jobs, immutable admission identities and per-source results without auto-accepting suggestions",
+      "page": "discovery",
+      "file": "140-source-admission-history.png",
+      "kind": "panel"
+    },
+    {
+      "id": "private-native-triage",
+      "title": "Bounded native authored-message groups and source observations stay private to the return review",
+      "page": "daily",
+      "file": "141-private-native-triage.png",
       "kind": "panel"
     }
   ]

@@ -1,29 +1,29 @@
 # Functionality coverage and UI evidence
 
-Open Field Engineer 0.2.0 / code snapshot `5bb1cce85b955f9c848e3c0fc7d33af20c037a9f`.
+Open Field Engineer 0.2.0 / code snapshot `e0f7462a3f6255df41dd18476493d44596378f4a`.
 Reference functional contract: local desktop reference 0.0.12, reviewed read-only.
 Generated 2026-11-04. This report is independently written in provider-neutral terms.
 
 ## Result
 
-**This is not 1:1 parity.** 164 full, 13 partial, 15 missing and 6 intentionally excluded capability bundles total **198** reference bundles. 14 independent enhancements are reported separately and do not inflate reference coverage.
+**This is not 1:1 parity.** 168 full, 9 partial, 15 missing and 6 intentionally excluded capability bundles total **198** reference bundles. 14 independent enhancements are reported separately and do not inflate reference coverage.
 
-The implementation assignment excludes **UX-02 (dashboard widget/layout customization)** in addition to the six organization-specific exclusions. Of the original 118 in-scope partial/missing bundles, 91 are now full and 27 remain partial/missing. The matrix states those remaining differences explicitly; generic connectors, fixture-only tenancy and visible menus are not completion claims.
+The implementation assignment excludes **UX-02 (dashboard widget/layout customization)** in addition to the six organization-specific exclusions. Of the original 118 in-scope partial/missing bundles, 95 are now full and 23 remain partial/missing. The matrix states those remaining differences explicitly; generic connectors, fixture-only tenancy and visible menus are not completion claims.
 
 | Classification | Count |
 | --- | ---: |
-| Full equivalents | 164 |
-| Partial foundations | 13 |
+| Full equivalents | 168 |
+| Partial foundations | 9 |
 | Missing equivalents | 15 |
 | Intentionally excluded assumptions | 6 |
 | Reference inventory total | 198 |
 | In-scope reference bundles | 191 |
 | Outside this assignment, still classified in the reference inventory | 1 |
 | Original in-scope gap bundles | 118 |
-| Resolved original gap bundles | 91 |
-| Remaining original gap bundles | 27 |
+| Resolved original gap bundles | 95 |
+| Remaining original gap bundles | 23 |
 | New/extended capabilities, separate from the denominator | 14 |
-| Captured UI surfaces | 135 |
+| Captured UI surfaces | 141 |
 | App destinations represented | 24 |
 
 ## Method and evidence limits
@@ -34,7 +34,7 @@ Each row counts one independently reviewable user outcome or closely related con
 
 The reference inventory covers its documented feature families and visible feature registry. It is not a certification of the reference build or a mathematically exhaustive count of all source functions. Private source text, identifiers, prompts and assets are not included. The independent app was inspected directly, including gaps where backend support has no equivalent UI.
 
-All 135 PNGs come from a running production web build with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. There were zero uncaught page errors and zero live external tenant requests. Calendar responses are transport fixtures, not a live vendor sign-in. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
+All 141 PNGs come from a running production web build with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. There were zero uncaught page errors and zero live external tenant requests. Calendar responses are transport fixtures, not a live vendor sign-in. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
 
 ## Neutrality check
 
@@ -43,11 +43,10 @@ First-party tracked source, documentation and generated report text were checked
 ## Largest remaining gaps
 
 - Calls and transcripts: CALL-04 (Missing) Native editor launch and native attachment relinking; CALL-06 (Partial) Targeted transcript recovery for one selected meeting; CALL-07 (Missing) Unattended post-meeting transcript scout.
-- Daily priorities, wrap-up and return briefs: DAY-04 (Partial) End-of-day meeting wrap-up and missing-note backfill; DAY-06 (Partial) Return-from-leave brief with release/follow-up/source sections; DAY-07 (Partial) Baseline/window account-change review and ranked numeric highlights; DAY-08 (Partial) Private-message triage with copy-safe bounded summaries.
-- Customer follow-ups: FUP-08 (Partial) Combined saved and external context for drafting; FUP-09 (Missing) Automatic service-incident correlation; FUP-10 (Missing) Dedicated remote call-intelligence enrichment; FUP-13 (Partial) Automatic chat-request follow-up discovery.
+- Daily priorities, wrap-up and return briefs: DAY-04 (Partial) End-of-day meeting wrap-up and missing-note backfill; DAY-06 (Partial) Return-from-leave brief with release/follow-up/source sections; DAY-07 (Partial) Baseline/window account-change review and ranked numeric highlights.
+- Customer follow-ups: FUP-08 (Partial) Combined saved and external context for drafting; FUP-09 (Missing) Automatic service-incident correlation; FUP-10 (Missing) Dedicated remote call-intelligence enrichment.
 - Note Vault and call preparation: VLT-02 (Partial) Arbitrary local vault selection; VLT-07 (Missing) System/default/specialized note-editor launching; VLT-10 (Missing) Automatic external-source preparation enrichment; VLT-11 (Missing) Proactive calendar-driven preparation.
 - Research chat and model controls: CHAT-02 (Partial) Relevant-source planning across configured integrations; CHAT-08 (Partial) Model and reasoning selection in the composer.
-- Personal reminders and scheduling: REM-05 (Partial) Automatic message-source reminder discovery; REM-07 (Partial) Reviewable source suggestions with partial-source diagnostics.
 - Desktop, data protection and operations: OPS-03 (Partial) Runtime/log diagnostics and support actions; OPS-05 (Missing) Whole business-database encryption at rest; OPS-06 (Missing) Local passphrase change, hint and single-use recovery kit; OPS-07 (Missing) Automatic lock on OS lock/suspend; OPS-08 (Missing) Tray, close-to-tray and launch-at-login preferences; OPS-10 (Missing) Recovery/offline startup mode; OPS-11 (Missing) Whole-state encrypted backup and restore UI; OPS-12 (Missing) Safer in-app updates and signed installer lifecycle.
 
 ## Coverage by family
@@ -58,8 +57,8 @@ First-party tracked source, documentation and generated report text were checked
 | Customers, catalogs and fiscal scope | 12 | 0 | 0 | 0 | 12 |
 | CRM enrichment and commercial data | 10 | 0 | 0 | 0 | 10 |
 | Calls and transcripts | 8 | 1 | 2 | 0 | 11 |
-| Daily priorities, wrap-up and return briefs | 4 | 4 | 0 | 0 | 8 |
-| Customer follow-ups | 12 | 2 | 2 | 0 | 16 |
+| Daily priorities, wrap-up and return briefs | 5 | 3 | 0 | 0 | 8 |
+| Customer follow-ups | 13 | 1 | 2 | 0 | 16 |
 | Product feedback | 8 | 0 | 0 | 0 | 8 |
 | Release intelligence | 11 | 0 | 0 | 0 | 11 |
 | Work week and calendar actions | 13 | 0 | 0 | 0 | 13 |
@@ -70,7 +69,7 @@ First-party tracked source, documentation and generated report text were checked
 | Persistent memory | 11 | 0 | 0 | 0 | 11 |
 | Research chat and model controls | 11 | 2 | 0 | 0 | 13 |
 | Events and analytics | 8 | 0 | 0 | 0 | 8 |
-| Personal reminders and scheduling | 8 | 2 | 0 | 0 | 10 |
+| Personal reminders and scheduling | 10 | 0 | 0 | 0 | 10 |
 | Desktop, data protection and operations | 5 | 1 | 7 | 0 | 13 |
 | Deliberately omitted organization-specific assumptions | 0 | 0 | 0 | 6 | 6 |
 
@@ -162,9 +161,9 @@ UI evidence: [engagements](ui-evidence/screenshots/011-engagements.png), [call-e
 
 ## DAY: Daily priorities, wrap-up and return briefs
 
-Independent-app source evidence: `apps/server/src/daily.ts`, `apps/server/src/reminders.ts`, `apps/server/src/mailboxes.ts`, `apps/server/src/github-work.ts`, `apps/web/src/components/GitHubWork.tsx`, `apps/web/src/components/DailyBriefs.tsx`.
+Independent-app source evidence: `apps/server/src/daily.ts`, `apps/server/src/reminders.ts`, `apps/server/src/mailboxes.ts`, `apps/server/src/chats.ts`, `apps/server/src/private-triage.ts`, `apps/server/src/github-work.ts`, `apps/web/src/components/GitHubWork.tsx`, `apps/web/src/components/DailyBriefs.tsx`.
 
-UI evidence: [daily-priorities](ui-evidence/screenshots/106-daily-priorities.png), [daily-scheduling](ui-evidence/screenshots/107-daily-scheduling.png), [reminders](ui-evidence/screenshots/054-reminders.png), [schedules](ui-evidence/screenshots/056-schedules.png), [native-github-queue](ui-evidence/screenshots/122-native-github-queue.png), [native-github-policy](ui-evidence/screenshots/123-native-github-policy.png).
+UI evidence: [daily-priorities](ui-evidence/screenshots/106-daily-priorities.png), [daily-scheduling](ui-evidence/screenshots/107-daily-scheduling.png), [reminders](ui-evidence/screenshots/054-reminders.png), [schedules](ui-evidence/screenshots/056-schedules.png), [native-github-queue](ui-evidence/screenshots/122-native-github-queue.png), [native-github-policy](ui-evidence/screenshots/123-native-github-policy.png), [private-native-triage](ui-evidence/screenshots/141-private-native-triage.png).
 
 | ID | Reference capability | Status | Implementation and material difference |
 | --- | --- | --- | --- |
@@ -175,13 +174,13 @@ UI evidence: [daily-priorities](ui-evidence/screenshots/106-daily-priorities.png
 | DAY-05 | Weekday, leave and missed-run recovery rules for daily workflows | Full | Timezone/due-hour admission skips weekends, explicit leave, cached native day-off events and saved kind/day runs; missed intervals coalesce. |
 | DAY-06 | Return-from-leave brief with release/follow-up/source sections | Partial | Dedicated private return-window history, cached release/follow-up sections and opt-in native mailbox triage exist. Complete live multi-source acquisition remains incomplete. |
 | DAY-07 | Baseline/window account-change review and ranked numeric highlights | Partial | Private recorded account snapshots and ranked comparable revenue/currency deltas are implemented. Missing currencies remain unknown; live warehouse/history acquisition is not implemented. |
-| DAY-08 | Private-message triage with copy-safe bounded summaries | Partial | Opt-in native mailbox admission rejects forwarded/quote-only/automated material and supplies at most 15 owner-private authored excerpts. Dedicated chat/DM acquisition and complete cross-source coordination remain absent. |
+| DAY-08 | Private-message triage with copy-safe bounded summaries | Full | Opt-in native Slack/Teams and mailbox sources prove original sender/self and privacy context. Exact local-date cache windows merge up to 100 candidates into 15 owner-private sender/text groups with 1,000-character Unicode-safe excerpts, copy/repeat observation counts and current native authorization checks; no general/customer-context crossover. |
 
 ## FUP: Customer follow-ups
 
-Independent-app source evidence: `apps/server/src/calls.ts`, `apps/server/src/writing.ts`, `apps/server/src/mailboxes.ts`, `apps/server/src/mailbox-drafts.ts`, `apps/server/src/note-ingestion.ts`, `apps/web/src/components/NoteIngestion.tsx`, `apps/web/src/components/TranscriptOutputs.tsx`, `apps/web/src/components/MailboxDraftControls.tsx`, `apps/server/src/memory.ts`.
+Independent-app source evidence: `apps/server/src/calls.ts`, `apps/server/src/writing.ts`, `apps/server/src/mailboxes.ts`, `apps/server/src/mailbox-drafts.ts`, `apps/server/src/chats.ts`, `apps/web/src/components/NativeChats.tsx`, `apps/server/src/note-ingestion.ts`, `apps/web/src/components/NoteIngestion.tsx`, `apps/web/src/components/TranscriptOutputs.tsx`, `apps/web/src/components/MailboxDraftControls.tsx`, `apps/server/src/memory.ts`.
 
-UI evidence: [follow-ups](ui-evidence/screenshots/022-follow-ups.png), [follow-up-evidence](ui-evidence/screenshots/023-follow-up-evidence.png), [follow-up-review](ui-evidence/screenshots/024-follow-up-review.png), [native-inbox-review](ui-evidence/screenshots/118-native-inbox-review.png), [native-mailbox-policy](ui-evidence/screenshots/119-native-mailbox-policy.png), [native-mailbox-draft-confirmation](ui-evidence/screenshots/120-native-mailbox-draft-confirmation.png), [native-mailbox-draft-history](ui-evidence/screenshots/121-native-mailbox-draft-history.png), [note-ingestion](ui-evidence/screenshots/132-note-ingestion.png), [note-template](ui-evidence/screenshots/133-note-template.png).
+UI evidence: [follow-ups](ui-evidence/screenshots/022-follow-ups.png), [follow-up-evidence](ui-evidence/screenshots/023-follow-up-evidence.png), [follow-up-review](ui-evidence/screenshots/024-follow-up-review.png), [native-inbox-review](ui-evidence/screenshots/118-native-inbox-review.png), [native-mailbox-policy](ui-evidence/screenshots/119-native-mailbox-policy.png), [native-mailbox-draft-confirmation](ui-evidence/screenshots/120-native-mailbox-draft-confirmation.png), [native-mailbox-draft-history](ui-evidence/screenshots/121-native-mailbox-draft-history.png), [note-ingestion](ui-evidence/screenshots/132-note-ingestion.png), [note-template](ui-evidence/screenshots/133-note-template.png), [native-chat-sources](ui-evidence/screenshots/136-native-chat-sources.png), [native-chat-private-policy](ui-evidence/screenshots/137-native-chat-private-policy.png), [native-chat-private-share](ui-evidence/screenshots/138-native-chat-private-share.png).
 
 | ID | Reference capability | Status | Implementation and material difference |
 | --- | --- | --- | --- |
@@ -197,7 +196,7 @@ UI evidence: [follow-ups](ui-evidence/screenshots/022-follow-ups.png), [follow-u
 | FUP-10 | Dedicated remote call-intelligence enrichment | Missing | Generic connectors do not implement verified account/participant discovery. |
 | FUP-11 | Create a reviewed mailbox draft without sending | Full | Native Gmail/Outlook owner OAuth, current customer-domain recipients, reviewed body/source versions, one-use exact confirmations and native unsent-draft proof. Unique markers and read-only reconciliation handle uncertainty; no send operation exists. |
 | FUP-12 | Automatic actionable-inbox discovery | Full | Explicit native self-inbox read grants and bounded automatic schedules, original sender/self-recipient/customer-domain admission, MIME/copy/automation guards, source dedup and reviewed follow-up import without fabricated calls. |
-| FUP-13 | Automatic chat-request follow-up discovery | Partial | Reviewed mapped chat sources enforce original requester, explicit self recipient, customer domain and copy/actionability guards. A dedicated native automatic chat scan is not yet implemented. |
+| FUP-13 | Automatic chat-request follow-up discovery | Full | Dedicated scheduled Slack human-user and Teams read-only OAuth collectors verify original sender/self-recipient, conversation/member/privacy evidence and exact customer domains. Rich quote/forward/bot guards, durable source receipts, source-incarnation checks and extra private-to-shared consent precede reviewed Pending follow-ups; no fictional calls or sends. |
 | FUP-14 | Automatic note-folder action-item scanning | Full | Persisted bounded vault ingestion scans changed projected notes with exactly one completed same-customer call. Exact quotes, captured versions/hashes, per-workflow receipts, partial diagnostics and cancellation guards produce Pending drafts without invented transcripts or sends. |
 | FUP-15 | Automatic reply detection | Full | Separately opt-in native detection requires an owner-reviewed manually Sent follow-up, later same-thread original customer sender and self recipient. Processed, forwarded and automated messages cannot change status. |
 | FUP-16 | Configurable generated call-note scaffold | Full | Owner-private validated Markdown template editor, safe literal placeholders and atomic rendered document/call attachment feed real external-edit synchronization and periodic ingestion. Untouched scaffolds cannot become customer request evidence. |
@@ -396,9 +395,9 @@ UI evidence: [events](ui-evidence/screenshots/063-events.png), [event-editor](ui
 
 ## REM: Personal reminders and scheduling
 
-Independent-app source evidence: `apps/server/src/reminders.ts`, `apps/server/src/discovery.ts`, `apps/server/src/mailboxes.ts`, `apps/server/src/github-work.ts`, `apps/web/src/components/Reminders.tsx`, `apps/web/src/components/GitHubWork.tsx`.
+Independent-app source evidence: `apps/server/src/reminders.ts`, `apps/server/src/discovery.ts`, `apps/server/src/mailboxes.ts`, `apps/server/src/chats.ts`, `apps/server/src/source-admission.ts`, `apps/server/src/github-work.ts`, `apps/web/src/components/Reminders.tsx`, `apps/web/src/components/GitHubWork.tsx`, `apps/web/src/components/NativeChats.tsx`, `apps/web/src/components/SourceAdmission.tsx`.
 
-UI evidence: [reminders](ui-evidence/screenshots/054-reminders.png), [reminder-editor](ui-evidence/screenshots/055-reminder-editor.png), [schedules](ui-evidence/screenshots/056-schedules.png), [schedule-editor](ui-evidence/screenshots/057-schedule-editor.png), [source-discovery](ui-evidence/screenshots/104-source-discovery.png), [source-profile](ui-evidence/screenshots/105-source-profile.png), [native-github-queue](ui-evidence/screenshots/122-native-github-queue.png), [native-github-policy](ui-evidence/screenshots/123-native-github-policy.png).
+UI evidence: [reminders](ui-evidence/screenshots/054-reminders.png), [reminder-editor](ui-evidence/screenshots/055-reminder-editor.png), [schedules](ui-evidence/screenshots/056-schedules.png), [schedule-editor](ui-evidence/screenshots/057-schedule-editor.png), [source-discovery](ui-evidence/screenshots/104-source-discovery.png), [source-profile](ui-evidence/screenshots/105-source-profile.png), [native-github-queue](ui-evidence/screenshots/122-native-github-queue.png), [native-github-policy](ui-evidence/screenshots/123-native-github-policy.png), [native-chat-sources](ui-evidence/screenshots/136-native-chat-sources.png), [source-admission](ui-evidence/screenshots/139-source-admission.png), [source-admission-history](ui-evidence/screenshots/140-source-admission-history.png).
 
 | ID | Reference capability | Status | Implementation and material difference |
 | --- | --- | --- | --- |
@@ -406,9 +405,9 @@ UI evidence: [reminders](ui-evidence/screenshots/054-reminders.png), [reminder-e
 | REM-02 | Due dates, complete/dismiss/reopen and snooze | Full | Persisted manual lifecycle and urgency. |
 | REM-03 | Explicit ordering inside priority buckets | Full | Server-owned move actions and stable positions. |
 | REM-04 | Deletion/source tombstones | Full | Source identities remain suppressed after ordinary deletion. |
-| REM-05 | Automatic message-source reminder discovery | Partial | Native mailbox schedules and copy-safe original-source review create private reminders; mapped chat sources also have requester guards. Dedicated native automatic chat/Teams discovery remains incomplete. |
+| REM-05 | Automatic message-source reminder discovery | Full | Native Slack/Teams and mailbox read policies and schedules produce owner-private original-request suggestions. Actual self/membership and workspace/tenant proof, private-access/copy guards, bounded diagnostics, retention and deletion/receipt suppression precede explicit private reminder review. |
 | REM-06 | Automatic issue/PR work discovery | Full | Explicit fixed native repository read grants and durable schedules acquire proved current self responsibilities/reviews and commit-bound CI. Optional private reminders preserve tombstones/decisions; absent search hits are not closure, and older checks rotate fairly within bounds. |
-| REM-07 | Reviewable source suggestions with partial-source diagnostics | Partial | Dedicated source suggestions and native mailbox per-message/page partial diagnostics are implemented. A complete multi-source reminder admission coordinator remains incomplete. |
+| REM-07 | Reviewable source suggestions with partial-source diagnostics | Full | Dedicated owner-private native/mail/issue/mapped-profile batches persist atomic ordered one-shot admissions, explicit partial opt-in, exact per-child API/MCP approvals, idempotency/live-source dedup, capacity handling and per-source upstream diagnostics. Durable cancellation gates prevent queued/direct replay while preserving prior verified results and review requirements. |
 | REM-08 | Bulk completed/reset operations | Full | Explicit complete-all, clear-completed and reset, retaining source suppression unless recapture is separately confirmed. |
 | REM-09 | Configurable application heartbeat timeline | Full | Private persisted workflow ordering, initial delay, one-shot mode, interval controls and coalesced stable admission identities. |
 | REM-10 | Missed-run admission recovery and deduplication | Full | Server schedules coalesce missed intervals and use persisted admission identities. |
@@ -612,6 +611,12 @@ Full-size PNGs are supplied in the gallery and archive. Related actions can shar
 | [note-template](ui-evidence/screenshots/133-note-template.png) | settings | Real safe-placeholder Markdown scaffold editor, independent from model instructions |
 | [portable-skills](ui-evidence/screenshots/134-portable-skills.png) | settings | Real neutral Agent Skill bundle export and private preference-only import controls |
 | [legacy-memory-review](ui-evidence/screenshots/135-legacy-memory-review.png) | memory | Owner-private legacy quarantine and explicit Career/Work scope review, not automatic recall |
+| [native-chat-sources](ui-evidence/screenshots/136-native-chat-sources.png) | discovery | Original native Slack/Teams requester, recipient, conversation privacy and owner-private review |
+| [native-chat-private-policy](ui-evidence/screenshots/137-native-chat-private-policy.png) | discovery | Separate private/direct read consent, native bounds, retention and automatic admission |
+| [native-chat-private-share](ui-evidence/screenshots/138-native-chat-private-share.png) | discovery | Additional explicit private-to-customer sharing consent, never automatic promotion of triage |
+| [source-admission](ui-evidence/screenshots/139-source-admission.png) | discovery | Durable selected-source collection with unchanged native/MCP permissions and explicit partial policy |
+| [source-admission-history](ui-evidence/screenshots/140-source-admission-history.png) | discovery | Independent source jobs, immutable admission identities and per-source results without auto-accepting suggestions |
+| [private-native-triage](ui-evidence/screenshots/141-private-native-triage.png) | daily | Bounded native authored-message groups and source observations stay private to the return review |
 
 ## Reproduce the evidence
 
