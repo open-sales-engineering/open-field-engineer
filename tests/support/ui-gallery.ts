@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import type {Page,Locator} from '@playwright/test';
@@ -157,6 +158,6 @@ export async function seedGallery(backend:Awaited<ReturnType<typeof testServer>>
   remote.setToolReply(JSON.stringify({records:[{id:'synthetic-source-evidence',title:'Synthetic external evidence awaiting review',content:'A bounded synthetic source describes a documented workshop outcome. Import requires explicit review.',occurredAt:`${today}T08:00:00Z`}]}));
   await galleryJob(client,{workflow:'source-discover',prompt:'Read synthetic private evidence for review.',discovery:{profileId,expectedVersion:1,start:`${today}T00:00:00Z`,end:`${today}T23:59:59Z`}},true);
   await galleryJob(client,{workflow:'daily-brief',prompt:'Build a synthetic recorded morning review.',daily:{kind:'morning',date:today,timezone:'UTC',weekdaysOnly:false,dueHour:0,leave:[]}});
-  await writeFile(resolve('docs/ui-evidence/capture-context.json'),JSON.stringify({appVersion:'0.2.0',fixtureDate:today,synthetic:true,liveTenantsAccessed:false,codeCommit:'f72ce9700e3c9dfe896966aaca386f302663ae0d'},null,2)+'\n');
+  await writeFile(resolve('docs/ui-evidence/capture-context.json'),JSON.stringify({appVersion:'0.2.0',fixtureDate:today,synthetic:true,liveTenantsAccessed:false,codeCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()},null,2)+'\n');
   return{client,repo,ids,transcriptId,document,rfiDocument,rfiQuestion,rfiSource,quote,feedbackQuote,currentMonday,previousMonday,today};
 }

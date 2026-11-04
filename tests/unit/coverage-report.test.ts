@@ -15,7 +15,13 @@ describe('capability coverage and synthetic UI evidence',()=>{
     expect(counts.reduce((sum,value)=>sum+value,0)).toBe(rows.length);
     for(const status of statuses)expect(summary[status]).toBe(rows.filter((row:{status:string})=>row.status===status).length);
     expect(summary.referenceCapabilities).toBe(rows.length);
-    expect(summary.inScope).toBe(rows.filter((row:{status:string})=>row.status!=='excluded').length);
+    expect(inventory.assignmentExcluded).toEqual(['UX-02']);
+    expect(summary.inScope).toBe(rows.filter((row:{id:string;status:string})=>row.status!=='excluded'&&!inventory.assignmentExcluded.includes(row.id)).length);
+    expect(inventory.baseline.inScopeGapIds).toHaveLength(118);expect(new Set(inventory.baseline.inScopeGapIds).size).toBe(118);
+    expect(inventory.baseline.inScopeGapIds.every((id:string)=>rows.some((row:{id:string})=>row.id===id)&&!inventory.assignmentExcluded.includes(id))).toBe(true);
+    expect(summary.resolvedGapBundles).toBe(rows.filter((row:{id:string;status:string})=>inventory.baseline.inScopeGapIds.includes(row.id)&&row.status==='full').length);
+    expect(summary.resolvedGapBundles+summary.remainingGapBundles).toBe(118);
+    expect(rows.filter((row:{id:string;status:string})=>row.id.startsWith('EXC-')&&row.status==='excluded')).toHaveLength(6);
     expect(summary.enhancements).toBe(inventory.enhancements.length);
     expect(inventory.enhancements.every((row:string[])=>typeof row[0]==='string'&&row[0].startsWith('E'))).toBe(true);
     expect(inventory.scope).toContain('capability bundles');

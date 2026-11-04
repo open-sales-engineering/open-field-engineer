@@ -6,6 +6,8 @@ import {testServer} from '../support/server';
 import {mcpFixture} from '../support/mcp';
 import {galleryCapture,galleryNavigate,galleryJob,seedGallery,type UiCapture} from '../support/ui-gallery';
 import {navigation,type Page as AppPage} from '../../apps/web/src/navigation';
+import {nativeFixture,seedNativeConnections} from '../support/native';
+import {mailboxFixture,seedMailbox} from '../support/mailbox';
 
 const test=base.extend({
   backend:async({browserName},use)=>{
@@ -214,6 +216,43 @@ test('captures every app destination and significant workflow/configuration surf
     await page.getByRole('button',{name:'Replay product tour',exact:true}).click();await capture('product-tour','Replayable anchored product walkthrough','overview',dialog());await close();
     await page.getByRole('button',{name:'Open notification center',exact:true}).click();await capture('notification-center','Owner-private durable notifications and grouped error history','overview',dialog());await close();
     await page.getByRole('button',{name:'App help / bug report',exact:true}).click();await capture('app-help','Committed independent app help and source-safe support cards','overview',dialog());await close();
+    await page.goto('about:blank');
+    const native=await nativeFixture();
+    try{
+      const nativeIds=await seedNativeConnections(client,native);
+      const lookup=await galleryJob(client,{workflow:'native-source',accountId:nativeIds.accountId,prompt:'Verify a synthetic native customer.',native:{purpose:'crm-lookup',connectorId:nativeIds.salesforceId,teamAction:'inspect'}},true);
+      await client.request(`/api/v1/crm/proposals/${lookup.result.native.proposalId}/reviews`,'POST',{action:'apply',candidateId:native.account});
+      await client.request('/api/v1/state');
+      await galleryJob(client,{workflow:'native-source',accountId:nativeIds.accountId,prompt:'Preview an observed native self role.',native:{purpose:'crm-team',connectorId:nativeIds.salesforceId,teamAction:'assign',role:'Synthetic partner'}},true);
+      let action=(await(await client.request(`/api/v1/native-actions?accountId=${nativeIds.accountId}`)).json()).value[0];
+      await page.goto(backend.origin);await go('accounts');await page.locator('button.account-row').filter({hasText:'Synthetic native customer'}).click();await page.getByRole('button',{name:'Enrich from CRM',exact:true}).click();
+      await page.getByRole('button',{name:'Review exact native action',exact:true}).click();const exact=page.getByRole('dialog',{name:'Confirm this exact native action',exact:true});
+      await capture('native-account-team-confirmation','Observed native self/role and exact immutable account-team request','accounts',exact);await exact.getByRole('button',{name:'Close dialog',exact:true}).click();await close();
+      await page.goto('about:blank');await galleryJob(client,{workflow:'native-action',accountId:nativeIds.accountId,prompt:'Confirm the exact synthetic native role.',nativeAction:{id:action.id,expectedVersion:action.version,confirmed:true}},true);
+      await page.goto(backend.origin);await go('accounts');await page.locator('button.account-row').filter({hasText:'Synthetic native customer'}).click();await page.getByRole('button',{name:'Enrich from CRM',exact:true}).click();
+      await expect(page.getByText(/completed \/ version/)).toBeVisible();await capture('native-account-team-history','Native-confirmed self membership and owner-private outcome history','accounts',dialog());await close();
+      action=(await(await client.request(`/api/v1/native-actions?accountId=${nativeIds.accountId}`)).json()).value[0];expect(action.status).toBe('completed');
+      await go('settings');await page.getByRole('button',{name:'Connect Salesforce API',exact:true}).click();await capture('api-salesforce','Instance/version configuration without private organization or role defaults','settings',dialog());await close();
+    }finally{await native.close();}
+    await page.goto('about:blank');
+    const mailbox=mailboxFixture('outlook');
+    try{
+      const mailboxIds=await seedMailbox(backend,client,'outlook');
+      mailbox.setMessages([mailbox.message('synthetic-gallery-inbox','Please share the synthetic evaluation plan and confirm its checklist.')]);
+      await galleryJob(client,{workflow:'mailbox-scan',prompt:'Read a bounded original synthetic native inbox.',mailbox:{connectionId:mailboxIds.connectionId,expectedVersion:1}});
+      const message=(await(await client.request('/api/v1/mailboxes')).json()).value.messages[0];
+      await page.goto(backend.origin);await go('discovery');await expect(page.getByRole('heading',{name:'Synthetic original customer request',exact:true})).toBeVisible();
+      await capture('native-inbox-review','Native self/sender/customer proof with original private mailbox review choices','discovery');
+      await page.getByRole('button',{name:'Edit bounded mailbox policy',exact:true}).click();await capture('native-mailbox-policy','Explicit native read cadence, copy-safe scope, triage and reply controls','discovery',dialog());await close();
+      await page.goto('about:blank');await client.request(`/api/v1/mailboxes/messages/${message.id}/reviews`,'POST',{expectedVersion:message.version,action:'followup',accountId:mailboxIds.accountId});
+      let followup=(await(await client.request('/api/v1/follow-ups')).json()).value.find((row:{accountId:string})=>row.accountId===mailboxIds.accountId);
+      followup=(await(await client.request(`/api/v1/follow-ups/${followup.id}`,'PATCH',{expectedVersion:followup.version,title:followup.title,body:'Here is the explicitly reviewed synthetic evaluation plan.',status:'pending',channel:'email',tasks:[]})).json()).value.find((row:{accountId:string})=>row.accountId===mailboxIds.accountId);
+      const preview=(await(await client.request('/api/v1/mailbox-drafts','POST',{connectionId:mailboxIds.connectionId,followupId:followup.id,expectedFollowupVersion:followup.version,to:['requester@customer.example.test'],subject:followup.title,body:followup.body})).json()).value[0];
+      await page.goto(backend.origin);await go('followups');await page.getByText('Reviewed native mailbox drafts / never send mail',{exact:true}).click();await page.getByRole('button',{name:'Review exact mailbox draft confirmation',exact:true}).click();
+      const exact=page.getByRole('dialog',{name:'Create this mailbox draft without sending?',exact:true});await capture('native-mailbox-draft-confirmation','Exact owned mailbox, customer recipients and reviewed unsent draft body','followups',exact);await close();
+      await page.goto('about:blank');await client.request(`/api/v1/mailbox-drafts/${preview.id}/confirmations`,'POST',{expectedVersion:preview.version,confirmed:true});
+      await page.goto(backend.origin);await go('followups');await page.getByText('Reviewed native mailbox drafts / never send mail',{exact:true}).click();await expect(page.getByText(/Verified native draft ID:/)).toBeVisible();await capture('native-mailbox-draft-history','Native-verified unsent draft and durable one-use outcome history','followups');expect(mailbox.drafts.size).toBe(1);
+    }finally{mailbox.close();}
     for(const item of navigation)expect(items.some(capture=>capture.page===item.id),`Missing UI evidence for ${item.id}`).toBe(true);
     expect(errors).toEqual([]);
     expect(browserExternalRequests).toEqual([]);

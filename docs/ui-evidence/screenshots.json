@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-11-04T03:56:08.303Z",
+  "capturedAt": "2026-11-04T05:04:18.821Z",
   "synthetic": true,
   "liveExternalRequests": 0,
   "calendarTransport": "fixture-only",
@@ -801,6 +801,55 @@
       "page": "overview",
       "file": "114-app-help.png",
       "kind": "dialog"
+    },
+    {
+      "id": "native-account-team-confirmation",
+      "title": "Observed native self/role and exact immutable account-team request",
+      "page": "accounts",
+      "file": "115-native-account-team-confirmation.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-account-team-history",
+      "title": "Native-confirmed self membership and owner-private outcome history",
+      "page": "accounts",
+      "file": "116-native-account-team-history.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "api-salesforce",
+      "title": "Instance/version configuration without private organization or role defaults",
+      "page": "settings",
+      "file": "117-api-salesforce.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-inbox-review",
+      "title": "Native self/sender/customer proof with original private mailbox review choices",
+      "page": "discovery",
+      "file": "118-native-inbox-review.png",
+      "kind": "view"
+    },
+    {
+      "id": "native-mailbox-policy",
+      "title": "Explicit native read cadence, copy-safe scope, triage and reply controls",
+      "page": "discovery",
+      "file": "119-native-mailbox-policy.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-mailbox-draft-confirmation",
+      "title": "Exact owned mailbox, customer recipients and reviewed unsent draft body",
+      "page": "followups",
+      "file": "120-native-mailbox-draft-confirmation.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-mailbox-draft-history",
+      "title": "Native-verified unsent draft and durable one-use outcome history",
+      "page": "followups",
+      "file": "121-native-mailbox-draft-history.png",
+      "kind": "view"
     }
   ]
 }
