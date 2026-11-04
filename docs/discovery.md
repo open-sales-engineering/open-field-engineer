@@ -41,8 +41,10 @@ values. Identical milestone identities count once; conflicting duplicates fail.
 No model estimates or implied exchange rates are used. Verification snapshots
 cannot be forged through ordinary customer editing.
 
-Release contact/service-catalog profiles can retain source suggestions, but
-their dedicated metadata application remains unavailable. A source profile
-does not certify native provider permissions, complete pagination, automatic
+Release contact/service-catalog profiles support reviewed metadata application,
+public-source proof, ranking, private queues and explicit suppression; see
+[Release intelligence](release-intelligence.md). Static catalog/commercial reads
+use read-time observations rather than excluding old but current catalog records.
+A source profile does not certify native provider permissions, complete pagination, automatic
 transcript scouting, mailbox drafting or unattended read approvals. Those
 capabilities are tracked separately in the coverage inventory.

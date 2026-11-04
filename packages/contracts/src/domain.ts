@@ -162,12 +162,17 @@ export const feedbackSchema=z.object({
 });
 export const releaseSourceInputSchema=z.object({
   id:z.uuid().optional(),name:title,url:z.url(),format:z.enum(['json-feed','rss-atom']),enabled:z.boolean(),
+  expectedVersion:z.number().int().positive().optional(),
 }).strict();
-export const releaseSourceSchema=releaseSourceInputSchema.required({id:true});
+export const releaseSourceSchema=releaseSourceInputSchema.omit({expectedVersion:true}).required({id:true}).extend({version:z.number().int().positive().default(1)});
 export const releaseSchema=z.object({
   id:z.uuid(),sourceId:z.uuid(),title:z.string(),url:z.url(),publishedAt:z.string().optional(),summary:z.string(),
   stage:z.enum(['private-preview','public-preview','ga','deprecation','paused']),
   favorite:z.boolean(),owner:z.string(),contactUrl:z.string(),notes:z.string(),firstSeen:z.string(),
+  version:z.number().int().positive().default(1),plannedShipDate:z.iso.date().optional(),shipMoves:z.number().int().nonnegative().default(0),
+  confidence:z.enum(['unknown','low','medium','high']).default('unknown'),confidenceReason:z.string().default(''),discoverySuppressed:z.boolean().default(false),
+  valueSummary:z.object({text:z.string(),createdAt:z.string(),sourceHash:z.string()}).optional(),
+  serviceDependencies:z.array(z.string()).default([]),metadataEvidence:z.array(z.object({sourceId:z.string(),url:z.string().optional(),fetchedAt:z.string()})).default([]),
 });
 export const calendarConnectionSchema=z.object({id:z.uuid(),provider:z.enum(['google','outlook']),label:title,connected:z.boolean(),writeEnabled:z.boolean(),authorizationGeneration:z.number().int().nonnegative().default(0)});
 export const calendarEventSchema=z.object({
@@ -204,7 +209,7 @@ export const reminderInputSchema=z.object({
   sourceRef:z.string().max(1000).optional(),expectedVersion:z.number().int().positive().optional(),
 }).strict();
 export const reminderSchema=reminderInputSchema.omit({expectedVersion:true,snoozeDays:true}).required({id:true}).extend({position:z.number().int(),version:z.number().int().positive(),updatedAt:z.string()});
-export const scheduleSchema=z.object({id:z.uuid(),name:title,intervalMinutes:z.number().int().min(15).max(10080),enabled:z.boolean(),nextRunAt:z.string(),lastJobId:z.string().optional(),error:z.string().optional()});
+export const scheduleSchema=z.object({id:z.uuid(),name:title,intervalMinutes:z.number().int().min(15).max(10080),enabled:z.boolean(),nextRunAt:z.string(),lastJobId:z.string().optional(),error:z.string().optional(),runOnce:z.boolean().default(false)});
 export const rfiDocumentInputSchema=z.object({id:id.optional(),title,accountId:id.optional(),description:z.string().max(4000),expectedVersion:z.number().int().positive().optional()}).strict();
 export const rfiDocumentSchema=rfiDocumentInputSchema.omit({expectedVersion:true}).required({id:true}).extend({version:z.number().int().positive(),updatedAt:z.string()});
 export const rfiQuestionInputSchema=z.object({id:id.optional(),documentId:id,question:z.string().trim().min(1).max(4000),category:z.string().max(200),answer:text,status:z.enum(['unanswered','draft','reviewed']),expectedVersion:z.number().int().positive().optional()}).strict();

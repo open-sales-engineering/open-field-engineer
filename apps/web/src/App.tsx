@@ -372,7 +372,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
         {page==='vault'&&<Suspense fallback={<p role="status">Loading workspace vault...</p>}><NoteVault state={state} onOpenLink={actions.openLink}/></Suspense>}
         {page==='followups'&&<Followups state={state} onOpenLink={actions.openLink}/>}
         {page==='feedback'&&<Feedback state={state} onOpenLink={actions.openLink}/>}
-        {page==='releases'&&<Suspense fallback={<p role="status">Loading release feeds...</p>}><Releases onOpenLink={actions.openLink}/></Suspense>}
+        {page==='releases'&&<Suspense fallback={<p role="status">Loading release feeds...</p>}><Releases state={state} onOpenLink={actions.openLink}/></Suspense>}
         {page==='week'&&<Suspense fallback={<p role="status">Loading private calendar workspace...</p>}><WorkWeek/></Suspense>}
         {page==='reminders'&&<Suspense fallback={<p role="status">Loading reminders and schedules...</p>}><Reminders/></Suspense>}
         {page==='rfi'&&<Suspense fallback={<p role="status">Loading RFI workspaces...</p>}><RfiWorkspace state={state} onOpenLink={actions.openLink}/></Suspense>}

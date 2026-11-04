@@ -37,6 +37,15 @@ describe('source-specific discovery admission',()=>{
     expect(normalizeDiscoveryRecords(profile,{records:[message]},[account],window,'owner@example.test')).toEqual([]);
     expect(()=>normalizeDiscoveryRecords(profile,{records:[{...message,body:'Please send a synthetic checklist.'},{...message,body:'Please send another synthetic checklist.'}]},[account],window,'owner@example.test')).toThrow();
   });
+  it('requires public-channel proof, rejects direct messages and ranks release-specific contact evidence',()=>{
+    const contact={...profile,purpose:'release-contact' as const,mapping:{records:'records',id:'id',title:'title',content:'content',url:'url',public:'public',isDirect:'isDirect'}};
+    const row={id:'channel-1',title:'Synthetic evaluation owners',content:'Public product evaluation support.',url:'https://example.test/channels/evaluation',public:true};
+    const records=normalizeDiscoveryRecords(contact,{records:[row,{...row,id:'channel-2',title:'General discussion',content:'Public general discussion.'}]},[account],window,'owner@example.test','Evaluation release');
+    expect(records[0]?.sourceId).toBe('channel-1');expect(records[0]?.rankScore).toBeGreaterThan(records[1]?.rankScore??0);
+    expect(()=>normalizeDiscoveryRecords(contact,{records:[{...row,public:false}]},[account],window,'owner@example.test')).toThrow(/explicitly public/);
+    expect(()=>normalizeDiscoveryRecords(contact,{records:[{...row,isDirect:true}]},[account],window,'owner@example.test')).toThrow();
+    expect(()=>normalizeDiscoveryRecords(contact,{records:[{...row,url:'https://app.slack.com/archives/D123'}]},[account],window,'owner@example.test')).toThrow();
+  });
 });
 
 describe('commercial source proof and valuation',()=>{

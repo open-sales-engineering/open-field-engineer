@@ -50,7 +50,7 @@ export function verifyCommercialSnapshot(input:unknown,accountIdentity:string){
   }
   return{...source,totals,verifiedAt:new Date().toISOString(),sourceHash:hash(source)};
 }
-export function normalizeDiscoveryRecords(profile:Pick<DiscoveryProfileInput,'purpose'|'mapping'|'accountId'>,input:unknown,accounts:Account[],window: {start:string;end:string},selfEmail:string):DiscoveryRecord[]{
+export function normalizeDiscoveryRecords(profile:Pick<DiscoveryProfileInput,'purpose'|'mapping'|'accountId'>,input:unknown,accounts:Account[],window: {start:string;end:string},selfEmail:string,releaseTitle=''):DiscoveryRecord[]{
   discoveryWindowSchema.parse(window);
   const extracted=sourceField(input,profile.mapping.records);
   const rows=z.array(z.unknown()).max(500).parse(extracted);
@@ -60,8 +60,9 @@ export function normalizeDiscoveryRecords(profile:Pick<DiscoveryProfileInput,'pu
     const sourceId=z.union([z.string().min(1).max(500),z.number().int().nonnegative()]).parse(field('id')).toString();
     if(seen.has(sourceId))throw new OperationError('OFE_SOURCE_DUPLICATE','The source returned duplicate record identities. Narrow or correct its response.',502);
     seen.add(sourceId);
-    const occurredAt=z.iso.datetime({offset:true}).parse(field('occurredAt'));
-    if(Date.parse(occurredAt)<Date.parse(window.start)||Date.parse(occurredAt)>=Date.parse(window.end))continue;
+    const snapshot=['crm-commercial','release-contact','service-catalog'].includes(profile.purpose);
+    const occurredAt=z.iso.datetime({offset:true}).parse(field('occurredAt')===undefined&&snapshot?new Date().toISOString():field('occurredAt'));
+    if(!snapshot&&(Date.parse(occurredAt)<Date.parse(window.start)||Date.parse(occurredAt)>=Date.parse(window.end)))continue;
     const title=z.string().trim().min(1).max(200).parse(field('title'));
     const content=field('content')===undefined?'':z.string().max(250_000).parse(field('content'));
     const participants=field('participants')===undefined?[]:emailList.parse(field('participants'));
@@ -77,16 +78,25 @@ export function normalizeDiscoveryRecords(profile:Pick<DiscoveryProfileInput,'pu
     }
     if(['transcript','call-intelligence','career-evidence'].includes(profile.purpose)&&content.trim().length<12)throw new OperationError('OFE_SOURCE_EVIDENCE','This source must return meaningful observed text, not an empty result.',502);
     if(profile.purpose==='meeting'&&(!field('end')||!participants.length))throw new OperationError('OFE_MEETING_EVIDENCE','Meeting inventory requires an observed end time and participants.',502);
+    if(profile.purpose==='release-contact'){
+      const url=z.url().parse(field('url'));const parsed=URL.parse(url);
+      const declaredPublic=field('public')===true||field('private')===false&&(field('isChannel')===true||field('channelType')==='public_channel');
+      if(!declaredPublic||field('isDirect')===true||['im','dm','mpim','private_channel','private_group'].includes(String(field('channelType')))||field('copied')===true||!parsed||parsed.protocol!=='https:'||parsed.username||parsed.password||/\/archives\/D[A-Z0-9]+/i.test(parsed.pathname))throw new OperationError('OFE_PUBLIC_CONTACT','Contact discovery requires an explicitly public, original HTTPS source. Private, direct or ambiguous channels are not admitted.',403);
+    }
+    const ownerValue=field('owner'),dependencyValue=field('dependencies');
+    if(profile.purpose==='service-catalog'&&!(typeof ownerValue==='string'&&ownerValue.trim())&&!(Array.isArray(dependencyValue)&&dependencyValue.length))throw new OperationError('OFE_SERVICE_CATALOG','The source returned no observed service owner or dependencies.',502);
     const account=accounts.find(row=>row.id===profile.accountId);
     const commercial=profile.purpose==='crm-commercial'?verifyCommercialSnapshot(field('commercial'),account?.crm?.accountId??''):undefined;
     const record=discoveryRecordSchema.parse({
       sourceId,title,content,occurredAt,participants,requester,accountIds:commercial&&account?[account.id]:accountIds,
       end:field('end'),url:field('url'),meetingId:field('meetingId'),commercial,
+      owner:field('owner'),dependencies:field('dependencies'),public:profile.purpose==='release-contact'?true:undefined,
+      rankScore:profile.purpose==='release-contact'?(releaseTitle.toLowerCase().match(/[a-z0-9]{3,}/g)??[]).filter(term=>!['the','and','for','with','release','preview','public','private','available'].includes(term)).reduce((score,term)=>score+(`${title} ${content}`.toLowerCase().includes(term)?1:0),0):undefined,
     });
     if(record.end&&Date.parse(record.end)<=Date.parse(record.occurredAt))throw new OperationError('OFE_MEETING_RANGE','The meeting end must follow its start.',502);
     records.push(record);
   }
-  return records;
+  return profile.purpose==='release-contact'?records.toSorted((a,b)=>(b.rankScore??0)-(a.rankScore??0)||a.sourceId.localeCompare(b.sourceId)):records;
 }
 
 export class DiscoveryService{
@@ -109,12 +119,13 @@ export class DiscoveryService{
     const workspace=await this.repository.snapshot();
     if(data.accountId&&!workspace.accounts.some(row=>row.id===data.accountId))throw new OperationError('OFE_NOT_FOUND','The selected source customer is unavailable.',404);
     if(data.callId&&!workspace.engagements.some(row=>row.id===data.callId&&(!data.accountId||row.accountId===data.accountId)))throw new OperationError('OFE_SOURCE_CALL','The target call does not belong to this customer.',409);
+    if(data.releaseId&&!(await this.repository.transaction(client=>client.query('SELECT 1 FROM product_releases WHERE workspace_id=$1 AND id=$2',[this.repository.principal.workspaceId,data.releaseId]))).rowCount)throw new OperationError('OFE_NOT_FOUND','The target release is unavailable in this workspace.',404);
     if(data.purpose==='crm-commercial'&&!workspace.accounts.some(row=>row.id===data.accountId&&row.crm?.connectorId===connector.id&&row.crm.verifiedAt))throw new OperationError('OFE_CRM_PIN','Verify and apply this customer’s CRM identity on the same connection first.',409);
     await this.repository.transaction(async client=>{
       const current=await client.query('SELECT body,version FROM discovery_profiles WHERE workspace_id=$1 AND user_id=$2 AND id=$3 FOR UPDATE',[this.repository.principal.workspaceId,this.repository.principal.user.id,data.id]);
       if((current.rows[0]?.version??0)!==data.expectedVersion)throw new OperationError('OFE_SOURCE_STALE','The source profile changed. Reload before saving.',409);
       if(current.rowCount&&current.rows[0]?.body.purpose!==data.purpose)throw new OperationError('OFE_SOURCE_PURPOSE','A reviewed source cannot change purpose. Create a new profile.',409);
-      await client.query('INSERT INTO discovery_profiles(workspace_id,user_id,id,connector_id,account_id,body) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(workspace_id,user_id,id) DO UPDATE SET connector_id=excluded.connector_id,account_id=excluded.account_id,body=excluded.body,version=discovery_profiles.version+1',[this.repository.principal.workspaceId,this.repository.principal.user.id,data.id,data.connectorId,data.accountId??null,{...data,expectedVersion:undefined,targetHash:hash(connector)}]);
+      await client.query('INSERT INTO discovery_profiles(workspace_id,user_id,id,connector_id,account_id,body,release_id) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(workspace_id,user_id,id) DO UPDATE SET connector_id=excluded.connector_id,account_id=excluded.account_id,body=excluded.body,release_id=excluded.release_id,version=discovery_profiles.version+1',[this.repository.principal.workspaceId,this.repository.principal.user.id,data.id,data.connectorId,data.accountId??null,{...data,expectedVersion:undefined,targetHash:hash(connector)},data.releaseId??null]);
       if(current.rowCount)await client.query("UPDATE discovery_candidates SET status='dismissed',version=version+1 WHERE workspace_id=$1 AND user_id=$2 AND profile_id=$3 AND status='pending'",[this.repository.principal.workspaceId,this.repository.principal.user.id,data.id]);
     },true);
     return this.list();
@@ -132,25 +143,31 @@ export class DiscoveryService{
     const workspace=await this.repository.snapshot();
     const account=workspace.accounts.find(row=>row.id===profile.accountId);
     const call=workspace.engagements.find(row=>row.id===profile.callId);
+    const release=profile.releaseId?await this.repository.transaction(async client=>(await client.query('SELECT body,metadata,version FROM product_releases WHERE workspace_id=$1 AND id=$2',[this.repository.principal.workspaceId,profile.releaseId])).rows[0]):undefined;
+    if(profile.releaseId&&!release)throw new OperationError('OFE_NOT_FOUND','The discovery release was removed.',404);
+    if(release?.metadata.discoverySuppressed)throw new OperationError('OFE_RELEASE_SUPPRESSED','Discovery was explicitly cleared for this release. Review and re-enable it before another scan.',409);
     const args:Record<string,unknown>={...profile.extraArguments};
     for(const[key,binding]of Object.entries(profile.bindings)){
-      const value=binding==='start'?window.start:binding==='end'?window.end:binding==='selfEmail'?this.repository.principal.user.email:binding==='accountIdentity'?account?.crm?.accountId:call?.meetingUrl;
+      const value=binding==='start'?window.start:binding==='end'?window.end:binding==='selfEmail'?this.repository.principal.user.email:binding==='accountIdentity'?account?.crm?.accountId:binding==='releaseTitle'?release?.body.title:call?.calendarSource?.meetingIdentity??call?.meetingUrl;
       if(value===undefined)throw new OperationError('OFE_SOURCE_BINDING',`The saved ${binding} binding is unavailable. No source call was made.`,409);
       args[key]=value;
     }
-    return{profile,config,account,accounts:workspace.accounts,call,args,window,accountHash:account?hash(account):undefined};
+    return{profile,config,account,accounts:workspace.accounts,call,args,window,accountHash:account?hash(account):undefined,releaseHash:release?hash(release):undefined,releaseTitle:release?z.string().parse(release.body.title):''};
   }
   async complete(request:RunRequest,context:Awaited<ReturnType<DiscoveryService['prepare']>>,output:string){
     let parsed:unknown;try{parsed=JSON.parse(output);}catch{throw new OperationError('OFE_SOURCE_JSON','The discovery source did not return structured JSON. No candidates were saved.',502);}
-    const records=normalizeDiscoveryRecords(context.profile,parsed,context.accounts,context.window,this.repository.principal.user.email);
+    const records=normalizeDiscoveryRecords(context.profile,parsed,context.accounts,context.window,this.repository.principal.user.email,context.releaseTitle);
     const current=await this.prepare(request);
-    if(!sameConfigurationTarget(current.config,context.config)||!isDeepStrictEqual(current.profile,context.profile)||current.accountHash!==context.accountHash)throw new OperationError('OFE_SOURCE_STALE','The source target or customer changed during discovery.',409);
+    if(!sameConfigurationTarget(current.config,context.config)||!isDeepStrictEqual(current.profile,context.profile)||current.accountHash!==context.accountHash||current.releaseHash!==context.releaseHash)throw new OperationError('OFE_SOURCE_STALE','The source target, customer or release changed during discovery.',409);
     await this.repository.transaction(async client=>{
       const job=await client.query("SELECT 1 FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND status='running' AND cancellation_requested=false AND lease_expires_at>now() FOR UPDATE",[this.repository.principal.workspaceId,this.repository.principal.user.id,request.runId]);
       if(!job.rowCount)throw new OperationError('OFE_CANCELLED','The discovery task was cancelled. No candidates were saved.',409);
       const profile=await client.query('SELECT version FROM discovery_profiles WHERE workspace_id=$1 AND user_id=$2 AND id=$3 FOR SHARE',[this.repository.principal.workspaceId,this.repository.principal.user.id,context.profile.id]);
       if(profile.rows[0]?.version!==context.profile.version)throw new OperationError('OFE_SOURCE_STALE','The source changed before candidate persistence.',409);
-      for(const record of records)await client.query('INSERT INTO discovery_candidates(workspace_id,user_id,id,profile_id,source_id,body) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(workspace_id,user_id,profile_id,source_id) DO NOTHING',[this.repository.principal.workspaceId,this.repository.principal.user.id,randomUUID(),context.profile.id,record.sourceId,{purpose:context.profile.purpose,record,profileVersion:context.profile.version,accountHashes:Object.fromEntries(context.accounts.filter(account=>record.accountIds.includes(account.id)).map(account=>[account.id,hash(account)]))}]);
+      for(const record of records)await client.query(`INSERT INTO discovery_candidates(workspace_id,user_id,id,profile_id,source_id,body) VALUES($1,$2,$3,$4,$5,$6)
+        ON CONFLICT(workspace_id,user_id,profile_id,source_id) DO UPDATE SET body=excluded.body,status='pending',version=discovery_candidates.version+1,target_id=NULL
+        WHERE excluded.body->>'purpose' IN ('release-contact','service-catalog','crm-commercial') AND discovery_candidates.body->>'fingerprint' IS DISTINCT FROM excluded.body->>'fingerprint'`,
+      [this.repository.principal.workspaceId,this.repository.principal.user.id,randomUUID(),context.profile.id,record.sourceId,{purpose:context.profile.purpose,record,profileVersion:context.profile.version,releaseHash:context.releaseHash,fingerprint:hash({id:record.sourceId,title:record.title,content:record.content,url:record.url,owner:record.owner,dependencies:record.dependencies,public:record.public,commercialHash:record.commercial?.sourceHash}),accountHashes:Object.fromEntries(context.accounts.filter(account=>record.accountIds.includes(account.id)).map(account=>[account.id,hash(account)]))}]);
       await client.query("UPDATE jobs SET status='completed',result=$4,progress=$5 WHERE workspace_id=$1 AND user_id=$2 AND id=$3",[this.repository.principal.workspaceId,this.repository.principal.user.id,request.runId,{profileId:context.profile.id,count:records.length,window:context.window},`${records.length} observed source candidates ready for review`]);
     },true);
   }
@@ -203,7 +220,13 @@ export class DiscoveryService{
           if(!record.commercial||account!.crm?.accountId!==record.commercial.accountId)throw new OperationError('OFE_CRM_PIN','The verified commercial snapshot no longer matches this account identity.',409);
           await client.query('UPDATE accounts SET body=body||$3::jsonb,updated_at=now() WHERE workspace_id=$1 AND id=$2',[this.repository.principal.workspaceId,account!.id,JSON.stringify({commercial:record.commercial,updatedAt:now})]);
           targetId=account!.id;
-        }else throw new OperationError('OFE_SOURCE_REVIEW','Review release metadata in its dedicated discovery workspace. This suggestion is not applied automatically.',409);
+        }else{
+          const release=(await client.query('SELECT body,metadata,version FROM product_releases WHERE workspace_id=$1 AND id=$2 FOR UPDATE',[this.repository.principal.workspaceId,profile.releaseId])).rows[0];
+          if(!release||release.metadata.discoverySuppressed||hash(release)!==row.body.releaseHash)throw new OperationError('OFE_RELEASE_STALE','The release changed or discovery was cleared after this source read.',409);
+          const metadata={...release.metadata,...record.owner?{owner:record.owner}:{},...profile.purpose==='release-contact'?{contactUrl:record.url}:{},...record.dependencies?{serviceDependencies:record.dependencies}:{},metadataEvidence:[...(release.metadata.metadataEvidence??[]),{sourceId:record.sourceId,url:record.url,fetchedAt:new Date(row.created_at).toISOString()}].slice(-20)};
+          await client.query('UPDATE product_releases SET metadata=$3,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2',[this.repository.principal.workspaceId,profile.releaseId,metadata]);
+          targetId=profile.releaseId;
+        }
       }
       await client.query('UPDATE discovery_candidates SET status=$4,target_id=$5,version=version+1 WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,decision.action==='apply'?'applied':'dismissed',targetId??null]);
       await client.query('INSERT INTO audit_events(workspace_id,user_id,action,target_id,metadata) VALUES($1,$2,$3,$4,$5)',[this.repository.principal.workspaceId,this.repository.principal.user.id,`discovery.${decision.action}`,id,{purpose:profile.purpose,targetId}]);
@@ -231,7 +254,7 @@ export class DiscoveryRunner{
       if(!tool.readOnlyHint)throw new OperationError('OFE_SOURCE_READ','The live resolved source operation is not declared read-only.',403);
       await this.approve(tool,argumentsValue,signal);
       const current=await this.service.prepare(request);
-      if(!isDeepStrictEqual(current.profile,context.profile)||current.accountHash!==context.accountHash)throw new OperationError('OFE_SOURCE_STALE','The source changed while approval was pending.',409);
+      if(!isDeepStrictEqual(current.profile,context.profile)||current.accountHash!==context.accountHash||current.releaseHash!==context.releaseHash)throw new OperationError('OFE_SOURCE_STALE','The source changed while approval was pending.',409);
       signal.throwIfAborted();output=await tool.execute(argumentsValue,signal);
       if(Buffer.byteLength(output)>500_000)throw new OperationError('OFE_SOURCE_LIMIT','The source response exceeded 500 KB. Narrow its window.',413);
     }finally{await session.close();}

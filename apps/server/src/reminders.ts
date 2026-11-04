@@ -62,17 +62,17 @@ export class ReminderService{
 export class ScheduleService{
   constructor(readonly repository:WorkspaceRepository,private readonly jobs:JobService){}
   async list(){
-    return this.repository.transaction(async(client)=>(await client.query('SELECT * FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 ORDER BY next_run_at,id',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows.map((row)=>scheduleSchema.parse({id:row.id,name:row.name,intervalMinutes:row.interval_minutes,enabled:row.is_enabled,nextRunAt:new Date(row.next_run_at).toISOString(),lastJobId:row.last_job_id??undefined,error:row.last_error??undefined})));
+    return this.repository.transaction(async(client)=>(await client.query('SELECT * FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 ORDER BY next_run_at,id',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows.map((row)=>scheduleSchema.parse({id:row.id,name:row.name,intervalMinutes:row.interval_minutes,enabled:row.is_enabled,nextRunAt:new Date(row.next_run_at).toISOString(),lastJobId:row.last_job_id??undefined,error:row.last_error??undefined,runOnce:row.run_once})));
   }
   async save(input:unknown){
-    const data=z.object({id:z.uuid().optional(),name:z.string().trim().min(1).max(200),intervalMinutes:z.number().int().min(15).max(10080),enabled:z.boolean(),request:runRequestSchema}).strict().parse(input);
+    const data=z.object({id:z.uuid().optional(),name:z.string().trim().min(1).max(200),intervalMinutes:z.number().int().min(15).max(10080),enabled:z.boolean(),request:runRequestSchema,runOnce:z.boolean().default(false),startDelayMinutes:z.number().int().min(0).max(10080).optional()}).strict().parse(input);
     if(data.request.workflow==='mcp-tool'||data.request.workflow==='crm-enrich'||data.request.workflow==='zendesk-tickets')throw new OperationError('OFE_SCHEDULE_INTERACTIVE','Direct external tool, CRM and ticket lookups require interactive approval and cannot be scheduled.');
     const request=await this.jobs.validate(this.repository,data.request);
     await this.repository.transaction((client)=>client.query(`
-      INSERT INTO task_schedules(workspace_id,user_id,id,name,request,interval_minutes,is_enabled,next_run_at)
-      VALUES($1,$2,$3,$4,$5,$6,$7,now()+make_interval(mins=>$6))
-      ON CONFLICT(workspace_id,user_id,id) DO UPDATE SET name=excluded.name,request=excluded.request,interval_minutes=excluded.interval_minutes,is_enabled=excluded.is_enabled,pending_request=CASE WHEN excluded.is_enabled THEN task_schedules.pending_request ELSE NULL END,updated_at=now()
-    `,[this.repository.principal.workspaceId,this.repository.principal.user.id,data.id??randomUUID(),data.name,request,data.intervalMinutes,data.enabled]));
+      INSERT INTO task_schedules(workspace_id,user_id,id,name,request,interval_minutes,is_enabled,next_run_at,run_once)
+      VALUES($1,$2,$3,$4,$5,$6,$7,now()+make_interval(mins=>$8),$9)
+      ON CONFLICT(workspace_id,user_id,id) DO UPDATE SET name=excluded.name,request=excluded.request,interval_minutes=excluded.interval_minutes,is_enabled=excluded.is_enabled,run_once=excluded.run_once,next_run_at=CASE WHEN excluded.is_enabled AND NOT task_schedules.is_enabled THEN excluded.next_run_at ELSE task_schedules.next_run_at END,pending_request=CASE WHEN excluded.is_enabled THEN task_schedules.pending_request ELSE NULL END,updated_at=now()
+    `,[this.repository.principal.workspaceId,this.repository.principal.user.id,data.id??randomUUID(),data.name,request,data.intervalMinutes,data.enabled,data.startDelayMinutes??data.intervalMinutes,data.runOnce]));
     return this.list();
   }
   async run(id:string,manual=false){
@@ -91,7 +91,7 @@ export class ScheduleService{
     if(!request){if(manual)throw new OperationError('OFE_NOT_FOUND','Schedule not found.',404);return;}
     try{
       const job=await this.jobs.submit(this.repository,request);
-      await this.repository.transaction((client)=>client.query("UPDATE task_schedules SET last_job_id=$4::uuid,last_error=NULL,pending_request=NULL,next_run_at=now()+make_interval(mins=>interval_minutes) WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND pending_request->>'runId'=$4::text",[this.repository.principal.workspaceId,this.repository.principal.user.id,id,job.id]));
+      await this.repository.transaction((client)=>client.query("UPDATE task_schedules SET last_job_id=$4::uuid,last_error=NULL,pending_request=NULL,is_enabled=CASE WHEN run_once THEN false ELSE is_enabled END,next_run_at=now()+make_interval(mins=>interval_minutes) WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND pending_request->>'runId'=$4::text",[this.repository.principal.workspaceId,this.repository.principal.user.id,id,job.id]));
       return job;
     }catch(error){
       await this.repository.transaction((client)=>client.query('UPDATE task_schedules SET last_error=$4,pending_request=NULL,next_run_at=now()+make_interval(mins=>interval_minutes) WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[this.repository.principal.workspaceId,this.repository.principal.user.id,id,appError(error).message]));

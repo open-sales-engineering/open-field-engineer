@@ -248,6 +248,28 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('post','/api/v1/releases/sources',async(request,response)=>json(response,await new ReleaseService(await repository(request,true)).saveSource(request.body),201));
   route('post','/api/v1/releases/sources/:id/refreshes',async(request,response)=>json(response,await new ReleaseService(await repository(request,true)).refresh(idSchema.parse(request.params.id))));
   route('patch','/api/v1/releases/:id',async(request,response)=>json(response,await new ReleaseService(await repository(request,true)).metadata(idSchema.parse(request.params.id),request.body)));
+  route('post','/api/v1/releases/:id/discovery-clear',async(request,response)=>json(response,await new ReleaseService(await repository(request,true)).clear(idSchema.parse(request.params.id),request.body)));
+  route('post','/api/v1/releases/:id/discovery-enable',async(request,response)=>json(response,await new ReleaseService(await repository(request,true)).allowDiscovery(idSchema.parse(request.params.id),request.body)));
+  route('post','/api/v1/releases/sources/:id/cache-clear',async(request,response)=>json(response,await new ReleaseService(await repository(request,true)).cacheClear(idSchema.parse(request.params.id),request.body)));
+  route('post','/api/v1/releases/discovery-queue',async(request,response)=>{
+    const repo=await repository(request,true);
+    const input=z.object({releaseIds:z.array(z.uuid()).min(1).max(20)}).strict().parse(request.body);
+    const profiles=(await new DiscoveryService(repo).list()).profiles.filter(profile=>profile.releaseId&&input.releaseIds.includes(profile.releaseId)&&['release-contact','service-catalog'].includes(profile.purpose));
+    if(!profiles.length)throw new OperationError('OFE_RELEASE_PROFILES','Configure reviewed contact/service-catalog source profiles for the selected releases first.',409);
+    const queued:string[]=[];
+    const failures:{profileId:string;error:ReturnType<typeof appError>}[]=[];
+    for(const profile of profiles){
+      try{
+        const existing=await repo.transaction(async client=>(await client.query('SELECT request FROM task_schedules WHERE workspace_id=$1 AND user_id=$2 AND id=$3',[repo.principal.workspaceId,repo.principal.user.id,profile.id])).rows[0]);
+        if(existing&&existing.request?.discovery?.profileId!==profile.id)throw new OperationError('OFE_RELEASE_QUEUE_CONFLICT','The source queue identity belongs to a different schedule.',409);
+        await new ScheduleService(repo,jobs).save({id:profile.id,name:`Release discovery: ${profile.name}`,intervalMinutes:15,enabled:true,runOnce:true,startDelayMinutes:0,request:{runId:randomUUID(),threadId:randomUUID(),prompt:'Discover reviewed release metadata from the saved source.',connectorIds:[profile.connectorId],workflow:'source-discover',discovery:{profileId:profile.id,expectedVersion:profile.version,start:new Date(Date.now()-30*86400_000).toISOString(),end:new Date().toISOString()}}});
+        queued.push(profile.id);
+      }catch(error){logFailure('Release metadata queue admission',error);failures.push({profileId:profile.id,error:appError(error)});}
+    }
+    if(!queued.length)throw new OperationError('OFE_RELEASE_QUEUE','No release source could be admitted. Review each saved profile/connection before queueing again.',409);
+    const unconfigured=input.releaseIds.filter(id=>!profiles.some(profile=>profile.releaseId===id));
+    return json(response,{queuedProfiles:queued,failures,unconfigured,status:failures.length||unconfigured.length?'partial':'queued',coverage:'Separate private one-shot tasks; each source still requires fresh exact approval. Failures remain visible per schedule/task.'},202);
+  });
   route('get','/api/v1/calendars/connections',async(request,response)=>json(response,await new CalendarService(await repository(request)).list()));
   route('post','/api/v1/calendars/connections',async(request,response)=>json(response,await new CalendarService(await repository(request,true)).create(request.body),201));
   route('post','/api/v1/calendars/connections/:id/authorizations',async(request,response)=>{

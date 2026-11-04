@@ -8,11 +8,12 @@ export const discoveryProfileInputSchema=z.object({
   purpose:discoveryPurposeSchema,connectorId:z.uuid(),toolName:z.string().min(1).max(200),
   accountId:z.uuid().optional(),callId:z.uuid().optional(),releaseId:z.uuid().optional(),
   extraArguments:z.record(argument,z.unknown()).default({}),
-  bindings:z.record(argument,z.enum(['start','end','selfEmail','accountIdentity','meetingIdentity'])).default({}),
+  bindings:z.record(argument,z.enum(['start','end','selfEmail','accountIdentity','meetingIdentity','releaseTitle'])).default({}),
   mapping:z.object({
-    records:field,id:field.min(1),title:field.min(1),content:field.optional(),occurredAt:field.min(1),
+    records:field,id:field.min(1),title:field.min(1),content:field.optional(),occurredAt:field.optional(),
     end:field.optional(),participants:field.optional(),requester:field.optional(),recipients:field.optional(),
     actionable:field.optional(),copied:field.optional(),url:field.optional(),meetingId:field.optional(),commercial:field.optional(),
+    public:field.optional(),private:field.optional(),isDirect:field.optional(),isChannel:field.optional(),channelType:field.optional(),owner:field.optional(),dependencies:field.optional(),
   }).strict(),
 }).strict().superRefine((value,context)=>{
   if(['crm-commercial','call-intelligence'].includes(value.purpose)&&!value.accountId)context.addIssue({code:'custom',path:['accountId'],message:'This source requires one pinned customer.'});
@@ -44,6 +45,7 @@ export const discoveryRecordSchema=z.object({
   occurredAt:z.iso.datetime({offset:true}),end:z.iso.datetime({offset:true}).optional(),url:z.url().optional(),
   participants:z.array(z.email()).max(100),requester:z.email().optional(),meetingId:z.string().max(500).optional(),
   accountIds:z.array(z.uuid()).max(100),commercial:verifiedCommercialSchema.optional(),
+  owner:z.string().max(200).optional(),dependencies:z.array(z.string().min(1).max(200)).max(100).optional(),public:z.boolean().optional(),rankScore:z.number().int().nonnegative().optional(),
 });
 export type DiscoveryRecord=z.infer<typeof discoveryRecordSchema>;
 export const discoveryCandidateSchema=z.object({
