@@ -66,8 +66,16 @@ Owners/admins invite members by email with a single-use, 72-hour invitation.
 Existing users sign in before accepting another workspace invitation.
 
 Roles are owner, admin, member and viewer. Shared business writes require a
-non-viewer role. Personal Career data, credentials, reminders, memory and
+non-viewer role. Company context, product/plan/pricing configuration and call
+topic administration require an owner or admin; all members can read that shared
+knowledge. Personal Career data, credentials, reminders, memory and
 conversations remain private even from workspace administrators.
+
+After login, open **Settings > Company context, topics and offerings** to describe
+your own company, create call topics and add products/services with plans.
+Configuration starts empty and needs no source-code or prompt edits. See
+[company configuration](company-configuration.md) for license, metered and hybrid
+examples, unknown-price semantics and historical-topic behavior.
 
 For SSO, configure:
 

@@ -78,6 +78,22 @@ main { padding: 30px 34px 42px; }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 22px 24px; border-bottom: 1px solid var(--line); }
 .panel-heading .muted { font-size: 11px; }
 .panel-padding { padding: 24px; }
+.company-topics { margin: 0; padding: 0; list-style: none; }
+.company-topics .career-row { flex-wrap: wrap; }
+.company-topics .tag { margin-left: 8px; }
+.company-offering.form-stack { padding: 24px 0; }
+.company-offering + .company-offering { border-top: 1px solid var(--line); }
+.company-heading, .company-offering .section-tools { flex-wrap: wrap; }
+.company-offering .section-tools { margin-bottom: 0; }
+.company-plan.form-stack { border: 1px solid var(--line); border-radius: 7px; padding: 18px; }
+.company-plan h5, .commercial-component h5 { margin: 0; font: 600 14px/1.5 var(--display-font); }
+.commercial-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; align-items: start; }
+.commercial-fields { min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--line-dark); border-radius: 7px; }
+.commercial-fields > legend { padding: 0 6px; font-weight: 600; }
+.commercial-component { min-width: 0; border: 1px solid var(--teal-line); padding: 12px 16px; background: var(--teal-wash); border-radius: 6px; overflow-wrap: anywhere; }
+.commercial-rate { font-family: var(--utility-font); margin: 8px 0; }
+.company-editor-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+.commercial-fields > .form-stack, .commercial-grid > .form-stack, .company-editor-fields > .form-stack, .company-plan > .form-stack { padding: 0; }
 .tag { display: inline-block; background: var(--teal-wash); color: var(--teal-dark); border-radius: 4px; padding: 4px 8px; font-size: 10px; font-weight: 600; white-space: nowrap; }
 .tag.warning { background: var(--amber-wash); color: var(--amber); }
 .runway { margin-bottom: 24px; }

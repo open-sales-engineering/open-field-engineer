@@ -1,10 +1,10 @@
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import type {PoolClient} from 'pg';
-import {catalogFields,catalogMutationSchema,catalogRecordSchema,fiscalYearSchema} from '@ofe/contracts/domain';
-import {accountSchema,type CatalogRecord} from '@ofe/contracts';
+import {catalogFields,catalogMutationSchema,catalogRecordSchema,fiscalYearSchema,topicDataSchema,topicOrderSchema} from '@ofe/contracts/domain';
+import {accountSchema,type CatalogRecord,type Engagement} from '@ofe/contracts';
 import type {WorkspaceRepository} from './repository.js';
-import {requireWrite} from './database.js';
+import {requireWrite,requireAdmin} from './database.js';
 import {OperationError} from './errors.js';
 
 export function fiscalYearRecords(label:string,startDate:string){
@@ -23,6 +23,15 @@ export function fiscalYearRecords(label:string,startDate:string){
   }
   return records;
 }
+export async function resolveCallTopic(client:PoolClient,workspaceId:string,selection:Pick<Engagement,'topic'|'topicId'|'topicVersion'>,previous?:Pick<Engagement,'topic'|'topicId'|'topicVersion'>){
+  if(selection.topicId&&previous?.topicId===selection.topicId)return{topicId:previous.topicId,topic:previous.topic,topicVersion:previous.topicVersion};
+  if(!selection.topicId)return{topicId:selection.topicId,topic:selection.topic??'',topicVersion:undefined};
+  const row=(await client.query("SELECT body,version FROM workspace_catalog WHERE workspace_id=$1 AND id=$2 AND kind='topic'",[workspaceId,selection.topicId])).rows[0];
+  if(!row)throw new OperationError('OFE_TOPIC_UNAVAILABLE','The selected topic is unavailable in this workspace. Reload the topic list.',409);
+  const data=topicDataSchema.parse(row.body);
+  if(data.retired||row.version!==selection.topicVersion)throw new OperationError('OFE_TOPIC_STALE','The selected topic changed or was retired. Reload the current topics before assigning it.',409);
+  return{topicId:selection.topicId,topic:data.name,topicVersion:z.number().int().positive().parse(row.version)};
+}
 export class CatalogService{
   constructor(private readonly repository:WorkspaceRepository){}
   async list():Promise<CatalogRecord[]>{
@@ -30,7 +39,7 @@ export class CatalogService{
   }
   private async put(client:PoolClient,id:string,kind:CatalogRecord['kind'],data:Record<string,unknown>,version?:number){
     const previous=await client.query('SELECT kind,version FROM workspace_catalog WHERE workspace_id=$1 AND id=$2 FOR UPDATE',[this.repository.principal.workspaceId,id]);
-    if(previous.rowCount&&(previous.rows[0]?.kind!==kind||version===undefined||previous.rows[0]?.version!==version))throw new OperationError('OFE_CATALOG_CONFLICT','This catalog record changed. Reload before saving.',409);
+    if(previous.rowCount&&(previous.rows[0]?.kind!==kind||version===undefined||previous.rows[0]?.version!==version)||!previous.rowCount&&version!==undefined)throw new OperationError('OFE_CATALOG_CONFLICT','This catalog record changed. Reload before saving.',409);
     await client.query(`
       INSERT INTO workspace_catalog(workspace_id,id,kind,body,created_by) VALUES($1,$2,$3,$4,$5)
       ON CONFLICT(workspace_id,id) DO UPDATE SET body=excluded.body,version=workspace_catalog.version+1,updated_at=now()
@@ -40,8 +49,15 @@ export class CatalogService{
     requireWrite(this.repository.principal);
     const parsed=catalogMutationSchema.parse(input);
     if(parsed.kind==='period')throw new OperationError('OFE_PERIOD_ACTION','Use the fiscal-year action to create a complete year and its periods.');
-    const data=catalogFields[parsed.kind].parse(parsed.data);
+    let data:Record<string,unknown>=catalogFields[parsed.kind].parse(parsed.data);
     await this.repository.transaction(async client=>{
+      if(parsed.kind==='topic'){
+        requireAdmin(this.repository.principal);
+        if(parsed.expectedVersion===undefined){
+          const rows=await client.query("SELECT body FROM workspace_catalog WHERE workspace_id=$1 AND kind='topic'",[this.repository.principal.workspaceId]);
+          data=topicDataSchema.parse({...data,position:Math.max(-1,...rows.rows.map(row=>topicDataSchema.parse(row.body).position))+1});
+        }
+      }
       const id=parsed.id??randomUUID();await this.put(client,id,parsed.kind,data,parsed.expectedVersion);
       if(parsed.kind==='status'){
         const status=catalogFields.status.parse(data);
@@ -49,6 +65,15 @@ export class CatalogService{
       }
     },true);
     return this.list();
+  }
+  async reorderTopics(input:unknown){
+    const data=topicOrderSchema.parse(input);
+    await this.repository.transaction(async client=>{
+      requireAdmin(this.repository.principal);
+      const rows=await client.query("SELECT id,version FROM workspace_catalog WHERE workspace_id=$1 AND kind='topic' FOR UPDATE",[this.repository.principal.workspaceId]);
+      if(rows.rowCount!==data.topics.length||data.topics.some(topic=>!rows.rows.some(row=>row.id===topic.id&&row.version===topic.expectedVersion)))throw new OperationError('OFE_TOPIC_STALE','The topic list changed. Reload before reordering.',409);
+      for(const[index,topic]of data.topics.entries())await client.query("UPDATE workspace_catalog SET body=jsonb_set(body,'{position}',to_jsonb($3::integer)),version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2",[this.repository.principal.workspaceId,topic.id,index]);
+    },true);
   }
   async createYear(input:unknown){
     requireWrite(this.repository.principal);
@@ -115,6 +140,7 @@ export class CatalogService{
     await this.repository.transaction(async(client)=>{
       const result=await client.query('SELECT kind,version FROM workspace_catalog WHERE workspace_id=$1 AND id=$2 FOR UPDATE',[this.repository.principal.workspaceId,id]);
       if(!result.rowCount)throw new OperationError('OFE_NOT_FOUND','Catalog record not found.',404);
+      if(result.rows[0]?.kind==='topic'){requireAdmin(this.repository.principal);throw new OperationError('OFE_TOPIC_HISTORY','Retire this topic instead of deleting it so historical calls and reports retain their identity.',409);}
       if(result.rows[0]?.version!==version)throw new OperationError('OFE_CATALOG_CONFLICT','The catalog record changed.',409);
       if(result.rows[0]?.kind==='period')throw new OperationError('OFE_PERIOD_HISTORY','Fiscal periods retain account history and cannot be deleted through this action.',409);
       const accounts=await client.query('SELECT body FROM accounts WHERE workspace_id=$1',[this.repository.principal.workspaceId]);

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {generationSummarySchema} from './generation.js';
 import {accountStatusSchema} from './index.js';
+import {topicDataSchema} from './company.js';
+export * from './company.js';
 export * from './discovery.js';
 export * from './customer-data.js';
 export * from './ui.js';
@@ -99,7 +101,7 @@ export const catalogFields={
   period:z.object({label:title,type:z.enum(['year','half','quarter']),start:z.iso.date(),end:z.iso.date(),parentId:id.optional()}),
   executive:z.object({name:title,email:z.union([z.literal(''),z.email()]),territoryId:id.optional(),active:z.boolean()}),
   territory:z.object({name:title}),
-  topic:z.object({name:title,description:z.string().max(4000)}),
+  topic:topicDataSchema,
   competitor:z.object({name:title,category:z.string().max(100),tier:z.number().int().min(1).max(10).optional(),aliases:z.array(title).max(30).optional()}),
   partner:z.object({name:title,website:z.union([z.literal(''),z.url()])}),
   status:z.object({name:title,semanticStatus:accountStatusSchema}),
@@ -229,7 +231,7 @@ export const calendarCorrectionSchema=z.object({
 }).strict().refine(value=>Object.keys(value.changes).length>0||Boolean(value.move),'Provide at least one local correction.');
 export const meetingInventorySchema=z.object({
   id:z.uuid(),createdAt:z.iso.datetime(),expiresAt:z.iso.datetime(),start:z.iso.date(),timezone:z.string(),
-  rows:z.array(z.object({event:calendarEventSchema,sourceKey:z.string(),selfEmail:z.email(),matches:z.array(z.uuid()),unknownDomains:z.array(z.string()),topics:z.array(z.string()),imported:z.boolean(),kind:z.enum(['discovery','demo','evaluation','handoff','adoption','renewal'])})).max(1000),
+  rows:z.array(z.object({event:calendarEventSchema,sourceKey:z.string(),selfEmail:z.email(),matches:z.array(z.uuid()),unknownDomains:z.array(z.string()),topics:z.array(z.string()),topicIds:z.array(z.uuid()).default([]),imported:z.boolean(),kind:z.enum(['discovery','demo','evaluation','handoff','adoption','renewal'])})).max(1000),
 });
 export const calendarActionInputSchema=z.object({
   connectionId:z.uuid(),title:z.string().trim().min(1).max(200),description:z.string().max(4000),

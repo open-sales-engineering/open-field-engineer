@@ -2,10 +2,10 @@ import {createHash,randomUUID} from 'node:crypto';
 import {Temporal} from '@js-temporal/polyfill';
 import {z} from 'zod';
 import {accountSchema,engagementSchema,engagementKindSchema,type RunRequest,type RunEvent} from '@ofe/contracts';
-import {calendarEventSchema,meetingInventorySchema,normalizeCustomerName} from '@ofe/contracts/domain';
+import {calendarEventSchema,meetingInventorySchema,normalizeCustomerName,topicDataSchema} from '@ofe/contracts/domain';
 import {WorkspaceRepository} from './repository.js';
 import {CalendarService,calendarMeetingKey} from './calendars.js';
-import {CatalogService} from './catalog.js';
+import {CatalogService,resolveCallTopic} from './catalog.js';
 import {matchCustomers} from './discovery.js';
 import {requireWrite} from './database.js';
 import {OperationError} from './errors.js';
@@ -29,7 +29,7 @@ export class MeetingService{
     const connections=(await calendars.list()).filter(connection=>connection.connected);
     await emit({runId:request.runId,type:'progress',message:'Reading the selected native calendar week...'});
     await calendars.week(inventory,true,signal);
-    const workspace=await this.repository.snapshot();const topics=(await this.repository.state()).catalog.filter(row=>row.kind==='topic');
+    const workspace=await this.repository.snapshot();const topics=(await this.repository.state()).catalog.filter(row=>row.kind==='topic').map(row=>({...row,data:topicDataSchema.parse(row.data)})).filter(row=>!row.data.retired);
     const rows:z.infer<typeof meetingInventorySchema>['rows']=[];
     for(const connection of connections){
       signal.throwIfAborted();
@@ -48,7 +48,8 @@ export class MeetingService{
         const sourceKey=calendarMeetingKey(event,connection.provider);
         const imported=await this.repository.transaction(async client=>(await client.query('SELECT 1 FROM call_source_links WHERE workspace_id=$1 AND source_key=$2',[this.repository.principal.workspaceId,sourceKey])).rowCount!==0);
         const kind=engagementKindSchema.options.find(kind=>new RegExp(`\\b${kind}\\b`,'i').test(event.title))??'discovery';
-        rows.push({event,sourceKey,selfEmail,matches,unknownDomains,topics:topics.filter(topic=>event.title.toLowerCase().includes(String(topic.data.name).toLowerCase())).map(topic=>String(topic.data.name)),imported,kind});
+        const suggestions=topics.filter(topic=>event.title.toLowerCase().includes(topic.data.name.toLowerCase()));
+        rows.push({event,sourceKey,selfEmail,matches,unknownDomains,topics:suggestions.map(topic=>topic.data.name),topicIds:suggestions.map(topic=>topic.id),imported,kind});
       }
     }
     const now=new Date().toISOString();const result=meetingInventorySchema.parse({id:randomUUID(),createdAt:now,expiresAt:new Date(Date.now()+1800_000).toISOString(),...inventory,rows});
@@ -63,7 +64,7 @@ export class MeetingService{
   async import(id:string,input:unknown){
     requireWrite(this.repository.principal);
     const decision=z.object({
-      sourceKey:z.string().regex(/^[a-f0-9]{64}$/),kind:engagementKindSchema,topic:z.string().max(200),allowSameDay:z.boolean().default(false),
+      sourceKey:z.string().regex(/^[a-f0-9]{64}$/),kind:engagementKindSchema,topic:z.string().max(200).default(''),topicId:z.uuid().nullable().optional(),topicVersion:z.number().int().positive().optional(),allowSameDay:z.boolean().default(false),
       customer:z.discriminatedUnion('type',[z.object({type:z.literal('existing'),id:z.uuid()}).strict(),z.object({type:z.literal('new'),name:z.string().trim().min(1).max(200),domain:z.string().min(1).max(200)}).strict()]),
     }).strict().parse(input);
     const selection=decision.customer;
@@ -91,7 +92,8 @@ export class MeetingService{
       if(!account)throw new OperationError('OFE_MEETING_CUSTOMER','The reviewed customer is unavailable.',409);
       const date=Temporal.Instant.from(row.event.start).toZonedDateTimeISO(preview.timezone).toPlainDate().toString();
       if(!decision.allowSameDay&&(await client.query("SELECT 1 FROM entries WHERE workspace_id=$1 AND kind='engagement' AND account_id=$2 AND body->>'date'=$3",[this.repository.principal.workspaceId,account.id,date])).rowCount)throw new OperationError('OFE_CALL_DUPLICATE','This customer already has a same-day call. Review it or explicitly allow a distinct call.',409);
-      const callId=randomUUID();const call=engagementSchema.parse({id:callId,accountId:account.id,title:row.event.title,kind:decision.kind,topic:decision.topic,date,status:Date.parse(row.event.end)<Date.now()?'completed':'scheduled',notes:'',durationMinutes:Math.min(1440,Math.round((Date.parse(row.event.end)-Date.parse(row.event.start))/60000)),attendees:row.event.participants.map(email=>({name:email,email})),meetingUrl:row.event.meetingUrl??row.event.url,calendarSource:{key:row.sourceKey,meetingIdentity:row.event.meetingIdentity??row.event.sourceId,start:Temporal.Instant.from(row.event.start).toString(),end:Temporal.Instant.from(row.event.end).toString(),timezone:preview.timezone},createdAt:now,updatedAt:now});
+      const selectedTopic=await resolveCallTopic(client,this.repository.principal.workspaceId,decision);
+      const callId=randomUUID();const call=engagementSchema.parse({id:callId,accountId:account.id,title:row.event.title,kind:decision.kind,...selectedTopic,date,status:Date.parse(row.event.end)<Date.now()?'completed':'scheduled',notes:'',durationMinutes:Math.min(1440,Math.round((Date.parse(row.event.end)-Date.parse(row.event.start))/60000)),attendees:row.event.participants.map(email=>({name:email,email})),meetingUrl:row.event.meetingUrl??row.event.url,calendarSource:{key:row.sourceKey,meetingIdentity:row.event.meetingIdentity??row.event.sourceId,start:Temporal.Instant.from(row.event.start).toString(),end:Temporal.Instant.from(row.event.end).toString(),timezone:preview.timezone},createdAt:now,updatedAt:now});
       await client.query("INSERT INTO entries(workspace_id,id,kind,account_id,body,created_by) VALUES($1,$2,'engagement',$3,$4,$5)",[this.repository.principal.workspaceId,callId,account.id,call,this.repository.principal.user.id]);
       await client.query('INSERT INTO call_source_links(workspace_id,source_key,account_id,call_id,created_by) VALUES($1,$2,$3,$4,$5)',[this.repository.principal.workspaceId,row.sourceKey,account.id,callId,this.repository.principal.user.id]);
       await new CatalogService(this.repository).assignActivityWith(client,account.id,date);

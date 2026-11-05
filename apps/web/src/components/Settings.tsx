@@ -14,6 +14,7 @@ import {PersonalPreferences} from './PersonalPreferences';
 import {nativeDesktop} from '../desktop';
 import {uiExperienceSchema,reasoningEffortSchema,reasoningModeSchema,type UiExperience} from '@ofe/contracts/domain';
 const AiCustomization=lazy(()=>import('./AiCustomization'));
+const CompanySettings=lazy(()=>import('./CompanySettings'));
 const Operations=lazy(()=>import('./Operations'));
 const NativeProtection=lazy(()=>import('./NativeProtection'));
 const NativePreferences=lazy(()=>import('./NativePreferences'));
@@ -222,7 +223,8 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
   const sections=[
     {id:'settings-appearance',label:'Appearance',terms:'theme dark light system'},
     {id:'settings-personal',label:'Navigation, shortcuts and setup',terms:'keyboard hotkey groups rename hide order notification countdown onboarding tour'},
-    {id:'settings-catalog',label:'Customer catalogs and fiscal periods',terms:'fiscal year quarter half status executive territory competitor partner topic'},
+    {id:'settings-company',label:'Company context, topics and offerings',terms:'company business product service plan tier pricing license seat metered consumption hybrid allowance overage add-on'},
+    {id:'settings-catalog',label:'Customer catalogs and fiscal periods',terms:'fiscal year quarter half status executive territory competitor partner'},
     {id:'settings-ai',label:'AI customization and memory',terms:'model tier prompts budget retention memory'},
     {id:'settings-operations',label:'Operations and data export',terms:'diagnostics logs server backup connection export'},
     ...(nativeDesktop()?[{id:'settings-native',label:'Native protection and startup',terms:'passphrase hint recovery kit encrypted offline snapshot lock suspend tray close login startup signed update installer TUF publisher'}]:[]),
@@ -285,6 +287,7 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
     <div id="settings-appearance" tabIndex={-1}><AppearanceSettings/></div>
     {actions.updateExperience&&<PersonalPreferences experience={actions.experience??uiExperienceSchema.parse({settings:{},version:0})} onChange={actions.updateExperience} onSetup={()=>actions.openSetup?.()} onTour={()=>actions.openTour?.()}/>}
     <section className="privacy-strip"><ShieldCheck size={25} aria-hidden="true" /><div><strong>Shared workspace. Private integration credentials.</strong><p>PostgreSQL and encrypted credentials live on your server, not this client. Each user's provider and MCP credentials are isolated. Only selected evidence is sent to a model or an explicitly approved tool.</p></div></section>
+    <div id="settings-company" tabIndex={-1}><Suspense fallback={<p role="status">Loading company configuration...</p>}><CompanySettings key={`${state.workspaceId}:${state.user.id}`} state={state} onChange={actions.applyState}/></Suspense></div>
     <div id="settings-catalog" tabIndex={-1}><Catalog state={state} onChange={actions.applyState}/></div>
     <div id="settings-ai" tabIndex={-1}><Suspense fallback={<p role="status">Loading AI customization...</p>}><AiCustomization state={state}/></Suspense></div>
     <div id="settings-operations" tabIndex={-1}><Suspense fallback={<p role="status">Loading server operations...</p>}><Operations state={state}/></Suspense></div>

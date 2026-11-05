@@ -5,6 +5,8 @@ import { playbooks } from '@ofe/contracts/playbooks';
 import {isCompletedEngagement, stageSchema, type Account, type Artifact, type CatalogRecord, type Engagement, type Entity, type Opportunity, type Task, type Workspace } from '@ofe/contracts';
 import type { RecordDraft } from './RecordEditor';
 import { Markdown } from './Markdown';
+import {callTopicKey} from '@ofe/contracts/domain';
+import {topicFilterOptions} from './TopicPicker';
 
 export interface ViewActions {
   edit(draft: RecordDraft): void;
@@ -116,13 +118,17 @@ export function PipelineView({ opportunities, accounts, actions }: { opportuniti
   </>;
 }
 
-export function EngagementsView({ engagements, accounts, actions }: { engagements: Engagement[]; accounts: Account[]; actions: ViewActions }) {
+export function EngagementsView({ engagements, accounts, catalog, actions }: { engagements: Engagement[]; accounts: Account[]; catalog:CatalogRecord[]; actions: ViewActions }) {
+  const [topic,setTopic]=useState('');
+  const options=topicFilterOptions(catalog,engagements),selected=options.some(option=>option.key===topic)?topic:'';
+  const filtered=engagements.filter(call=>!selected||callTopicKey(call)===selected);
   return <>
+    <div className="section-tools"><label>Call topic filter<select value={selected} onChange={event=>setTopic(event.target.value)}><option value="">All call topics</option>{options.map(option=><option key={option.key} value={option.key}>{option.label}</option>)}</select></label></div>
     <div className="section-tools"><p className="muted">Only notes you record become local evidence for the assistant.</p><button className="button" type="button" onClick={() => actions.edit({ kind: 'engagement' })}><Plus size={16} aria-hidden="true" />Add engagement</button></div>
-    {engagements.length ? <div className="engagement-list">{engagements.toSorted((a, b) => b.date.localeCompare(a.date)).map((item) => <article className="panel" key={item.id}>
+    {filtered.length ? <div className="engagement-list">{filtered.toSorted((a, b) => b.date.localeCompare(a.date)).map((item) => <article className="panel" key={item.id}>
       <div className="panel-heading"><div><span className="eyebrow">{accounts.find((account) => account.id === item.accountId)?.name} / {dateLabel(item.date)}</span><h3>{item.title}</h3></div><div className="inline"><span className="tag">{item.kind}</span><span className="tag">{item.status??'completed'}</span><RecordButtons label={item.title} onEdit={() => actions.edit({ kind: 'engagement', record: item })} onDelete={() => actions.remove('engagement', item.id, item.title)} /></div></div>
       <div className="panel-padding"><p className="note-text">{item.notes || 'No notes recorded.'}</p><div className="detail-meta"><span className="tag">{item.durationMinutes??0} min</span>{item.topic&&<span className="muted">{item.topic}</span>}</div><div className="detail-footer"><button className="button secondary" type="button" onClick={()=>actions.callWorkspace(item)}>Transcripts, prep and extraction</button><button className="button secondary" type="button" onClick={()=>actions.demos(item.accountId,item.id)}>Manage demos</button><button className="text-button" type="button" onClick={() => { actions.selectAccount(item.accountId); actions.usePlaybook('follow-up'); }}>Draft a follow-up<ArrowRight size={16} aria-hidden="true" /></button></div></div>
-    </article>)}</div> : <EmptyState title="Capture your first engagement" description="Record discovery, demos, evaluations, handoffs, adoption reviews and renewal conversations." action="Add engagement" onAction={() => actions.edit({ kind: 'engagement' })} />}
+    </article>)}</div> : engagements.length?<EmptyState title="No calls match this topic" description="Choose another topic or clear the topic filter."/>:<EmptyState title="Capture your first engagement" description="Record discovery, demos, evaluations, handoffs, adoption reviews and renewal conversations." action="Add engagement" onAction={() => actions.edit({ kind: 'engagement' })} />}
   </>;
 }
 

@@ -3,6 +3,7 @@ import {engagementStatusSchema, engagementKindSchema, stageSchema, type Account,
 import { formText, today } from '../lib';
 import { Modal } from './Modal';
 import {accountStatusSchema as AccountStatus,accountSchema} from '@ofe/contracts';
+import {TopicPicker,topicSelection} from './TopicPicker';
 
 export type RecordDraft =
   | { kind: 'account'; record?: Account }
@@ -63,7 +64,7 @@ export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onCl
           type: 'save-engagement', id: draft.record?.id, accountId: value('accountId'), title: value('title'),
           kind: engagementKindSchema.parse(value('kind')), date: value('date'), notes: value('notes'),
           status:engagementStatusSchema.parse(callStatus),
-          durationMinutes:Number(value('durationMinutes')||0),topic:value('topic'),
+          durationMinutes:Number(value('durationMinutes')||0),...topicSelection(form,catalog,draft.record),
           meetingUrl:value('meetingUrl')||undefined,
           notesDocumentId:draft.record?.notesDocumentId,prepDocumentId:draft.record?.prepDocumentId,
         };
@@ -139,7 +140,7 @@ export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onCl
           </div>
           <label>Call state<select value={callStatus} onChange={event=>setCallStatus(engagementStatusSchema.parse(event.target.value))} disabled={busy}>{engagementStatusSchema.options.map(status=><option value={status} key={status}>{status}</option>)}</select><span className="help">Draft calls may be undated. Draft and scheduled calls are not counted as completed activity or captured as Career evidence.</span></label>
           <label>Notes<textarea name="notes" rows={10} maxLength={40_000} defaultValue={draft.record?.notes} disabled={busy} placeholder="Record what was discussed, what was agreed, and what still needs verification." /></label>
-          <div className="form-row"><label>Duration (minutes)<input name="durationMinutes" type="number" min={0} max={1440} defaultValue={draft.record?.durationMinutes??0}/></label><label>Topic<input name="topic" maxLength={200} defaultValue={draft.record?.topic}/></label></div>
+          <div className="form-row"><label>Duration (minutes)<input name="durationMinutes" type="number" min={0} max={1440} defaultValue={draft.record?.durationMinutes??0}/></label><TopicPicker catalog={catalog} current={draft.record} disabled={busy}/></div>
           <label>Meeting URL<input name="meetingUrl" type="url" defaultValue={draft.record?.meetingUrl}/></label>
         </>}
         {draft.kind === 'task' && <>

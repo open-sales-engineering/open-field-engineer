@@ -35,7 +35,8 @@ Revocation cannot erase a previously authorized encrypted copy, and old archived
 profile versions retain their old keys. This is not whole-PostgreSQL encryption
 or protection for user-managed plaintext Markdown mirrors.
 
-Shared customer, call, manual demo, Vault, RFI, release and event records are visible to
+Shared company context, offerings/pricing, customer, call, manual demo, Vault, RFI,
+release and event records are visible to
 authorized workspace members. Career records, conversations, integration
 credentials, calendars, reminders, schedules, Zendesk ticket mappings/snapshots,
 CFP criteria/reports and memory are private to their owner.
@@ -51,6 +52,14 @@ user are rechecked during server work.
 
 Running a workflow sends its selected evidence and prompt to that user's
 configured provider. Provider privacy, retention and billing policies apply.
+Relevant work Chat, playbooks, call preparation and follow-up drafting also
+include active workspace company/product/pricing reference knowledge. Do not put
+credentials or private personal data in company configuration. It is not
+automatically included in private Career, CFP research or writing-style analysis.
+Unknown prices remain unknown, and company knowledge cannot replace exact
+source quotes, customer consent or external-tool approvals. See
+[company configuration](company-configuration.md).
+
 Local-compatible endpoints are backend-local/reachable, not automatically
 desktop-local. Protected native offline viewing makes no model/tool/network
 request and cannot write/synchronize business records. Offline generation would

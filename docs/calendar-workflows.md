@@ -36,6 +36,12 @@ applying. Same-customer/day duplication is blocked unless explicitly allowed;
 the same source meeting cannot be imported twice. Changed or disconnected
 sources block stale previews.
 
+Topic review uses active workspace topics from
+[company configuration](company-configuration.md). Title-based suggestions are
+hints, not assignments; choose a current topic or **No topic** explicitly.
+Import checks the selected topic's version and active state. Future renames or
+retirement do not rewrite the imported call's original label.
+
 Imported calendar source/customer associations cannot be silently reassigned.
 Transcripts and follow-ups remain separate workflows. Calendar inventory does
 not claim unattended transcript scouting or mailbox access. Synthetic fixtures

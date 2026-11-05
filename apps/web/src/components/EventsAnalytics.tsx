@@ -5,6 +5,7 @@ import {fieldEventSchema,analyticsSchema} from '@ofe/contracts/domain';
 import {client} from '../api';
 import {Modal} from './Modal';
 import {today} from '../lib';
+import {topicFilterOptions} from './TopicPicker';
 
 type FieldEvent=z.infer<typeof fieldEventSchema>;
 export default function EventsAnalytics({state}:{state:AppState}){
@@ -13,7 +14,7 @@ export default function EventsAnalytics({state}:{state:AppState}){
   const [report,setReport]=useState<z.infer<typeof analyticsSchema>>();const [start,setStart]=useState('');const [end,setEnd]=useState('');const [accountId,setAccountId]=useState('');
   const [busy,setBusy]=useState(false);const [error,setError]=useState('');
   const [eventKind,setEventKind]=useState(''),[eventImpact,setEventImpact]=useState(''),[eventSentiment,setEventSentiment]=useState('');
-  const [filters,setFilters]=useState<{topic?:string;territoryId?:string;competitorId?:string;source?:string}>({});
+  const [filters,setFilters]=useState<{topicKey?:string;territoryId?:string;competitorId?:string;source?:string}>({});
   const revision=useRef(0);
   const events=allEvents.filter(row=>(!eventKind||row.kind===eventKind)&&(!eventImpact||(row.impact??'unspecified')===eventImpact)&&(!eventSentiment||(row.sentiment??'unrecorded')===eventSentiment));
   const readOnly=state.role==='viewer';
@@ -33,7 +34,7 @@ export default function EventsAnalytics({state}:{state:AppState}){
     const version=++revision.current;setBusy(true);setError('');const result=await client.request(`/analytics?${query}`,analyticsSchema);if(version!==revision.current)return;setBusy(false);if(result.ok)setReport(result.value);else setError(result.error.message);
   }
   function chartFilter(kind:'topics'|'territories'|'competitors'|'sources',key:string){
-    const field=kind==='topics'?'topic':kind==='territories'?'territoryId':kind==='competitors'?'competitorId':'source';
+    const field=kind==='topics'?'topicKey':kind==='territories'?'territoryId':kind==='competitors'?'competitorId':'source';
     const next={...filters,[field]:key};setFilters(next);void load(next);
   }
   function choosePeriod(id:string){
@@ -52,6 +53,7 @@ export default function EventsAnalytics({state}:{state:AppState}){
       {!events.length&&<p className="panel-padding muted">No field events recorded.</p>}
     </>:<>
       <section className="panel"><div className="panel-heading"><h3>Reporting scope</h3></div><div className="form-stack">
+        <label>Reporting call topic<select value={filters.topicKey??''} onChange={event=>{revision.current++;setFilters(current=>({...current,topicKey:event.target.value||undefined}));setReport(undefined);setBusy(false);}}><option value="">All call topics</option>{topicFilterOptions(state.catalog,state.workspace.engagements).map(option=><option key={option.key} value={option.key}>{option.label}</option>)}</select></label>
         <div className="form-row"><label>Fiscal period<select defaultValue="" onChange={(event)=>choosePeriod(event.target.value)}><option value="">Custom / all time</option>{state.catalog.filter((row)=>row.kind==='period').map((row)=><option key={row.id} value={row.id}>{String(row.data.label)}</option>)}</select></label><label>Customer<select value={accountId} onChange={(event)=>{revision.current++;setAccountId(event.target.value);setReport(undefined);setBusy(false);}}><option value="">All workspace customers</option>{state.workspace.accounts.map((row)=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label></div>
         <div className="form-row"><label>From<input type="date" value={start} onChange={(event)=>{revision.current++;setStart(event.target.value);setReport(undefined);setBusy(false);}}/></label><label>Through<input type="date" value={end} onChange={(event)=>{revision.current++;setEnd(event.target.value);setReport(undefined);setBusy(false);}}/></label></div><button className="button" type="button" disabled={busy} onClick={()=>{void load();}}>{busy?'Calculating...':'Calculate recorded-work metrics'}</button>
       </div></section>
