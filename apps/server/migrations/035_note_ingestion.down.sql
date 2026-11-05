@@ -1,0 +1,13 @@
+DROP INDEX feedback_note_source;
+DROP INDEX followup_note_source;
+DELETE FROM customer_feedback WHERE document_id IS NOT NULL;
+DELETE FROM customer_followups WHERE document_id IS NOT NULL;
+ALTER TABLE customer_feedback DROP CONSTRAINT feedback_one_evidence_source;
+ALTER TABLE customer_feedback DROP CONSTRAINT feedback_document_source;
+ALTER TABLE customer_feedback DROP COLUMN document_id;
+ALTER TABLE customer_feedback ALTER COLUMN transcript_id SET NOT NULL;
+ALTER TABLE customer_followups DROP CONSTRAINT followup_one_evidence_source;
+ALTER TABLE customer_followups DROP CONSTRAINT followup_document_source;
+ALTER TABLE customer_followups DROP COLUMN document_id;
+DROP TABLE document_processing;
+DROP TABLE call_note_scaffolds;

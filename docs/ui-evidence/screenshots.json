@@ -1,8 +1,4 @@
 {
-  "capturedAt": "2026-11-03T18:26:57.944Z",
-  "synthetic": true,
-  "liveExternalRequests": 0,
-  "calendarTransport": "fixture-only",
   "captures": [
     {
       "id": "sign-in",
@@ -160,7 +156,7 @@
     },
     {
       "id": "follow-up-evidence",
-      "title": "Verbatim transcript grounding and source identity",
+      "title": "Verbatim original grounding and source identity",
       "page": "followups",
       "file": "023-follow-up-evidence.png",
       "kind": "view"
@@ -724,6 +720,522 @@
       "page": "career",
       "file": "103-private-owner-boundary.png",
       "kind": "view"
+    },
+    {
+      "id": "source-discovery",
+      "title": "Original source evidence, private suggestions and explicit domain review",
+      "page": "discovery",
+      "file": "104-source-discovery.png",
+      "kind": "view"
+    },
+    {
+      "id": "source-profile",
+      "title": "Pinned source-purpose mapping and derived arguments",
+      "page": "discovery",
+      "file": "105-source-profile.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "daily-priorities",
+      "title": "Deterministic recorded priorities, explanations and private history",
+      "page": "daily",
+      "file": "106-daily-priorities.png",
+      "kind": "view"
+    },
+    {
+      "id": "daily-scheduling",
+      "title": "Weekday/leave-aware daily schedule admission",
+      "page": "daily",
+      "file": "107-daily-scheduling.png",
+      "kind": "view"
+    },
+    {
+      "id": "career-files",
+      "title": "Private Markdown projection, external-write conflict state and history",
+      "page": "career",
+      "file": "108-career-files.png",
+      "kind": "view"
+    },
+    {
+      "id": "career-catch-up",
+      "title": "Completed-week private catch-up with bounded retries and Markdown artifacts",
+      "page": "career",
+      "file": "109-career-catch-up.png",
+      "kind": "view"
+    },
+    {
+      "id": "personal-navigation",
+      "title": "Owner-private navigation, shortcuts and setup controls",
+      "page": "settings",
+      "file": "110-personal-navigation.png",
+      "kind": "panel"
+    },
+    {
+      "id": "guided-setup",
+      "title": "Real role/provider/source setup without seeded production records",
+      "page": "settings",
+      "file": "111-guided-setup.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "product-tour",
+      "title": "Replayable anchored product walkthrough",
+      "page": "overview",
+      "file": "112-product-tour.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "notification-center",
+      "title": "Owner-private durable notifications and grouped error history",
+      "page": "overview",
+      "file": "113-notification-center.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "app-help",
+      "title": "Committed independent app help and source-safe support cards",
+      "page": "overview",
+      "file": "114-app-help.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-account-team-confirmation",
+      "title": "Observed native self/role and exact immutable account-team request",
+      "page": "accounts",
+      "file": "115-native-account-team-confirmation.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-account-team-history",
+      "title": "Native-confirmed self membership and owner-private outcome history",
+      "page": "accounts",
+      "file": "116-native-account-team-history.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "api-salesforce",
+      "title": "Instance/version configuration without private organization or role defaults",
+      "page": "settings",
+      "file": "117-api-salesforce.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-inbox-review",
+      "title": "Native self/sender/customer proof with original private mailbox review choices",
+      "page": "discovery",
+      "file": "118-native-inbox-review.png",
+      "kind": "view"
+    },
+    {
+      "id": "native-mailbox-policy",
+      "title": "Explicit native read cadence, copy-safe scope, triage and reply controls",
+      "page": "discovery",
+      "file": "119-native-mailbox-policy.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-mailbox-draft-confirmation",
+      "title": "Exact owned mailbox, customer recipients and reviewed unsent draft body",
+      "page": "followups",
+      "file": "120-native-mailbox-draft-confirmation.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-mailbox-draft-history",
+      "title": "Native-verified unsent draft and durable one-use outcome history",
+      "page": "followups",
+      "file": "121-native-mailbox-draft-history.png",
+      "kind": "view"
+    },
+    {
+      "id": "native-github-queue",
+      "title": "Proved native self responsibilities, exact-commit CI, private scores and decisions",
+      "page": "daily",
+      "file": "122-native-github-queue.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-github-policy",
+      "title": "Explicit fixed repository read consent without generic tool or external-write authority",
+      "page": "daily",
+      "file": "123-native-github-policy.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "feedback-release-check",
+      "title": "Private native closure and exact quoted release-note references awaiting review",
+      "page": "feedback",
+      "file": "124-feedback-release-check.png",
+      "kind": "panel"
+    },
+    {
+      "id": "feedback-resolution-review",
+      "title": "Human-reviewed issue-closure basis with fresh native and stale-feedback guards",
+      "page": "feedback",
+      "file": "125-feedback-resolution-review.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "calendar-alternate",
+      "title": "Separate approved self-participant alternate week, never automatic API failover or native write proof",
+      "page": "week",
+      "file": "126-calendar-alternate.png",
+      "kind": "panel"
+    },
+    {
+      "id": "calendar-analysis",
+      "title": "Persisted native availability analysis, acknowledgement and target-week schedule controls",
+      "page": "week",
+      "file": "127-calendar-analysis.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-invitation-confirmation",
+      "title": "Exact self-only invitation response, native organizer and unchanged guest authority",
+      "page": "week",
+      "file": "128-native-invitation-confirmation.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-invitation-history",
+      "title": "Native-confirmed participant-only response and non-replayable outcome history",
+      "page": "week",
+      "file": "129-native-invitation-history.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-career-evidence",
+      "title": "Explicit private dated native metadata, review status and no-inferred-impact limitations",
+      "page": "career",
+      "file": "130-native-career-evidence.png",
+      "kind": "panel"
+    },
+    {
+      "id": "career-source-provenance",
+      "title": "Reviewed source versions/provenance and automatically mirrored private evidence ledger",
+      "page": "career",
+      "file": "131-career-source-provenance.png",
+      "kind": "panel"
+    },
+    {
+      "id": "note-ingestion",
+      "title": "Bound completed-call note ingestion, independent workflow receipts and automatic source controls",
+      "page": "vault",
+      "file": "132-note-ingestion.png",
+      "kind": "panel"
+    },
+    {
+      "id": "note-template",
+      "title": "Real safe-placeholder Markdown scaffold editor, independent from model instructions",
+      "page": "settings",
+      "file": "133-note-template.png",
+      "kind": "panel"
+    },
+    {
+      "id": "portable-skills",
+      "title": "Real neutral Agent Skill bundle export and private preference-only import controls",
+      "page": "settings",
+      "file": "134-portable-skills.png",
+      "kind": "panel"
+    },
+    {
+      "id": "legacy-memory-review",
+      "title": "Owner-private legacy quarantine and explicit Career/Work scope review, not automatic recall",
+      "page": "memory",
+      "file": "135-legacy-memory-review.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-chat-sources",
+      "title": "Original native Slack/Teams requester, recipient, conversation privacy and owner-private review",
+      "page": "discovery",
+      "file": "136-native-chat-sources.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-chat-private-policy",
+      "title": "Separate private/direct read consent, native bounds, retention and automatic admission",
+      "page": "discovery",
+      "file": "137-native-chat-private-policy.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-chat-private-share",
+      "title": "Additional explicit private-to-customer sharing consent, never automatic promotion of triage",
+      "page": "discovery",
+      "file": "138-native-chat-private-share.png",
+      "kind": "panel"
+    },
+    {
+      "id": "source-admission",
+      "title": "Durable selected-source collection with unchanged native/MCP permissions and explicit partial policy",
+      "page": "discovery",
+      "file": "139-source-admission.png",
+      "kind": "panel"
+    },
+    {
+      "id": "source-admission-history",
+      "title": "Independent source jobs, immutable admission identities and per-source results without auto-accepting suggestions",
+      "page": "discovery",
+      "file": "140-source-admission-history.png",
+      "kind": "panel"
+    },
+    {
+      "id": "private-native-triage",
+      "title": "Bounded native authored-message groups and source observations stay private to the return review",
+      "page": "daily",
+      "file": "141-private-native-triage.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-gong-policy",
+      "title": "Native trusted identity, commercial/participant scopes and durable missing-transcript scout policy",
+      "page": "discovery",
+      "file": "142-native-gong-policy.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "public-incident-policy",
+      "title": "Fixed unauthenticated public page/component/service-term grant, not customer impact inference",
+      "page": "discovery",
+      "file": "143-public-incident-policy.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-gong-recovery",
+      "title": "Complete uniquely proved saved-meeting recording stays pending until shared import review",
+      "page": "engagements",
+      "file": "144-native-gong-recovery.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-gong-import",
+      "title": "Fresh native privacy, participant, CRM, saved-version and exact pending-evidence confirmation",
+      "page": "engagements",
+      "file": "145-native-gong-import.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-gong-context",
+      "title": "Private commercial/customer/participant-qualified historical context never becomes another meeting",
+      "page": "discovery",
+      "file": "146-native-gong-context.png",
+      "kind": "panel"
+    },
+    {
+      "id": "generation-source-plan",
+      "title": "Per-run shared-context selection retains exact generic approvals and native source qualifications",
+      "page": "followups",
+      "file": "147-generation-source-plan.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "generation-source-coverage",
+      "title": "Real separately gathered profile, complete recording and native incident provenance with original-source guards",
+      "page": "followups",
+      "file": "148-generation-source-coverage.png",
+      "kind": "panel"
+    },
+    {
+      "id": "proactive-prep-policy",
+      "title": "Explicit customer/model/native-calendar lead-window policy with durable task and no-overwrite bounds",
+      "page": "engagements",
+      "file": "149-proactive-prep-policy.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "proactive-prep-outcomes",
+      "title": "Actual claimed child task produces a projected linked briefing, not a duplicate call or placeholder",
+      "page": "engagements",
+      "file": "150-proactive-prep-outcomes.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-account-baseline-policy",
+      "title": "Observed native actor, exact verified account pins and fixed amount/currency read consent",
+      "page": "daily",
+      "file": "151-native-account-baseline-policy.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-account-changes",
+      "title": "Actual native opportunity/currency endpoints, ranked deltas and explicit no-backdating/no-ARR limits",
+      "page": "daily",
+      "file": "152-native-account-changes.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-daily-wrapup",
+      "title": "Actual native recording attendance remains separate from recorded completion and calendar acceptance",
+      "page": "daily",
+      "file": "153-native-daily-wrapup.png",
+      "kind": "panel"
+    },
+    {
+      "id": "wrapup-backfill",
+      "title": "Human original notes replace only a pristine scaffold under current call/document guards",
+      "page": "daily",
+      "file": "154-wrapup-backfill.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "live-return-source-plan",
+      "title": "Exact private native/public-feed selection, authorization generations, partial policy and no shared write grant",
+      "page": "daily",
+      "file": "155-live-return-source-plan.png",
+      "kind": "panel"
+    },
+    {
+      "id": "live-return-source-outcomes",
+      "title": "Actual parent-bound native source tasks complete before the private return snapshot, without old-cache substitution",
+      "page": "daily",
+      "file": "156-live-return-source-outcomes.png",
+      "kind": "panel"
+    },
+    {
+      "id": "chat-source-default",
+      "title": "Default semantic reviewed-capability planning with explicit/all/source-free controls",
+      "page": "assistant",
+      "file": "157-chat-source-default.png",
+      "kind": "view"
+    },
+    {
+      "id": "chat-source-plan",
+      "title": "Durable private semantic plan with actual selected capabilities, excluded scope and exact-call approval boundary",
+      "page": "assistant",
+      "file": "158-chat-source-plan.png",
+      "kind": "view"
+    },
+    {
+      "id": "model-capability-unknown",
+      "title": "Live catalog identity without fabricated reasoning support or automatic inference",
+      "page": "assistant",
+      "file": "159-model-capability-unknown.png",
+      "kind": "panel"
+    },
+    {
+      "id": "model-capability-consent",
+      "title": "Explicit bounded synthetic setting and invalid-value probe consent, without customer context or tools",
+      "page": "assistant",
+      "file": "160-model-capability-consent.png",
+      "kind": "panel"
+    },
+    {
+      "id": "model-capability-observed",
+      "title": "Private model-bound observed reasoning with real telemetry, parameter validation and independent expiry",
+      "page": "assistant",
+      "file": "161-model-capability-observed.png",
+      "kind": "panel"
+    },
+    {
+      "id": "rotating-runtime-diagnostics",
+      "title": "Actual runtime health, bounded private source-safe rotating logs and explicit degraded/recovery guidance",
+      "page": "settings",
+      "file": "162-rotating-runtime-diagnostics.png",
+      "kind": "panel"
+    },
+    {
+      "id": "operational-log-recovery",
+      "title": "Exact request correlation and real interrupted-lease/log integrity recovery without queued or uncertain-action replay",
+      "page": "settings",
+      "file": "163-operational-log-recovery.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-local-vault",
+      "title": "Actual hidden native folder inventory and exact reviewed sharing scope with synthetic picker",
+      "page": "vault",
+      "file": "164-native-local-vault.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-editor-mirror",
+      "title": "Real scoped native mirror, default-editor action and keep-both conflict copy with a synthetic opener",
+      "page": "vault",
+      "file": "165-native-editor-mirror.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-call-relink",
+      "title": "Actual native note launch and moved-file relinking preserve saved call/customer/hash/provenance",
+      "page": "engagements",
+      "file": "166-native-call-relink.png",
+      "kind": "dialog"
+    },
+    {
+      "id": "native-startup-preferences",
+      "title": "Actual native versioned tray/close/startup controls with explicit confirmation and unsupported-development login gating",
+      "page": "settings",
+      "file": "167-native-startup-preferences.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-profile-protection",
+      "title": "Actual owner-bound encrypted snapshot, passphrase/hint lifecycle and secret-free recovery controls",
+      "page": "settings",
+      "file": "168-native-profile-protection.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-device-lock",
+      "title": "Real OS lock signal drops active keys and replaces remote content with bundled protected recovery",
+      "page": "settings",
+      "file": "169-native-device-lock.png",
+      "kind": "view"
+    },
+    {
+      "id": "native-offline-snapshot",
+      "title": "Actual encrypted committed data remains usable read-only after the real fixture server is stopped",
+      "page": "settings",
+      "file": "170-native-offline-snapshot.png",
+      "kind": "view"
+    },
+    {
+      "id": "native-profile-recovery",
+      "title": "Actual offline restart and single-use active-profile recovery preserve original encrypted data without exposing a kit",
+      "page": "settings",
+      "file": "171-native-profile-recovery.png",
+      "kind": "view"
+    },
+    {
+      "id": "native-update-verification",
+      "title": "Actual maintained TUF client, role/root/digest validation and verified installer state through a synthetic OS bridge",
+      "page": "settings",
+      "file": "172-native-update-verification.png",
+      "kind": "panel"
+    },
+    {
+      "id": "native-update-confirmation",
+      "title": "Exact real TUF target/version/hash approval before separately simulated native OS confirmation and handoff",
+      "page": "settings",
+      "file": "173-native-update-confirmation.png",
+      "kind": "panel"
+    },
+    {
+      "id": "operator-encrypted-storage",
+      "title": "Real separate operator authentication, signed receipt/key custody and full encrypted archive catalog with synthetic Linux/Compose proof adapters",
+      "page": "operator",
+      "file": "174-operator-encrypted-storage.png",
+      "kind": "panel"
+    },
+    {
+      "id": "operator-restore-preview",
+      "title": "Actual encrypted archive digest and original installation-bound restore review, before any passphrase or exact source-fencing approval",
+      "page": "operator",
+      "file": "175-operator-restore-preview.png",
+      "kind": "panel"
+    },
+    {
+      "id": "operator-quarantined-recovery",
+      "title": "Real authenticated AES-GCM full-state restore into a keep-both encrypted generation, stopped and pending separate reviewed activation; Linux/Compose adapters remain synthetic",
+      "page": "operator",
+      "file": "176-operator-quarantined-recovery.png",
+      "kind": "panel"
     }
-  ]
+  ],
+  "capturedAt": "2026-11-04T23:58:41.377Z",
+  "synthetic": true,
+  "liveExternalRequests": 0,
+  "calendarTransport": "fixture-only",
+  "nativeClient": true
 }

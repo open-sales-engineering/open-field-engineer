@@ -33,12 +33,21 @@ describe('reviewed JSON REST operation contracts',()=>{
     expect(apiCatalog({...source,api:{service:'zendesk',authentication:'bearer'}}).some(operation=>operation.name==='list_organization_tickets'&&operation.readOnly)).toBe(true);
     expect(apiCatalog({...source,api:{service:'slack',authentication:'bearer'}}).some(operation=>operation.name==='post_message'&&!operation.readOnly)).toBe(true);
     expect(()=>apiCatalog({...source,api:{service:'github',authentication:'bearer'}})).toThrow(/repository/);
-    expect(apiCatalog({...source,repository:'example-owner/example-repository',api:{service:'github',authentication:'bearer'}}).every(operation=>operation.path.startsWith('/repos/example-owner/example-repository/'))).toBe(true);
+    const catalog=apiCatalog({...source,repository:'example-owner/example-repository',api:{service:'github',authentication:'bearer'}});
+    expect(catalog.filter(operation=>!['search_issues','list_issue_types'].includes(operation.name)).every(operation=>operation.path.startsWith('/repos/example-owner/example-repository/'))).toBe(true);
+    expect(catalog.find(operation=>operation.name==='list_issue_types')?.path).toBe('/orgs/example-owner/issue-types');
+    expect(catalog.find(operation=>operation.name==='search_issues')?.inputSchema).toMatchObject({properties:{query:{type:'string'}},additionalProperties:false});
   });
   it('requires explicit API definitions and rejects unsafe authentication headers',()=>{
     const source=config();
     expect(connectorConfigSchema.safeParse({...source,api:{service:'generic',authentication:'none'}}).success).toBe(false);
     expect(connectorConfigSchema.safeParse({...source,api:{service:'slack',authentication:'header',headerName:'Host'}}).success).toBe(false);
     expect(connectorConfigSchema.safeParse({...source,apiAlternatives:{lookup:{connectorId:source.id,toolName:'lookup',argumentMap:{}}}}).success).toBe(false);
+  });
+  it('keeps native GitHub text search in the selected repository even for query-like source text',()=>{
+    const source={...config(),repository:'synthetic-owner/scoped-repository',api:{service:'github' as const,authentication:'none' as const}};
+    const operation=apiCatalog(source).find(operation=>operation.name==='search_issues')!;
+    const url=new URL(apiRequest(source,operation,{query:'" OR repo:other-owner/other-repository',per_page:50}).url);
+    expect(url.searchParams.get('q')).toBe('repo:synthetic-owner/scoped-repository is:issue "  OR repo:other-owner/other-repository"');
   });
 });

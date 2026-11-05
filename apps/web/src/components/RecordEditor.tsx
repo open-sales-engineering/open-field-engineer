@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import {engagementStatusSchema, engagementKindSchema, stageSchema, type Account, type AppState, type Artifact, type CatalogRecord, type Engagement, type Mutation, type Opportunity, type Result, type Task } from '@ofe/contracts';
 import { formText, today } from '../lib';
 import { Modal } from './Modal';
-import {accountStatusSchema as AccountStatus} from '@ofe/contracts';
+import {accountStatusSchema as AccountStatus,accountSchema} from '@ofe/contracts';
 
 export type RecordDraft =
   | { kind: 'account'; record?: Account }
@@ -20,6 +20,9 @@ export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onCl
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [callStatus,setCallStatus]=useState(draft.kind==='engagement'?draft.record?.status??'completed':'completed');
+  const competitors=catalog.filter(row=>row.kind==='competitor');
+  const categories=[...new Set(competitors.map(row=>String(row.data.category||'General')))];
+  const [responseModes,setResponseModes]=useState<Record<string,string>>(()=>Object.fromEntries(categories.map(category=>[category,draft.kind==='account'?draft.record?.competitorResponses?.[category]?.status??(competitors.some(row=>String(row.data.category||'General')===category&&draft.record?.competitorIds?.includes(row.id))?'selected':'unknown'):'unknown'])));
   const title = `${draft.record ? 'Edit' : 'Add'} ${names[draft.kind]}`;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -34,10 +37,13 @@ export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onCl
       case 'account':
         mutation = {
           ...draft.record,type:'save-account',id:draft.record?.id,name:value('name'),industry:value('industry'),website:value('website'),notes:value('notes'),
-          status:AccountStatus.parse(value('status')),executiveId:value('executiveId')||null,territoryId:value('territoryId')||null,
+          status:AccountStatus.parse(value('status').startsWith('custom:')?catalog.find(row=>row.id===value('status').slice(7))?.data.semanticStatus:value('status')),
+          customStatusId:value('status').startsWith('custom:')?value('status').slice(7):null,
+          executiveId:value('executiveId')||null,territoryId:value('territoryId')||null,
           annualRevenue:Number(value('annualRevenue')||0),currency:value('currency').toUpperCase(),
           periodIds:form.getAll('periodIds').filter((id):id is string=>typeof id==='string'),
           competitorIds:form.getAll('competitorIds').filter((id):id is string=>typeof id==='string'),
+          competitorResponses:accountSchema.shape.competitorResponses.parse(Object.fromEntries(categories.map(category=>[category,responseModes[category]==='selected'?{status:'selected',competitorIds:form.getAll('competitorIds').filter((id):id is string=>typeof id==='string'&&competitors.some(row=>row.id===id&&String(row.data.category||'General')===category))}:{status:responseModes[category]??'unknown'}]))),
           partnerIds:form.getAll('partnerIds').filter((id):id is string=>typeof id==='string'),
           aliases:value('aliases').split('\n').map((text)=>text.trim()).filter(Boolean),
           emailDomains:value('emailDomains').split('\n').map((text)=>text.trim().toLowerCase()).filter(Boolean),
@@ -104,13 +110,13 @@ export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onCl
             <label>Website<input name="website" type="url" placeholder="https://example.com" defaultValue={draft.record?.website} disabled={busy} /></label>
           </div>
           <label>Goals and context<textarea name="notes" rows={7} maxLength={40_000} defaultValue={draft.record?.notes} disabled={busy} placeholder="Business outcomes, stakeholders, technical context and known constraints." /></label>
-          <div className="form-row"><label>Account status<select name="status" defaultValue={draft.record?.status??'draft'}>{AccountStatus.options.map((status)=><option key={status} value={status}>{status}</option>)}</select></label><label>Account executive<select name="executiveId" defaultValue={draft.record?.executiveId??''}><option value="">Unassigned</option>{catalog.filter((row)=>row.kind==='executive').map((row)=><option key={row.id} value={row.id}>{String(row.data.name)}</option>)}</select></label></div>
+          <div className="form-row"><label>Account status<select name="status" defaultValue={draft.record?.customStatusId?`custom:${draft.record.customStatusId}`:draft.record?.status??'draft'}>{AccountStatus.options.map((status)=><option key={status} value={status}>{status}</option>)}{catalog.filter(row=>row.kind==='status').map(row=><option key={row.id} value={`custom:${row.id}`}>{String(row.data.name)}</option>)}</select></label><label>Account executive<select name="executiveId" defaultValue={draft.record?.executiveId??''}><option value="">Unassigned</option>{catalog.filter((row)=>row.kind==='executive').map((row)=><option key={row.id} value={row.id}>{String(row.data.name)}</option>)}</select></label></div>
           <div className="form-row"><label>Territory<select name="territoryId" defaultValue={draft.record?.territoryId??''}><option value="">Unassigned</option>{catalog.filter((row)=>row.kind==='territory').map((row)=><option key={row.id} value={row.id}>{String(row.data.name)}</option>)}</select></label><label>Annual recurring revenue<input name="annualRevenue" type="number" min={0} max={1e12} step="any" defaultValue={draft.record?.annualRevenue??0}/></label></div>
           <label>Revenue currency<input name="currency" required minLength={3} maxLength={3} pattern="[A-Za-z]{3}" defaultValue={draft.record?.currency??'USD'}/></label>
           <fieldset className="career-evidence"><legend>Fiscal period assignments</legend>{catalog.filter((row)=>row.kind==='period').map((row)=><label className="check-label" key={row.id}><input type="checkbox" name="periodIds" value={row.id} defaultChecked={draft.record?.periodIds?.includes(row.id)}/>{String(row.data.label)}</label>)}</fieldset>
           <div className="form-row"><label>Email domains (one per line)<textarea name="emailDomains" rows={3} defaultValue={draft.record?.emailDomains?.join('\n')}/></label><label>Account aliases (one per line)<textarea name="aliases" rows={3} defaultValue={draft.record?.aliases?.join('\n')}/></label></div>
           <div className="form-row"><label>Product interests / topics (one per line)<textarea name="topics" rows={3} defaultValue={draft.record?.topics?.join('\n')}/></label><label>Risks and red flags (one per line)<textarea name="redFlags" rows={3} defaultValue={draft.record?.redFlags?.join('\n')}/></label></div>
-          <fieldset className="career-evidence"><legend>Competitors</legend>{catalog.filter((row)=>row.kind==='competitor').map((row)=><label className="check-label" key={row.id}><input type="checkbox" name="competitorIds" value={row.id} defaultChecked={draft.record?.competitorIds?.includes(row.id)}/>{String(row.data.name)} / {String(row.data.category)}</label>)}</fieldset>
+          <fieldset className="career-evidence"><legend>Competitor responses by category</legend>{categories.map(category=><div className="form-stack" key={category}><label>{category} response<select value={responseModes[category]??'unknown'} disabled={busy} onChange={event=>setResponseModes(current=>({...current,[category]:event.target.value}))}><option value="unknown">Unknown</option><option value="none">None</option><option value="withheld">Withheld</option><option value="selected">Named competitors</option></select></label>{competitors.filter(row=>String(row.data.category||'General')===category).map(row=><label className="check-label" key={row.id}><input type="checkbox" name="competitorIds" value={row.id} disabled={busy||responseModes[category]!=='selected'} defaultChecked={draft.record?.competitorIds?.includes(row.id)}/>{String(row.data.name)} / Tier {String(row.data.tier??'unassigned')}</label>)}</div>)}</fieldset>
           <fieldset className="career-evidence"><legend>Partners</legend>{catalog.filter((row)=>row.kind==='partner').map((row)=><label className="check-label" key={row.id}><input type="checkbox" name="partnerIds" value={row.id} defaultChecked={draft.record?.partnerIds?.includes(row.id)}/>{String(row.data.name)}</label>)}</fieldset>
         </>}
         {draft.kind === 'opportunity' && <>

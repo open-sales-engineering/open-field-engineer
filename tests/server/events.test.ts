@@ -27,4 +27,20 @@ describe('field events and period-aware recorded-work analytics',()=>{
     expect((await client.request('/api/v1/analytics?start=2026-04-01&end=2026-03-01')).status).toBe(400);
     expect((await client.request('/api/v1/analytics?accountId='+randomUUID())).status).toBe(404);
   });
+  it('preserves explicit impact/sentiment and calculates exact scoped charts, deltas and RAG thresholds',async()=>{
+    const territoryId=randomUUID(),competitorId=randomUUID();
+    await client.request('/api/v1/catalog/records','POST',{id:territoryId,kind:'territory',data:{name:'Synthetic territory'}});
+    await client.request('/api/v1/catalog/records','POST',{id:competitorId,kind:'competitor',data:{name:'Synthetic competitor',category:'Tools'}});
+    await client.request('/api/v1/workspace/mutations','POST',{type:'save-account',id:accountId,name:'Synthetic reporting account',industry:'',website:'',notes:'',territoryId,competitorIds:[competitorId]});
+    await client.request('/api/v1/workspace/mutations','POST',{type:'save-engagement',accountId,title:'Synthetic previous call',kind:'demo',topic:'Evaluation',date:'2026-02-20',durationMinutes:30,notes:''});
+    await client.request('/api/v1/workspace/mutations','POST',{type:'save-engagement',accountId,title:'Synthetic current topic call',kind:'demo',topic:'Evaluation',date:'2026-03-25',durationMinutes:60,notes:''});
+    const saved=(await(await client.request('/api/v1/field-events','POST',{title:'Synthetic sentiment visit',kind:'onsite',start:'2026-03-25',end:'2026-03-25',location:'',accountIds:[accountId],attendees:2,notes:'',outcomes:'Recorded synthetic result.',impact:'high',sentiment:'positive'})).json()).value;
+    expect(saved.find((event:{title:string})=>event.title==='Synthetic sentiment visit')).toMatchObject({impact:'high',sentiment:'positive'});
+    const report=(await(await client.request(`/api/v1/analytics?accountId=${accountId}&topic=Evaluation&start=2026-03-01&end=2026-03-31`)).json()).value;
+    expect(report.calls).toBe(1);expect(report.deltas.calls).toBe(0);expect(report.deltas.callMinutes).toBe(30);expect(report.charts.topics).toEqual([{key:'Evaluation',label:'Evaluation',count:1}]);expect(report.charts.territories[0].key).toBe(territoryId);expect(report.charts.competitors[0].count).toBe(1);
+    for(let index=0;index<3;index++)await client.request('/api/v1/workspace/mutations','POST',{type:'save-account',name:`Synthetic unflagged ${index}`,industry:'',website:'',notes:''});
+    expect((await(await client.request('/api/v1/analytics')).json()).value.rag).toBe('red');
+    await client.request('/api/v1/workspace/mutations','POST',{type:'save-account',name:'Synthetic fifth unflagged',industry:'',website:'',notes:''});
+    expect((await(await client.request('/api/v1/analytics')).json()).value.rag).toBe('amber');
+  });
 });

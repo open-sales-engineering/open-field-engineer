@@ -9,6 +9,7 @@ See [architecture](docs/architecture.md) and [development](docs/development.md).
 - `apps/server` owns PostgreSQL, authentication, credentials, integrations and jobs.
 - `apps/web` is a React HTTP client. `apps/desktop` is a thin Electron shell.
 - `packages/contracts` defines validated API/domain contracts, not server access.
+- `packages/platform` contains bundled Node-only local primitives, never renderer APIs.
 - Every operation checks user identity, workspace membership and record ownership.
 - Career records and credentials remain private to their owner within a workspace.
 - Server sessions use HttpOnly cookies; OAuth state and PKCE stay server-owned.
@@ -19,6 +20,8 @@ See [architecture](docs/architecture.md) and [development](docs/development.md).
 - Prefer API for explicitly paired equivalent operations; preserve MCP-only capabilities.
   Never retry an API failure through MCP. See [integration routing](docs/integrations.md).
 - Jobs survive client navigation/disconnection and remain cancellable by their owner.
+- Native offline data is explicit, encrypted and read-only; it never restores credentials or replays queued actions.
+- The Linux root operator is a separate local process. Never give its Docker/database authority to workspace HTTP or model tools; protected runtimes require fresh pinned storage receipts.
 - Run `npm run check` and the relevant browser/desktop tests before submitting code.
 - Tests use isolated PostgreSQL databases, temporary folders and synthetic fixtures.
 - Keep setup and usage documentation in `docs/`.

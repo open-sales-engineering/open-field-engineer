@@ -66,4 +66,20 @@ describe('private reminders and persisted task schedules',()=>{
     await server.application.database.pool.query('DELETE FROM memberships WHERE workspace_id=$1 AND user_id=$2',[client.workspaceId,repo.principal.user.id]);
     await server.application.scheduler.tick();expect(remote.modelRequests).toHaveLength(1);
   });
+  it('bulk-clears private reminders without silently undoing deliberate source suppression',async()=>{
+    await reminder('Synthetic bulk source','medium','https://example.test/source/bulk');await reminder('Synthetic bulk manual');
+    expect((await client.request('/api/v1/reminders/bulk','POST',{action:'complete-all',confirm:true})).status).toBe(200);
+    const removed=(await(await client.request('/api/v1/reminders/bulk','POST',{action:'clear-completed',confirm:true})).json()).value;expect(removed).toEqual([]);
+    expect((await client.request('/api/v1/reminders','POST',{title:'Suppressed synthetic source',description:'',priority:'medium',status:'open',sourceRef:'https://example.test/source/bulk'})).status).toBe(409);
+    expect((await client.request('/api/v1/reminders/bulk','POST',{action:'reset',confirm:true,allowRecapture:true})).status).toBe(200);
+    expect((await client.request('/api/v1/reminders','POST',{title:'Explicitly restored synthetic source',description:'',priority:'medium',status:'open',sourceRef:'https://example.test/source/bulk'})).status).toBe(201);
+  });
+  it('persists start delay, one-shot mode and private workflow ordering',async()=>{
+    const providerId=randomUUID();await client.request(`/api/v1/providers/${providerId}`,'PUT',{config:{id:providerId,label:'Synthetic timeline model',kind:'compatible',baseUrl:`${remote.url}/v1`,model:'fixture-model',keyMode:'none'}});
+    const request={runId:randomUUID(),threadId:randomUUID(),providerId,prompt:'Synthetic timeline task.',connectorIds:[]};
+    const first=(await(await client.request('/api/v1/schedules','POST',{name:'Synthetic first workflow',intervalMinutes:60,startDelayMinutes:120,runOnce:true,enabled:true,request})).json()).value[0];
+    await client.request('/api/v1/schedules','POST',{name:'Synthetic second workflow',intervalMinutes:60,enabled:true,request:{...request,runId:randomUUID(),threadId:randomUUID()}});
+    const all=(await(await client.request('/api/v1/schedules')).json()).value;expect(all[0].runOnce).toBe(true);expect(Date.parse(first.nextRunAt)-Date.now()).toBeGreaterThan(119*60_000);
+    const moved=(await(await client.request(`/api/v1/schedules/${all[1].id}/moves`,'POST',{direction:'up'})).json()).value;expect(moved[0].name).toBe('Synthetic second workflow');
+  });
 });

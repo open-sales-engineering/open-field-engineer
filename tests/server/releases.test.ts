@@ -1,6 +1,8 @@
 import {afterEach,beforeEach,describe,expect,it} from 'vitest';
 import {createServer} from 'node:http';
 import {testServer,TestClient} from '../support/server';
+import {mcpFixture} from '../support/mcp';
+import {randomUUID} from 'node:crypto';
 
 describe('configurable release feeds',()=>{
   let server:Awaited<ReturnType<typeof testServer>>;
@@ -46,5 +48,33 @@ describe('configurable release feeds',()=>{
     body='x'.repeat(2_000_001);
     expect((await client.request(`/api/v1/releases/sources/${id}/refreshes`,'POST')).status).toBe(413);
     expect((await(await client.request('/api/v1/releases')).json()).value.releases).toEqual([]);
+  });
+  it('versions metadata, measures actual date movement and preserves Clear suppression after cache reset',async()=>{
+    const id=await source();let state=(await(await client.request(`/api/v1/releases/sources/${id}/refreshes`,'POST')).json()).value;
+    let release=state.releases[0];
+    for(const date of['2026-11-10','2026-11-17','2026-11-24']){
+      const result=await client.request(`/api/v1/releases/${release.id}`,'PATCH',{favorite:false,owner:'Synthetic observed owner',contactUrl:'https://example.test/public',notes:'Recorded metadata.',plannedShipDate:date,expectedVersion:release.version});
+      expect(result.status).toBe(200);release=(await result.json()).value.releases[0];
+    }
+    expect(release.shipMoves).toBe(2);expect(release.confidence).toBe('low');
+    expect((await client.request(`/api/v1/releases/${release.id}`,'PATCH',{favorite:true,owner:'',contactUrl:'',notes:'',expectedVersion:1})).status).toBe(409);
+    expect((await client.request(`/api/v1/releases/${release.id}/discovery-clear`,'POST',{expectedVersion:release.version,confirm:true})).status).toBe(200);
+    await client.request(`/api/v1/releases/sources/${id}/cache-clear`,'POST',{confirm:true});
+    state=(await(await client.request(`/api/v1/releases/sources/${id}/refreshes`,'POST')).json()).value;
+    expect(state.releases[0].discoverySuppressed).toBe(true);
+    expect((await client.request(`/api/v1/releases/${state.releases[0].id}/discovery-enable`,'POST',{expectedVersion:state.releases[0].version,confirm:true})).status).toBe(200);
+  });
+  it('caches a complete source-quoted value batch and invalidates it when feed evidence changes',async()=>{
+    const model=await mcpFixture();
+    try{
+      const providerId=randomUUID();await client.request(`/api/v1/providers/${providerId}`,'PUT',{config:{id:providerId,label:'Synthetic release model',kind:'compatible',baseUrl:`${model.url}/v1`,model:'fixture-model',keyMode:'none'}});
+      const id=await source();const release=(await(await client.request(`/api/v1/releases/sources/${id}/refreshes`,'POST')).json()).value.releases[0];
+      model.setModelReply(JSON.stringify({summaries:[{id:release.id,text:'A source-grounded synthetic value draft.',quote:'A synthetic capability.'}]}));
+      const runId=randomUUID();expect((await client.request('/api/v1/jobs','POST',{runId,threadId:randomUUID(),providerId,prompt:'Draft synthetic release value.',connectorIds:[],workflow:'release-summarize',release:{releaseIds:[release.id]}})).status).toBe(202);
+      await expect.poll(async()=>(await(await client.request(`/api/v1/jobs/${runId}`)).json()).value.status,{timeout:10_000}).toBe('completed');
+      expect((await(await client.request('/api/v1/releases')).json()).value.releases[0].valueSummary.text).toBe('A source-grounded synthetic value draft.');
+      body=JSON.stringify({items:[{id:'release-1',title:'Changed synthetic release',url:'https://example.test/releases/one',summary:'Changed source evidence.'}]});
+      expect((await(await client.request(`/api/v1/releases/sources/${id}/refreshes`,'POST')).json()).value.releases[0].valueSummary).toBeUndefined();
+    }finally{await model.close();}
   });
 });

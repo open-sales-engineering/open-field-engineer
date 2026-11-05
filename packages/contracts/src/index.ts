@@ -1,4 +1,20 @@
 import { z } from 'zod';
+import {verifiedCommercialSchema} from './discovery.js';
+import type {UiExperience} from './ui.js';
+import {dailyRequestSchema} from './daily.js';
+import {nativeSourceRequestSchema,nativeActionRequestSchema} from './native.js';
+import {mailboxScanRequestSchema} from './mailbox.js';
+import {calendarAnalysisRequestSchema,alternateCalendarRequestSchema} from './calendar-extensions.js';
+import {careerGatherRequestSchema} from './career-evidence.js';
+import {noteScanRequestSchema} from './notes.js';
+import {githubWorkRequestSchema} from './github-work.js';
+import {chatScanRequestSchema} from './chats.js';
+import {gongReadRequestSchema} from './gong.js';
+import {generationSourcesSchema} from './generation.js';
+import {preparationScoutSchema,preparationAdmissionSchema} from './preparation.js';
+import {commercialSourceRefSchema} from './commercial-history.js';
+import {sourceSelectionSchema} from './source-planning.js';
+import {reasoningEffortSchema,reasoningModeSchema,modelCapabilityRequestSchema,modelCapabilityRefSchema} from './model-capabilities.js';
 
 export const idSchema = z.uuid();
 const shortText = z.string().trim().min(1).max(200);
@@ -21,6 +37,7 @@ export const accountFields = z.object({
   website: z.union([z.literal(''), z.url().refine((value) => /^https?:\/\//.test(value), 'Use an HTTP or HTTPS website.')]),
   notes,
   status:accountStatusSchema.optional(),
+  customStatusId:idSchema.nullable().optional(),
   executiveId:idSchema.nullable().optional(),
   territoryId:idSchema.nullable().optional(),
   annualRevenue:z.number().finite().min(0).max(1e12).optional(),
@@ -31,8 +48,13 @@ export const accountFields = z.object({
   aliases:z.array(z.string().trim().min(1).max(200)).max(30).optional(),
   emailDomains:z.array(z.string().trim().toLowerCase().regex(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/)).max(30).optional(),
   competitorIds:z.array(idSchema).max(100).optional(),
+  competitorResponses:z.record(z.string().min(1).max(100).refine(value=>!['__proto__','prototype','constructor'].includes(value)),z.discriminatedUnion('status',[
+    z.object({status:z.literal('selected'),competitorIds:z.array(idSchema).min(1).max(100)}).strict(),
+    z.object({status:z.enum(['none','unknown','withheld'])}).strict(),
+  ])).optional(),
   partnerIds:z.array(idSchema).max(100).optional(),
   crm:z.object({connectorId:idSchema,accountId:z.string().max(200),accountUrl:z.url().optional(),verifiedAt:z.iso.datetime().optional()}).optional(),
+  commercial:verifiedCommercialSchema.optional(),
 });
 export const accountSchema = accountFields.extend(metadata);
 export type Account = z.infer<typeof accountSchema>;
@@ -63,7 +85,7 @@ export const engagementFields = z.object({
   notesDocumentId:idSchema.optional(),
   prepDocumentId:idSchema.optional(),
 }).refine(value=>value.status==='draft'||Boolean(value.date),'A scheduled or completed call requires a date.');
-export const engagementSchema = engagementFields.safeExtend(metadata);
+export const engagementSchema = engagementFields.safeExtend({...metadata,calendarSource:z.object({key:z.string().regex(/^[a-f0-9]{64}$/),meetingIdentity:z.string(),start:timestamp,end:timestamp,timezone:z.string()}).optional()});
 export type Engagement = z.infer<typeof engagementSchema>;
 export const isCompletedEngagement=(value:Pick<Engagement,'status'>)=>!value.status||value.status==='completed';
 
@@ -98,6 +120,7 @@ export const threadSchema = z.object({
   accountId: idSchema.optional(),
   title: shortText,
   messages: z.array(messageSchema).max(200),
+  purpose:z.enum(['work','career']).default('work'),
 });
 export type Thread = z.infer<typeof threadSchema>;
 
@@ -142,7 +165,8 @@ export const providerConfigSchema = z.object({
   model: shortText,
   toolsEnabled: z.boolean().optional(),
   maxOutputTokens:z.number().int().min(256).max(32768).optional(),
-  reasoningEffort:z.enum(['none','low','medium','high']).optional(),
+  reasoningEffort:reasoningEffortSchema.optional(),
+  reasoningMode:reasoningModeSchema.optional(),
   ...credentialFields,
 }).superRefine((value, context) => {
   if (value.keyMode === 'environment' && !value.keyEnv) {
@@ -150,6 +174,12 @@ export const providerConfigSchema = z.object({
   }
   if (value.keyMode === 'none' && value.kind !== 'compatible') {
     context.addIssue({ code: 'custom', path: ['keyMode'], message: 'This provider requires an API key.' });
+  }
+  if(value.reasoningMode&&(value.kind==='gemini'&&value.reasoningMode!=='budget'||(value.kind==='openai'||value.kind==='compatible')&&value.reasoningMode!=='native')){
+    context.addIssue({code:'custom',path:['reasoningMode'],message:'Choose the reasoning control belonging to this native provider protocol.'});
+  }
+  if(value.kind==='anthropic'&&value.reasoningMode&&value.reasoningMode!=='budget'&&value.reasoningEffort==='minimal'){
+    context.addIssue({code:'custom',path:['reasoningEffort'],message:'Minimal is not an Anthropic native/adaptive effort control.'});
   }
 });
 export type ProviderConfig = z.infer<typeof providerConfigSchema>;
@@ -173,17 +203,21 @@ export const apiOperationSchema=z.object({
 }).strict().refine(value=>!value.readOnly||value.method==='GET'||value.method==='POST','Only GET or an explicitly declared read-only POST can be read-only.');
 export type ApiOperation=z.infer<typeof apiOperationSchema>;
 export const apiSettingsSchema=z.object({
-  service:z.enum(['generic','slack','github','zendesk']),
+  service:z.enum(['generic','slack','github','zendesk','salesforce','gong','statuspage']),
   authentication:z.enum(['none','bearer','basic','header']),
   username:z.string().max(500).optional(),
   headerName:z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,99}$/).optional(),
   operations:z.array(apiOperationSchema).max(100).optional(),
+  version:z.string().regex(/^v[1-9][0-9]{1,2}\.0$/).optional(),
 }).strict().superRefine((value,context)=>{
   if(value.authentication==='basic'&&!value.username)context.addIssue({code:'custom',path:['username'],message:'Basic authentication requires a username. Zendesk API tokens use email/token.'});
   if(value.authentication==='header'&&(!value.headerName||/^(?:authorization|host|cookie|origin|content-length|content-type|connection|transfer-encoding|proxy-authorization|accept)$/i.test(value.headerName)))context.addIssue({code:'custom',path:['headerName'],message:'Choose a dedicated API-key header, not a reserved HTTP header.'});
   if(value.service==='generic'&&!value.operations?.length)context.addIssue({code:'custom',path:['operations'],message:'Define at least one reviewed JSON REST operation.'});
   if(value.operations&&new Set(value.operations.map(operation=>operation.name)).size!==value.operations.length)context.addIssue({code:'custom',path:['operations'],message:'Give each API operation a unique name.'});
   if(value.service!=='generic'&&value.operations?.length)context.addIssue({code:'custom',path:['operations'],message:'Built-in services use their native operation catalog. Choose Generic REST for custom definitions.'});
+  if(value.service==='salesforce'&&!value.version)context.addIssue({code:'custom',path:['version'],message:'Enter the Salesforce REST API version supported by your instance, such as v66.0.'});
+  if(value.service!=='salesforce'&&value.version)context.addIssue({code:'custom',path:['version'],message:'An instance API version belongs to the Salesforce service.'});
+  if(value.service==='statuspage'&&value.authentication!=='none')context.addIssue({code:'custom',path:['authentication'],message:'The public incident API does not accept a credential. Never send private/admin API keys to a public page.'});
 });
 export const apiAlternativeSchema=z.object({
   connectorId:idSchema,toolName:z.string().min(1).max(200),
@@ -196,7 +230,7 @@ export type ApiAlternative=z.infer<typeof apiAlternativeSchema>;
 export const connectorConfigSchema = z.object({
   id: idSchema,
   label: shortText,
-  kind: z.enum(['mcp', 'api', 'issues','calendar-google','calendar-outlook']),
+  kind: z.enum(['mcp', 'api', 'issues','calendar-google','calendar-outlook','mail-google','mail-outlook','chat-teams']),
   preset: z.enum(['slack', 'github']).optional(),
   authMode: z.enum(['token', 'oauth', 'none']).optional(),
   oauth: z.object({
@@ -243,9 +277,17 @@ export const runRequestSchema = z.object({
   playbookId: z.string().max(100).optional(),
   prompt: z.string().trim().min(1).max(12_000),
   connectorIds: z.array(idSchema).max(20).refine((ids) => new Set(ids).size === ids.length, 'Choose each connector once.'),
-  workflow: z.enum(['chat','research','cfp-research','career-draft','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','call-prep','followup-extract','feedback-extract','rfi-answer']).optional(),
+  workflow: z.enum(['chat','research','career-chat','cfp-research','career-draft','career-gather','weekly-impact','crm-enrich','mcp-tool','zendesk-tickets','source-discover','meeting-inventory','vault-sync','note-scan','github-work','chat-scan','gong-read','prep-scout','commercial-read','model-capabilities','daily-brief','native-source','native-action','mailbox-scan','week-analysis','calendar-alternate','call-prep','followup-extract','feedback-extract','followup-refine','style-analyze','release-summarize','release-refresh','rfi-answer']).optional(),
+  readOnly:z.boolean().optional(),
+  sourceSelection:sourceSelectionSchema.optional(),
+  modelOptions:z.object({reasoningEffort:reasoningEffortSchema.optional(),reasoningMode:reasoningModeSchema.optional(),maxOutputTokens:z.number().int().min(256).max(32768).optional()}).strict().optional(),
+  modelCapability:modelCapabilityRefSchema.optional(),
+  capabilityRequest:modelCapabilityRequestSchema.optional(),
   modelTier:z.enum(['fast','balanced','deep']).optional(),
-  career: z.object({periodId:idSchema.optional(),questionId:idSchema.optional(),sourceIds:z.array(idSchema).max(30),weekOf:z.iso.date().optional()}).optional(),
+  career: z.object({
+    periodId:idSchema.optional(),questionId:idSchema.optional(),sourceIds:z.array(idSchema).max(30),weekOf:z.iso.date().optional(),timezone:z.string().max(100).optional(),catchUp:z.boolean().optional(),
+    refinement:z.object({proposalId:idSchema,expectedVersion:z.number().int().positive(),currentContent:z.string().max(40_000)}).strict().optional(),
+  }).optional(),
   integration:z.object({
     connectorId:idSchema,toolName:z.string().min(1).max(200),
     arguments:z.record(z.string(),z.unknown()).optional(),
@@ -256,10 +298,30 @@ export const runRequestSchema = z.object({
       websitePath:z.string().max(200).optional(),accountUrlPath:z.string().max(200).optional(),
     }).optional(),
   }).optional(),
-  call:z.object({callId:idSchema,transcriptId:idSchema.optional()}).optional(),
+  call:z.object({callId:idSchema,transcriptId:idSchema.optional(),documentId:idSchema.optional()}).refine(value=>!value.transcriptId||!value.documentId,'Select a transcript or call-note document, not both.').optional(),
   rfi:z.object({documentId:idSchema,questionId:idSchema,sourceIds:z.array(idSchema).min(1).max(30)}).optional(),
   cfp:z.object({topics:z.string().trim().min(1).max(2000),background:z.string().max(4000),region:z.string().max(500),formats:z.string().max(500)}).strict().optional(),
   ticketSource:z.object({sourceId:idSchema,expectedVersion:z.number().int().positive()}).strict().optional(),
+  discovery:z.object({profileId:idSchema,expectedVersion:z.number().int().positive(),start:z.iso.datetime({offset:true}),end:z.iso.datetime({offset:true})}).strict().optional(),
+  inventory:z.object({start:z.iso.date(),timezone:z.string().max(100)}).strict().optional(),
+  writing:z.object({followupId:idSchema.optional(),expectedVersion:z.number().int().positive().optional(),currentBody:z.string().max(40_000).optional(),exampleIds:z.array(idSchema).max(20).default([])}).strict().optional(),
+  release:z.object({sourceId:idSchema.optional(),releaseIds:z.array(idSchema).max(20).default([])}).strict().optional(),
+  daily:dailyRequestSchema.optional(),
+  native:nativeSourceRequestSchema.optional(),
+  nativeAction:nativeActionRequestSchema.optional(),
+  mailbox:mailboxScanRequestSchema.optional(),
+  weekAnalysis:calendarAnalysisRequestSchema.optional(),
+  alternateCalendar:alternateCalendarRequestSchema.optional(),
+  careerGather:careerGatherRequestSchema.optional(),
+  noteScan:noteScanRequestSchema.optional(),
+  githubWork:githubWorkRequestSchema.optional(),
+  chatSource:chatScanRequestSchema.optional(),
+  sourceBatch:z.object({id:idSchema,entryId:idSchema}).strict().optional(),
+  gong:gongReadRequestSchema.optional(),
+  generationSources:generationSourcesSchema.optional(),
+  prepScout:preparationScoutSchema.optional(),
+  prepAdmission:preparationAdmissionSchema.optional(),
+  commercialRead:commercialSourceRefSchema.optional(),
 });
 export type RunRequest = z.infer<typeof runRequestSchema>;
 
@@ -276,10 +338,11 @@ export interface AppState {
   user: UserSummary;
   allowedEnvironmentKeys: string[];
   catalog:CatalogRecord[];
+  experience?:UiExperience;
 }
 export interface CatalogRecord {
   id:string;
-  kind:'period'|'executive'|'territory'|'topic'|'competitor'|'partner';
+  kind:'period'|'executive'|'territory'|'topic'|'competitor'|'partner'|'status';
   data:Record<string,unknown>;
   version:number;
 }

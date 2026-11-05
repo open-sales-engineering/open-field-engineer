@@ -14,12 +14,20 @@ const context=JSON.parse(await readFile(join(root,'capture-context.json'),'utf8'
 const captures=evidence.captures;
 const labels={full:'Full',partial:'Partial',missing:'Missing',excluded:'Excluded'};
 const rows=inventory.families.flatMap(family=>family.items.map(item=>({id:`${family.id}-${item[0]}`,family:family.name,capability:item[1],status:item[2],detail:item[3],screens:family.screens,code:family.code})));
+const assignmentExcluded=new Set(inventory.assignmentExcluded??[]);
+const inScope=rows.filter(row=>row.status!=='excluded'&&!assignmentExcluded.has(row.id)).length;
+const baselineIds=inventory.baseline?.inScopeGapIds??[];
+if(new Set(baselineIds).size!==baselineIds.length||baselineIds.some(id=>!rows.some(row=>row.id===id)||assignmentExcluded.has(id)))throw new Error('Baseline assignment IDs are missing, duplicated or excluded.');
+const resolvedGaps=rows.filter(row=>baselineIds.includes(row.id)&&row.status==='full').length;
+const remainingGaps=baselineIds.length-resolvedGaps;
 const counts=Object.fromEntries(Object.keys(labels).map(status=>[status,rows.filter(row=>row.status===status).length]));
 const total=rows.length;
 if(Object.values(counts).reduce((sum,value)=>sum+value,0)!==total)throw new Error('Coverage totals do not reconcile.');
 if(new Set(rows.map(row=>row.id)).size!==rows.length)throw new Error('Duplicate capability IDs.');
 if(new Set(captures.map(capture=>capture.id)).size!==captures.length)throw new Error('Duplicate screenshot IDs.');
 if(!context.synthetic||context.liveTenantsAccessed||!evidence.synthetic||validation.uncaughtPageErrors||validation.liveExternalRequests)throw new Error('Evidence must use error-free synthetic fixtures and no live tenant access.');
+if(validation.nativeUncaughtPageErrors||validation.nativeLiveExternalRequests||validation.updateUncaughtPageErrors||validation.updateLiveExternalRequests||validation.operatorUncaughtPageErrors||validation.operatorLiveExternalRequests)throw new Error('Native, update and operator-adapter evidence must also remain error-free and synthetic.');
+if(context.codeCommit!==inventory.applicationCommit)throw new Error('The inventory and captured application snapshots do not match.');
 const byId=new Map(captures.map(capture=>[capture.id,capture]));
 for(const id of [...rows.flatMap(row=>row.screens),...inventory.enhancements.flatMap(row=>row[2])])if(!byId.has(id))throw new Error(`Missing screenshot evidence: ${id}`);
 for(const file of [...new Set(rows.flatMap(row=>row.code)),...inventory.enhancements.map(row=>row[3])])await stat(resolve(file));
@@ -35,22 +43,15 @@ const files=(await readdir(join(root,'screenshots'))).filter(name=>name.endsWith
 if(files.length!==captures.length||files.some(name=>!images.has(name)))throw new Error('Screenshot directory and evidence manifest differ.');
 const summary={
   applicationVersion:inventory.applicationVersion,applicationCommit:inventory.applicationCommit,referenceVersion:inventory.referenceVersion,
-  generatedAt:new Date().toISOString(),referenceCapabilities:total,...counts,inScope:total-counts.excluded,
-  enhancements:inventory.enhancements.length,uiDestinations:validation.pages,screenshots:captures.length,
+  generatedAt:new Date().toISOString(),referenceCapabilities:total,...counts,inScope,
+  assignmentExcluded:[...assignmentExcluded],baselineGapBundles:baselineIds.length,resolvedGapBundles:resolvedGaps,remainingGapBundles:remainingGaps,
+  enhancements:inventory.enhancements.length,uiDestinations:validation.pages,operatorDestinations:validation.operatorDestinations??0,screenshots:captures.length,
   synthetic:true,liveExternalRequests:0,uncaughtPageErrors:0,
 };
-const gapNotes=[
-  'Daily priorities, end-of-day backfill and return-from-leave briefs have no dedicated equivalent.',
-  'Automatic mailbox/chat-request/transcript discovery, reply detection and source-specific call intelligence are not implemented.',
-  'CRM lookup/review is usable, but verified opportunity valuation, paid-seat snapshots and account-team writes remain absent.',
-  'Release contact/catalog metadata exists in the backend but lacks a complete UI editor or automatic discovery coordinator.',
-  'Feedback has review-state controls but no dedicated issue-URL editor/find/create workflow; generic issue tools are separate.',
-  'Persistent memory is recalled by general research, not automatically injected into preparation, extraction, questionnaire or career drafting.',
-  'Calendar data uses a list rather than the reference draggable grid; invitation responses, day-off classification and local event corrections are absent.',
-  'Core JSON export is not a full encrypted backup/restore. Whole-database encryption, local recovery kits, tray/login-item settings and in-app updates are not provided.',
-  'Private career export includes broader notebook/proposal records rather than only saved reflection answers.',
-  'Generic API/MCP configuration is not counted as a ready-to-use domain integration, and screenshots do not certify live vendor permissions.',
-];
+const gapNotes=inventory.families.flatMap(family=>{
+  const gaps=family.items.filter(item=>['partial','missing'].includes(item[2])&&!assignmentExcluded.has(`${family.id}-${item[0]}`));
+  return gaps.length?[`${family.name}: ${gaps.map(item=>`${family.id}-${item[0]} (${labels[item[2]]}) ${item[1]}`).join('; ')}.`]:[];
+});
 const esc=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const md=value=>String(value).replaceAll('|','\\|').replaceAll('\n',' ');
 const familyCounts=inventory.families.map(family=>({id:family.id,name:family.name,total:family.items.length,...Object.fromEntries(Object.keys(labels).map(status=>[status,family.items.filter(item=>item[2]===status).length]))}));
@@ -66,6 +67,8 @@ Generated ${summary.generatedAt.slice(0,10)}. This report is independently writt
 
 **This is not 1:1 parity.** ${counts.full} full, ${counts.partial} partial, ${counts.missing} missing and ${counts.excluded} intentionally excluded capability bundles total **${total}** reference bundles. ${inventory.enhancements.length} independent enhancements are reported separately and do not inflate reference coverage.
 
+The implementation assignment excludes **${[...assignmentExcluded].join(', ')} (dashboard widget/layout customization)** in addition to the six organization-specific exclusions. Of the original ${baselineIds.length} in-scope partial/missing bundles, ${resolvedGaps} are now full and ${remainingGaps} remain partial/missing. The matrix states those remaining differences explicitly; generic connectors, fixture-only tenancy and visible menus are not completion claims.
+
 | Classification | Count |
 | --- | ---: |
 | Full equivalents | ${counts.full} |
@@ -73,10 +76,15 @@ Generated ${summary.generatedAt.slice(0,10)}. This report is independently writt
 | Missing equivalents | ${counts.missing} |
 | Intentionally excluded assumptions | ${counts.excluded} |
 | Reference inventory total | ${total} |
-| In-scope reference bundles | ${total-counts.excluded} |
+| In-scope reference bundles | ${inScope} |
+| Outside this assignment, still classified in the reference inventory | ${assignmentExcluded.size} |
+| Original in-scope gap bundles | ${baselineIds.length} |
+| Resolved original gap bundles | ${resolvedGaps} |
+| Remaining original gap bundles | ${remainingGaps} |
 | New/extended capabilities, separate from the denominator | ${inventory.enhancements.length} |
 | Captured UI surfaces | ${captures.length} |
 | App destinations represented | ${validation.pages} |
+| Separate privileged operator destination | ${validation.operatorDestinations??0} |
 
 ## Method and evidence limits
 
@@ -86,7 +94,7 @@ Each row counts one independently reviewable user outcome or closely related con
 
 The reference inventory covers its documented feature families and visible feature registry. It is not a certification of the reference build or a mathematically exhaustive count of all source functions. Private source text, identifiers, prompts and assets are not included. The independent app was inspected directly, including gaps where backend support has no equivalent UI.
 
-All ${captures.length} PNGs come from a running production web build with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. There were zero uncaught page errors and zero live external tenant requests. Calendar responses are transport fixtures, not a live vendor sign-in. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
+All ${captures.length} PNGs come from running production web/native/operator builds with isolated synthetic database/model/source fixtures. Every current app destination is represented, with significant nested editors, review dialogs and configuration surfaces. The ${validation.operatorDestinations??0} separate operator destination is not ordinary workspace/admin access. There were zero uncaught page errors and zero live external tenant requests. Calendar/native-OS/Linux/Compose responses use explicit transport adapters, not live vendor sign-in, actual signing or a real encrypted-host deployment. Screenshots prove rendered states and controls, not production tenancy, licensing or every behavioral edge case.
 
 ## Neutrality check
 
@@ -94,7 +102,7 @@ First-party tracked source, documentation and generated report text were checked
 
 ## Largest remaining gaps
 
-${gapNotes.map(note=>`- ${note}`).join('\n')}
+${gapNotes.length?gapNotes.map(note=>`- ${note}`).join('\n'):'No partial/missing bundles remain within the confirmed implementation scope. Dashboard customization (UX-02) and the six organization-specific exclusions remain outside it.'}
 
 ## Coverage by family
 
@@ -137,6 +145,10 @@ ${captures.map(capture=>`| [${capture.id}](${prefix}${capture.file}) | ${capture
 \`\`\`sh
 npm run build
 OFE_CAPTURE_UI_GALLERY=1 npm run test:browser -- tests/browser/ui-gallery.spec.ts --workers=1
+OFE_CAPTURE_NATIVE_GALLERY=1 npm run test:desktop -- tests/desktop/native-files.spec.ts
+OFE_CAPTURE_NATIVE_CUSTODY=1 npm run test:desktop -- tests/desktop/custody.spec.ts
+OFE_CAPTURE_UPDATES_GALLERY=1 npm run test:browser -- tests/browser/native-updates.spec.ts
+OFE_CAPTURE_OPERATOR_GALLERY=1 npm run test:browser -- tests/browser/operator-recovery.spec.ts
 node scripts/build-coverage-report.mjs
 \`\`\`
 
@@ -154,10 +166,10 @@ function html(inline=false){
 </style></head><body><main>
 <header class="intro"><span class="eyebrow">Open Field Engineer / Evidence dossier</span><h1>Functionality coverage<br>and complete UI evidence</h1><p class="lead">An independent capability-by-capability comparison, with ${captures.length} synthetic screenshots covering all ${validation.pages} app destinations and their significant workflow/configuration surfaces.</p><p class="muted">Application ${esc(inventory.applicationVersion)} / code ${esc(inventory.applicationCommit.slice(0,8))} / reference contract ${esc(inventory.referenceVersion)} / ${esc(summary.generatedAt.slice(0,10))}</p></header>
 <div class="metrics">${[['Full equivalents',counts.full],['Partial foundations',counts.partial],['Missing equivalents',counts.missing],['Intentionally excluded',counts.excluded]].map(([label,count])=>`<div class="metric"><strong>${count}</strong><span>${label}</span></div>`).join('')}</div>
-<div class="notice"><strong>Not 1:1 parity.</strong> ${counts.full} + ${counts.partial} + ${counts.missing} + ${counts.excluded} = ${total} audited reference bundles. The ${inventory.enhancements.length} additions are separate. A page, connector or screenshot is not counted as a completed workflow.</div>
+<div class="notice"><strong>Not 1:1 parity.</strong> ${counts.full} + ${counts.partial} + ${counts.missing} + ${counts.excluded} = ${total} audited reference bundles. The ${inventory.enhancements.length} additions are separate. Dashboard customization (${[...assignmentExcluded].map(esc).join(', ')}) is outside this assignment, not counted as implemented. Of ${baselineIds.length} original in-scope gaps, ${resolvedGaps} are full and ${remainingGaps} remain partial/missing. A page, connector or screenshot is not counted as a completed workflow.</div>
 <nav class="toc" aria-label="Report contents"><a href="#method">Method</a><a href="#gaps">Largest gaps</a><a href="#families">Family totals</a><a href="#matrix">Complete matrix</a><a href="#additions">Additions</a><a href="#gallery">Screenshots</a></nav>
-<section id="method"><h2>Method and scope</h2><p>${esc(inventory.scope)}</p><p>Each row is a reviewable user outcome or related control bundle. Full is an implemented equivalent, partial is not full, missing has no dedicated equivalent, and excluded is intentionally organization-specific. Counts are not an exhaustive source-function census or a certification of the reference build. No weighted completion percentage is invented.</p><p>The app was inspected directly, including backend-only support without matching UI. All screenshots use a real production web build with disposable synthetic account/model/source fixtures. There were zero uncaught page errors and zero live external tenant requests. Calendar responses were intercepted transport fixtures. Screenshots prove rendered controls/states, not live permissions, licensing or every edge case.</p><h3>Neutrality and redistribution</h3><p>First-party source, docs and generated text were checked for private-project/process references and affiliation claims. One obsolete repository-specific test string was removed. Optional public service/issue integration and hosting/dependency metadata do not imply affiliation. No reference source, prompts, screenshots or private catalogs are redistributed.</p><p class="report-note">Independent-app source files are listed per family. Full-size screenshots, the exact classification inventory, machine-readable counts and CSV are included in the archive. Missing/excluded features have no simulated UI image.</p></section>
-<section id="gaps"><h2>Largest remaining gaps</h2><ul>${gapNotes.map(note=>`<li>${esc(note)}</li>`).join('')}</ul></section>
+<section id="method"><h2>Method and scope</h2><p>${esc(inventory.scope)}</p><p>Each row is a reviewable user outcome or related control bundle. Full is an implemented equivalent, partial is not full, missing has no dedicated equivalent, and excluded is intentionally organization-specific. Counts are not an exhaustive source-function census or a certification of the reference build. No weighted completion percentage is invented.</p><p>The app was inspected directly, including backend-only support without matching UI. All screenshots use production web/native/operator builds with disposable synthetic account/model/source fixtures. The ${validation.operatorDestinations??0} separate operator destination is not ordinary workspace/admin access. There were zero uncaught page errors and zero live external tenant requests. Calendar/native-OS/Linux/Compose responses use explicit transport adapters, not live vendor sign-in, actual signing or a real encrypted-host deployment. Screenshots prove rendered controls/states, not live permissions, licensing or every edge case.</p><h3>Neutrality and redistribution</h3><p>First-party source, docs and generated text were checked for private-project/process references and affiliation claims. One obsolete repository-specific test string was removed. Optional public service/issue integration and hosting/dependency metadata do not imply affiliation. No reference source, prompts, screenshots or private catalogs are redistributed.</p><p class="report-note">Independent-app source files are listed per family. Full-size screenshots, the exact classification inventory, machine-readable counts and CSV are included in the archive. Missing/excluded features have no simulated UI image.</p></section>
+<section id="gaps"><h2>Largest remaining gaps</h2>${gapNotes.length?`<ul>${gapNotes.map(note=>`<li>${esc(note)}</li>`).join('')}</ul>`:'<p>No partial/missing bundles remain within the confirmed implementation scope. Dashboard customization (UX-02) and the six organization-specific exclusions remain outside it.</p>'}</section>
 <section id="families"><h2>Coverage by family</h2><table class="summary-table"><thead><tr><th>Family</th><th>Full</th><th>Partial</th><th>Missing</th><th>Excluded</th><th>Total</th></tr></thead><tbody>${familyCounts.map(family=>`<tr><td><a href="#family-${family.id}">${esc(family.name)}</a></td><td>${family.full}</td><td>${family.partial}</td><td>${family.missing}</td><td>${family.excluded}</td><td>${family.total}</td></tr>`).join('')}</tbody></table></section>
 <section id="matrix"><h2>Complete reference capability matrix</h2>${Object.entries(inventory.statuses).map(([key,value])=>`<p><strong class="${key}">${labels[key]}:</strong> ${esc(value)}</p>`).join('')}
 ${inventory.families.map(family=>`<section class="family" id="family-${family.id}"><h3>${family.id}: ${esc(family.name)}</h3><p class="source-list">Independent-app code: ${family.code.map(esc).join(' / ')}</p><p class="evidence">UI evidence: ${screenLinks(family.screens)}</p><table><thead><tr><th>ID</th><th>Reference capability</th><th>Status</th><th>Implemented behavior / material difference</th></tr></thead><tbody>${family.items.map(item=>`<tr><td>${family.id}-${item[0]}</td><td>${esc(item[1])}</td><td class="status ${item[2]}">${labels[item[2]]}</td><td>${esc(item[3])}</td></tr>`).join('')}</tbody></table></section>`).join('')}</section>

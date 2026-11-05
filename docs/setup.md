@@ -27,6 +27,10 @@ separate temporary databases and never clear the development database.
 
 ## Container deployment
 
+For an enforced encrypted-storage/full-recovery installation, use the separate
+[Linux/LUKS operator profile](operator-storage-recovery.md). The conventional
+development Compose setup below does not prove whole-volume encryption.
+
 Generate configuration as above, then:
 
 ```sh
@@ -169,6 +173,13 @@ state; revoke the app at the provider as well if you need to remove its grant.
 The app does not claim that deleting a local token revokes an external grant.
 Dispatches interrupted before their result was persisted become uncertain when
 you open action history after two minutes; they are not retried automatically.
+
+## Native mailboxes
+
+Gmail and Outlook mailbox discovery/drafts use a separate native OAuth callback
+and separately requested scopes. Register
+`${OFE_PUBLIC_URL}/api/v1/mailboxes/oauth/callback` before enabling those features.
+See [native mailbox setup and source policies](native-mailboxes.md).
 
 ## Desktop client
 

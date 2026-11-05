@@ -1,0 +1,24 @@
+import {afterEach,beforeEach,describe,expect,it} from 'vitest';
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {nativePackagePolicy} from '../../scripts/lib/native-package-policy';
+import {updateFixture} from '../support/updates';
+
+describe('release packaging fails closed before any signing/notarization tool is invoked',()=>{
+  let base:string,fixture:Awaited<ReturnType<typeof updateFixture>>,config:string;
+  beforeEach(async()=>{
+    base=await mkdtemp(join(tmpdir(),'ofe-native-package-policy-'));fixture=await updateFixture();const root=join(base,'root.json');await writeFile(root,fixture.bootstrap);config=join(base,'public-policy.json');
+    await writeFile(config,JSON.stringify({policy:{...fixture.policy,metadataUrl:'https://updates.example.test/metadata',targetsUrl:'https://updates.example.test/targets'},bootstrapRootFile:root}));
+  });
+  afterEach(async()=>{await fixture.close();await rm(base,{recursive:true,force:true});});
+  it('preserves explicit unsigned development packaging but never bundles release trust without enforced signing',async()=>{
+    expect(await nativePackagePolicy({},'darwin','arm64')).toEqual({signed:false});
+    await expect(nativePackagePolicy({OFE_UPDATE_POLICY_FILE:config},'darwin','arm64')).rejects.toThrow(/No unsigned fallback/);
+    await expect(nativePackagePolicy({OFE_SIGNING_REQUIRED:'1',OFE_UPDATE_POLICY_FILE:config},'darwin','arm64')).rejects.toThrow(/pinned Developer ID/);
+  });
+  it('requires the pinned identity/keychain and disables packager continue-on-error while retaining hardened runtime',async()=>{
+    const result=await nativePackagePolicy({OFE_SIGNING_REQUIRED:'1',OFE_UPDATE_POLICY_FILE:config,OFE_MAC_SIGN_IDENTITY:'Developer ID Application: Synthetic Publisher (ABCDE12345)',OFE_NOTARY_KEYCHAIN_PROFILE:'synthetic-existing-profile'},'darwin','arm64');
+    expect(result.signed).toBe(true);if(result.signed){expect(result.signing.osxSign).toMatchObject({continueOnError:false,identityValidation:true,strictVerify:true});expect(result.signing.osxNotarize).toEqual({keychainProfile:'synthetic-existing-profile'});expect(result.policy).not.toHaveProperty('bootstrapRootFile');}
+  });
+});

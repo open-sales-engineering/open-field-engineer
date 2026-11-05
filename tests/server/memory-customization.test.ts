@@ -58,4 +58,22 @@ describe('purpose-separated committed memory and AI customization',()=>{
     const text=JSON.stringify(remote.modelRequests);expect(text).toContain('compact synthetic summary');expect(text).toContain('External tools need explicit approval');
     expect((await client.request('/api/v1/customization','PUT',{settings:{...settings,maxToolCalls:500},expectedVersion:1})).status).toBe(400);
   });
+  it('injects only work/customer memory into dedicated call preparation',async()=>{
+    await client.request('/api/v1/memory','POST',{purpose:'work',accountId,kind:'preference',content:'SYNTHETIC_WORK_STYLE: Use compact technical questions.'});
+    await client.request('/api/v1/memory','POST',{purpose:'career',kind:'preference',content:'SYNTHETIC_PRIVATE_CAREER_STYLE: Keep private.'});
+    const callId=randomUUID();
+    await client.request('/api/v1/workspace/mutations','POST',{type:'save-engagement',id:callId,accountId,title:'Synthetic memory preparation',kind:'discovery',date:'2026-03-16',notes:'Synthetic saved context.'});
+    const runId=randomUUID();
+    expect((await client.request('/api/v1/jobs','POST',{runId,threadId:randomUUID(),providerId,accountId,prompt:'Prepare the synthetic call.',connectorIds:[],workflow:'call-prep',call:{callId}})).status).toBe(202);
+    await expect.poll(async()=>(await(await client.request(`/api/v1/jobs/${runId}`)).json()).value.status,{timeout:10_000}).toBe('completed');
+    const requests=JSON.stringify(remote.modelRequests);
+    expect(requests).toContain('SYNTHETIC_WORK_STYLE');expect(requests).not.toContain('SYNTHETIC_PRIVATE_CAREER_STYLE');expect(requests).not.toContain('Different synthetic customer');
+  });
+  it('enforces the exact per-type cap without resurrecting unchanged evicted sources',async()=>{
+    const current=(await(await client.request('/api/v1/customization')).json()).value;
+    await client.request('/api/v1/customization','PUT',{expectedVersion:current.version,settings:{...current.settings,memory:{...current.settings.memory,typePolicies:{account:{retentionDays:90,cap:1}}}}});
+    const all=async()=>(await(await client.request('/api/v1/memory?purpose=work&all=true')).json()).value;
+    expect((await all()).filter((row:{sourceType:string})=>row.sourceType==='account')).toHaveLength(1);
+    expect((await all()).filter((row:{sourceType:string})=>row.sourceType==='account')).toHaveLength(1);
+  });
 });

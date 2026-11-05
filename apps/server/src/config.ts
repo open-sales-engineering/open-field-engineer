@@ -1,4 +1,5 @@
-import { resolve } from 'node:path';
+import { resolve,join } from 'node:path';
+import {lstatSync,readFileSync} from 'node:fs';
 import { z } from 'zod';
 
 const configSchema = z.object({
@@ -9,6 +10,10 @@ const configSchema = z.object({
   OFE_HOST: z.string().default('127.0.0.1'),
   OFE_PORT: z.coerce.number().int().min(1).max(65535).default(4310),
   OFE_DATA_DIR: z.string().default('.ofe-data'),
+  OFE_LOG_DIR:z.string().optional(),
+  OFE_STORAGE_POLICY_FILE:z.string().optional(),
+  OFE_PROTECTED_INSTALLATION_ID:z.uuid().optional(),
+  OFE_STORAGE_SIGNER_SHA256:z.string().regex(/^[a-f0-9]{64}$/).optional(),
   OFE_BOOTSTRAP_EMAIL: z.email().optional(),
   OFE_BOOTSTRAP_PASSWORD: z.string().min(12).optional(),
   OFE_RUNTIME_DB_PASSWORD: z.string().regex(/^[A-Za-z0-9_-]{32,}$/).optional(),
@@ -25,9 +30,17 @@ const configSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 });
 
-export function readConfig(environment: NodeJS.ProcessEnv = process.env) {
-  const normalized={...environment};
-  for(const name of ['MIGRATION_DATABASE_URL','OFE_RUNTIME_DB_PASSWORD','OFE_BOOTSTRAP_EMAIL','OFE_BOOTSTRAP_PASSWORD','OFE_OIDC_ISSUER','OFE_OIDC_CLIENT_ID','OFE_OIDC_CLIENT_SECRET','OFE_GOOGLE_CLIENT_ID','OFE_GOOGLE_CLIENT_SECRET','OFE_MICROSOFT_CLIENT_ID','OFE_MICROSOFT_CLIENT_SECRET'])if(normalized[name]==='')delete normalized[name];
+export function readConfig(environment: NodeJS.ProcessEnv = process.env,administrative=false) {
+  let stored:Record<string,string>={};
+  if(environment.OFE_SERVER_CONFIG_FILE){
+    const info=lstatSync(environment.OFE_SERVER_CONFIG_FILE);
+    if(!info.isFile()||info.isSymbolicLink()||info.nlink!==1||info.size>65536||process.platform!=='win32'&&(info.mode&0o077)!==0)throw new Error('Server configuration requires a small private regular non-linked file.');
+    stored=z.record(z.string(),z.string().max(8000)).parse(JSON.parse(readFileSync(environment.OFE_SERVER_CONFIG_FILE,'utf8')));
+    const forbidden=['MIGRATION_DATABASE_URL','OFE_RUNTIME_DB_PASSWORD','OFE_PROTECTED_INSTALLATION_ID','OFE_STORAGE_SIGNER_SHA256'];
+    if(Object.keys(stored).some(name=>!Object.hasOwn(configSchema.shape,name)||!administrative&&forbidden.includes(name)))throw new Error('The server configuration contains unknown or administrative fields. Runtime and migration files must remain separate.');
+  }
+  const normalized={...stored,...environment};
+  for(const name of ['MIGRATION_DATABASE_URL','OFE_RUNTIME_DB_PASSWORD','OFE_BOOTSTRAP_EMAIL','OFE_BOOTSTRAP_PASSWORD','OFE_OIDC_ISSUER','OFE_OIDC_CLIENT_ID','OFE_OIDC_CLIENT_SECRET','OFE_GOOGLE_CLIENT_ID','OFE_GOOGLE_CLIENT_SECRET','OFE_MICROSOFT_CLIENT_ID','OFE_MICROSOFT_CLIENT_SECRET','OFE_LOG_DIR','OFE_STORAGE_POLICY_FILE','OFE_PROTECTED_INSTALLATION_ID','OFE_STORAGE_SIGNER_SHA256'])if(normalized[name]==='')delete normalized[name];
   const parsed = configSchema.safeParse(normalized);
   if (!parsed.success) throw new Error(`Server configuration is invalid: ${parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')}`);
   const config = parsed.data;
@@ -47,6 +60,7 @@ export function readConfig(environment: NodeJS.ProcessEnv = process.env) {
     ...config,
     publicOrigin: publicUrl.origin,
     dataDirectory: resolve(config.OFE_DATA_DIR),
+    logDirectory:resolve(config.OFE_LOG_DIR??join(config.OFE_DATA_DIR,'logs')),
     secureCookies: publicUrl.protocol === 'https:',
     allowedEnvironmentKeys,
   };

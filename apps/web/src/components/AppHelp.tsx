@@ -1,0 +1,13 @@
+import {useState} from 'react';
+import {z} from 'zod';
+import {client} from '../api';
+import {Modal} from './Modal';
+import {Markdown} from './Markdown';
+
+const helpSchema=z.object({documents:z.array(z.object({name:z.string(),score:z.number(),excerpt:z.string()})),coverage:z.string(),bugReport:z.object({title:z.string(),body:z.string()})});
+const sections=[['settings-appearance','Appearance'],['settings-personal','Navigation, shortcuts and setup'],['settings-catalog','Customer catalogs'],['settings-ai','AI and memory'],['settings-providers','Model providers'],['settings-api','API integration/routing'],['settings-mcp','MCP sources'],['settings-operations','Operations/diagnostics']] as const;
+export default function AppHelp({onClose,onSettings,onOpenLink}:{onClose():void;onSettings(section:string):void;onOpenLink(url:string):void}){
+  const [query,setQuery]=useState(''),[data,setData]=useState<z.infer<typeof helpSchema>>(),[error,setError]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
+  async function search(){setBusy(true);setError('');const result=await client.request(`/app-help?q=${encodeURIComponent(query)}`,helpSchema);setBusy(false);if(result.ok)setData(result.value);else setError(result.error.message);}
+  return <Modal title="Application help and safe bug report" onClose={onClose} busy={busy} wide><div className="form-stack">{error&&<p role="alert" className="form-error">{error}</p>}<form className="form-row" onSubmit={event=>{event.preventDefault();void search();}}><label>Product-help query<input value={query} maxLength={200} onChange={event=>setQuery(event.target.value)}/></label><button type="submit" className="button" disabled={busy}>Search committed app docs</button></form><nav aria-label="Exact settings help cards" className="row-actions">{sections.map(([id,label])=><button key={id} type="button" className="button secondary" onClick={()=>onSettings(id)}>{label}</button>)}</nav>{data&&<><p className="help">{data.coverage}</p>{data.documents.map(document=><details key={document.name}><summary>{document.name}</summary><Markdown content={document.excerpt} onOpenLink={onOpenLink}/></details>)}<section className="panel panel-padding"><h3>Safe bug-report card</h3><pre>{data.bugReport.body}</pre><button type="button" className="button secondary" onClick={()=>{void client.copyText(data.bugReport.body).then(result=>setStatus(result.ok?'Bug-report template copied.':result.error.message));}}>Copy safe bug-report template</button><button type="button" className="text-button" onClick={()=>client.download('bug-report.md',data.bugReport.body,'text/markdown')}>Download bug-report template</button>{status&&<p role="status">{status}</p>}</section></>}</div></Modal>;
+}

@@ -7,15 +7,33 @@ metrics, not telemetry. Providers and connectors are user-configured.
 ## Server and client data
 
 Business records, credentials, jobs and schedules live on the configured server.
-PostgreSQL and Markdown files are not encrypted as a whole by this application.
-Use encrypted disks/volumes, protected backups, TLS and appropriate operator
-access. Logical deletion is not forensic erasure from journals or backups.
+The conventional development deployment does not encrypt PostgreSQL/Markdown
+as a whole. The optional [Linux/LUKS operator
+profile](operator-storage-recovery.md) verifies real encrypted storage before
+starting protected Compose services and requires fresh signed runtime
+admission. It includes a separately authenticated privileged full-state
+encrypted backup/restore console. TLS, operator custody and independent
+offsite retention remain necessary. Logical deletion is not forensic erasure
+from journals or backups.
 
 Credential values use server AES-256-GCM with a separate master key and
 workspace/user/configuration/slot binding. Clients receive availability, not
 saved values. Ordinary users cannot select arbitrary server environment
-variables. The desktop has no business database or privileged business-data
-IPC, but its Chromium profile still holds normal login/browser state.
+variables. The desktop has no business database or arbitrary privileged
+business-data IPC. Its typed native bridge permits only explicit selected local
+file operations, bound to the actual authenticated user/workspace/session and
+configured main-frame origin. Local paths are not uploaded or treated as server
+roots. Reviewed imports share their exact text; exports remain user-managed
+local copies. The Chromium profile still holds normal login/browser state.
+
+Optional native offline profiles encrypt an explicitly selected last-authorized
+read-only copy. Original server/user/workspace/profile binding, passphrase and
+rotating active-profile recovery keys protect it; native lock/suspend/manual
+handling discards active keys and hides server content. No session, integration
+credential or pending action is cached. Hints are non-secret local metadata.
+Revocation cannot erase a previously authorized encrypted copy, and old archived
+profile versions retain their old keys. This is not whole-PostgreSQL encryption
+or protection for user-managed plaintext Markdown mirrors.
 
 Shared customer, call, manual demo, Vault, RFI, release and event records are visible to
 authorized workspace members. Career records, conversations, integration
@@ -34,8 +52,15 @@ user are rechecked during server work.
 Running a workflow sends its selected evidence and prompt to that user's
 configured provider. Provider privacy, retention and billing policies apply.
 Local-compatible endpoints are backend-local/reachable, not automatically
-desktop-local. Offline processing requires a genuinely local provider and no
-external integrations.
+desktop-local. Protected native offline viewing makes no model/tool/network
+request and cannot write/synchronize business records. Offline generation would
+still require a genuinely local provider and no external integrations.
+
+Chat source planning sends the request and reviewed capability metadata to the
+selected model before connecting integrations, not private Career context or
+credentials. Optional model-capability inference requires explicit separate
+consent and uses only fixed synthetic prompts. Observations contain numeric
+telemetry/control metadata, not copied reasoning text or customer context.
 
 Workspace research may inspect authorized shared business data; selecting a
 customer restricts local customer reads. General research never reads private
@@ -79,8 +104,11 @@ undo the decision. Disabling capture/recall does not erase existing memories.
 Provider error bodies and unknown exception text are not returned or logged.
 Server logs use error codes/categories and safe SQLSTATE codes. Diagnostics
 exclude credentials, source text, customer records and integration endpoints.
-Request IDs help correlate API failures. Standard server/container log retention
-and backup policy belong to the operator.
+Request IDs help correlate API/native/task failures. Bounded rotating logs keep
+only allowlisted operational metadata; ordinary downloads filter the actual
+user/workspace and omit peer-private records. Corrupt/unavailable logs fail
+explicitly. External server/container retention and backup policy remain an
+operator responsibility. See [runtime diagnostics](operations-diagnostics.md).
 
 ## Exports and recovery
 
@@ -96,15 +124,20 @@ customer/call drafts are internal records only, not calendar invitations or
 proof that a call occurred. Demo records require the full PostgreSQL backup;
 they are not included in the core JSON export.
 
-For a complete backup, preserve PostgreSQL, the server Note Vault and the master
-key using protected backup tooling. Store the key separately from the database.
-Restore into an isolated installation first and verify users, ownership,
-attachments, source bindings and credential decryption before serving traffic.
-Losing the master key makes saved integration credentials unreadable.
+The protected Linux operator archives the entire stopped PostgreSQL cluster,
+server files and original keys under independent authenticated encryption.
+It restores into a new isolated encrypted generation, preserves original
+ownership, invalidates sessions/approvals/jobs and disables schedules before
+separate activation/start. Its root authority never becomes a workspace API.
+Conventional deployments still need their own coherent protected backup
+tooling. Verify users, ownership, attachments, source bindings and credential
+decryption before serving traffic. Losing the master key or independent
+archive passphrase makes the corresponding protected data unreadable.
 
 Old desktop-only profiles are never opened, changed or automatically imported.
-This release does not provide an automated v0.1-profile importer or whole-server
-restore UI. Do not copy a SQLite profile over a PostgreSQL installation.
+This release does not provide an automated v0.1-profile importer. The
+Linux operator's full-server restore is separate from native offline recovery;
+neither copies a SQLite profile over a PostgreSQL installation.
 
 ## Current scope
 
@@ -115,15 +148,21 @@ one-to-one parity with any other app. In particular:
   stdio/legacy SSE and task-only MCP execution are not.
 - Live integrations require operator/user credentials and provider app approval.
   Synthetic fixtures cannot certify a particular tenant's permissions or policy.
-- CRM enrichment is reviewed account-field lookup, not continuous opportunity
-  sync or CRM account-team writes.
-- Transcript assignment and Vault synchronization are manual; automatic
-  call/mailbox discovery, reply scans and background filesystem watching are absent.
-- Calendar writes create self-only events, not invitations, RSVPs or email.
+- Generic CRM lookup remains reviewed; dedicated native Salesforce policies add
+  proved account/opportunity observations and exact approved self-team writes,
+  not unrestricted or continuous CRM mutation.
+- Native calendar/mailbox/chat/issue/recording discovery requires separate
+  bounded policies. Transcript scouts and periodic Vault synchronization are
+  not blanket filesystem access or permission to import private sources.
+- Native calendar writes include self-only events and explicit own-invitation
+  responses. Native mailbox writes create confirmed unsent drafts, never send
+  mail or grant arbitrary attendee/calendar authority.
 - Scheduling is interval-based; interrupted running tasks fail safely rather
   than resuming an arbitrary external-action checkpoint.
-- Model-token streaming, signed/notarized installers, automatic updates and
-  production high-availability deployment are not configured.
+- Native signed updates require publisher-bootstrapped TUF policy and valid
+  platform signing/notarization. Ordinary development packages cannot install
+  updates; no update, signing or installation runs automatically. Model-token
+  streaming and production high availability remain outside this setup.
 
 Review technical claims, customer communications, attribution, commitments,
 source coverage and every external action before relying on them.

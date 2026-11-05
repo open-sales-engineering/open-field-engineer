@@ -17,8 +17,9 @@ try {
     stopping = true;
     server.close();
     server.closeIdleConnections();
-    await application.close();
-    server.closeAllConnections();
+    try{await application.close();}
+    catch{console.error('[OFE_SERVER_DRAIN] Server shutdown could not drain cleanly. Inspect interrupted work before restarting; no automatic replay is authorized.');process.exitCode=1;}
+    finally{server.closeAllConnections();}
   }
   process.once('SIGINT', () => { void stop(); });
   process.once('SIGTERM', () => { void stop(); });

@@ -24,15 +24,40 @@ Browser React client             Thin sandboxed Electron client
 | --- | --- |
 | `apps/server` | Authentication, PostgreSQL, credentials, integrations, jobs and workflows |
 | `apps/web` | React presentation and authenticated HTTP/SSE client |
-| `apps/desktop` | Sandboxed browser shell and safe system-browser links |
+| `apps/desktop` | Sandboxed shell, safe links and explicitly selected scoped native file handles |
 | `packages/contracts` | Zod-validated API/domain contracts and independent playbooks |
+| `packages/platform` | Bundled Node-only source-safe logging shared by server and native main |
 | `tests` | Synthetic Node, PostgreSQL, browser and desktop fixtures |
 
-The web client never imports server services. The Electron process has no
-business-data preload or filesystem bridge. Its renderer has Node integration
-off, context isolation and sandboxing on, and no webviews/native permission
-grants. API responses use no-store caching, and the server applies a restrictive
-content-security policy. Markdown is rendered without executable HTML.
+The web client never imports server services. Electron has a narrow typed native
+preload, not database, command or arbitrary filesystem access. Explicit native
+pickers grant opaque origin/session/user/workspace-bound file permissions.
+Main-frame and real server-session checks gate file reads, non-overwriting
+mirrors and fixed default-editor actions. Native local paths never become server
+Vault roots; reviewed imports retain the HTTP version/ownership boundaries.
+The renderer keeps Node integration off, context isolation/sandboxing on and
+no webview/native web-permission grants. SSO pages/subframes cannot use the
+bridge. See [native files](native-files.md).
+API responses use no-store caching and a restrictive content-security policy.
+Markdown is rendered without executable HTML.
+
+Opt-in native offline profiles contain an explicit original-owner/workspace
+read-only committed snapshot, not a second authoritative business database.
+Passphrase/recovery wraps protect a random context-bound data key; lock epochs
+prevent late key admission after OS/manual/suspend lock. Bundled protected
+recovery has a separate fixed main-frame bridge and no HTTP/model/write queue.
+Server jobs and operator PostgreSQL/storage protection stay independent.
+Versioned native tray/login preferences have exact confirmations, working-tray
+guards and OS read-back/uncertainty handling. See
+[native protection](native-protection-recovery.md).
+
+Native distribution has a separate authenticated public update boundary:
+publisher-bootstrapped maintained TUF metadata, persisted trust/version state,
+exact artifact length/digest, pinned native signer/notarization and revalidated
+human confirmation. It has no customer/authentication/model/MCP authority.
+Installer handoff is not installation proof or an automatic replay/self-update.
+Release packaging fails closed on signing/notarization failure. See
+[native distribution](native-signed-updates.md).
 
 Appearance is a non-sensitive, client-local preference. A small same-origin
 classic script applies the saved/system theme before React starts; runtime
@@ -69,6 +94,16 @@ migration owner owns narrowly scoped security-definer functions for routing
 pending work and expiring private memory. No endpoint exposes raw SQL or those
 functions as model tools.
 
+An optional dedicated Linux deployment has a separate root-only loopback
+operator console, not an HTTP workspace role. Actual pinned LUKS2/kernel/mount
+proof admits immutable-image Compose services; fresh signed installation/
+generation/launch receipts and lifetime database fences gate runtime work.
+Full authenticated encrypted archives contain the stopped PostgreSQL cluster,
+server files and original keys/ownership. Isolated keep-both restoration
+invalidates execution authority and requires separate quarantine activation
+and normal startup. No Docker/admin credential reaches business HTTP. See
+[operator storage and recovery](operator-storage-recovery.md).
+
 ## Persistence
 
 Numbered SQL migrations have checksums and matching rollback scripts. The
@@ -82,11 +117,114 @@ return a coherent full core snapshot. The client refuses older revisions.
 Dedicated workspaces use typed, versioned domain responses; optimistic version
 checks reject stale edits and reviewed proposals. Customer reassignment is
 blocked where it would invalidate transcript or RFI source scope.
+Private Career snapshots also carry the workspace revision, so autosave responses
+cannot replace newer private state after navigating between questions.
+
+Source-discovery profiles and suggestions are owner-private and connection-pinned.
+Bounded original meeting/message evidence can be explicitly imported into calls,
+follow-ups, reminders or private Career sources. Source suggestions never create
+fictional call references. Commercial snapshots prove every opportunity's saved
+CRM account parent and retain currency-separated observed valuations.
+
+Dedicated native CRM/issue workflows use fixed source grammars and owner-private
+action previews. Account-team writes derive self identity and role choices from
+the native service, then require post-write native proof. Customer account-plan
+associations are shared/versioned; publishing uses the initiating owner's
+verified connection and current customer-bound call notes. Source/credential
+checks, single-use dispatch and durable uncertain outcomes prevent blind replay.
+Read-only reconciliation may inspect an original historical target without
+overwriting newer shared facts. See [native account actions](native-account-actions.md).
+
+Native Gmail/Outlook sources reuse the state/PKCE/session-bound authorization
+lifecycle with separate mailbox scopes/tokens. Explicit private source policies
+authorize bounded deterministic self-inbox reads and optional automatic
+schedules. Raw messages/triage remain owner-private; customer follow-up imports
+and private reminders require source review. Exact native mailbox-draft
+confirmations prove recipient/body/owner and an unsent provider draft. No send
+operation exists. These domain OAuth grants do not expose credentials or blanket
+authority to generic API/MCP/model tools. See [native mailboxes](native-mailboxes.md).
+
+Native Slack/Teams request sources have separate explicit bounded read grants.
+Human/native self, original sender, conversation privacy/membership and actual
+workspace/tenant relationships gate private suggestions. Teams uses a separate
+read-only OAuth token domain. Quoted mentions and bot/forwarded-only text do not
+become customer requests. Shared private-source imports need additional human
+consent; retained native triage remains owner-private and outside general
+research/memory. See [native chat sources](native-chats.md).
+
+Owner-private native GitHub work policies separately authorize a fixed, bounded
+read grammar in one configured repository. Native actor/assignee/reviewer and
+commit-SHA proof back responsibility queues and optional tombstone-aware
+reminders. Release/issue checks remain private proposals until an explicit,
+version-guarded shared feedback resolution. These grants never enable generic
+tools, external writes or API-to-MCP retries. See
+[native GitHub work](native-github-work.md).
+
+Native recorded-call sources have separate bounded read policies. Exact trusted
+user/workspace, non-private recording, actual attendee/speaker, pinned CRM Account
+and observed commercial proof gate every complete transcript. Selected-meeting
+recovery and owned-call scouting preserve exact meeting identity; historical
+customer-call context remains private and cannot be relabeled as another meeting.
+Shared attachment is explicit or separately opted in. Source generations, current
+record versions and exact credentials fence both reads and commits. See
+[native recorded calls](native-recorded-calls.md).
+
+Dedicated preparation/follow-up generators can acquire separately labeled,
+customer-bound external evidence under an explicit per-run shared-context
+confirmation. Reviewed profiles preserve exact API/MCP approvals; native
+recordings retain positive commercial/participant proof. Native public incident
+policies use fixed unauthenticated component/incident reads and identify possible
+service/time overlap, never customer impact. Private Career/inbox/DM caches are
+not implicitly reused. Source incarnations, saved facts and original credentials
+guard publication and later proposal application. See
+[generation sources](generation-sources.md).
+
+Opt-in proactive preparation policies bind one customer/model and explicit native
+calendars. Fresh owner/meeting/time/customer proof admits only existing reviewed
+upcoming calls into deduplicated one-shot preparation tasks. Each admission is
+claimed by one immutable job; policy edits/removal cancel old children. Native
+meeting data, model credentials, current records and policy/authorization
+generations are rechecked before a real linked Vault briefing can publish.
+Existing prep is never automatically replaced. See
+[proactive preparation](proactive-preparation.md).
+
+Owner-private native commercial observations capture exact verified Account
+pins and complete linked Opportunity parent/amount/stage/currency evidence at
+actual read times. Return briefs can compare earlier/live observations without
+overwriting shared CRM data, manufacturing absent currencies or backdating
+current state. Source generations, native actors/organizations, original
+credentials and customer versions remain pinned. This metric is observed
+opportunity value, never inferred ARR or a warehouse-history certification.
+See [live account baselines](live-account-baselines.md).
+
+Daily wrap-up can separately acquire metadata-only actual native recording
+attendance under the original commercial/customer/self/meeting policy. Native
+proof is never inferred from calendar acceptance and remains distinct from
+human-recorded completion. Review-timezone instants, source budgets and current
+record/credential/lease guards fence private snapshots. Original human note
+backfill atomically updates a pristine scaffold or creates/links notes without
+overwriting reviewed content. See
+[native daily wrap-up](native-daily-wrap-up.md).
+
+Explicit live return plans coordinate native work-source child jobs and public
+release refreshes before snapshot compilation. Parent/batch/task ownership and
+native authorization generations are persisted; cancellation and interrupted-job
+reconciliation stop queued child authority atomically. Source-specific budgets,
+private-triage consent, exact feed versions and explicit partial outcomes remain
+visible. Failed/unselected old cache is not silently relabeled live, and source
+collection never approves shared suggestions or external writes. See
+[live return sources](live-return-sources.md).
 
 Provider/MCP/calendar credentials use context-bound AES-256-GCM. The 32-byte
 server master key is not stored in PostgreSQL or sent to the client. AAD binds
 ciphertext to workspace, user, configuration and credential slot. Arbitrary
 environment-variable credential access is forbidden.
+
+Server/native operational logs share a bounded Node-only primitive, not a
+browser or database API. Allowlisted metadata, per-owner export filtering,
+complete-record validation and visible degraded storage protect support
+downloads. Recovery checks reconcile only expired leases and never replay
+external effects. See [runtime diagnostics](operations-diagnostics.md).
 
 ## Jobs and external effects
 
@@ -141,11 +279,29 @@ completion. Cached tickets are not injected into general Chat or memory.
 
 ## Evidence and model controls
 
+Chat defaults to bounded semantic planning over saved reviewed integration
+capabilities before connection. The owner-private durable plan is routing, not
+evidence or a tool grant; one planning inference consumes the same run-step
+budget. Explicit/all/context-only modes remain available, private Career never
+uses the planner, and invalid plans have no lexical/all-source fallback.
+Provider/source creation stamps, catalogs, credentials and API routing
+dependencies are rechecked before connection/approval/execution. See
+[semantic source planning](semantic-source-planning.md).
+
 The adapters normalize OpenAI/compatible Chat Completions, Anthropic Messages
 and Gemini Generate Content. They preserve native tool-use/reasoning content
 within a run, reject redirects, cap responses and distinguish quota,
 authentication, network, truncated-output and schema errors without logging
 provider response bodies.
+
+Owner-private live model observations bind exact provider creation, model,
+endpoint/configuration and stored/environment credential identity. Native
+metadata can declare support; optional explicitly consented fixed synthetic
+probes require both parameter-specific invalid-value rejection and matching
+native reasoning telemetry. Each observation expires independently; unknown is
+not converted to support. Verified composer choices are checked before model
+steps, while explicit unverified/legacy configuration remains visibly distinct.
+See [model capabilities](model-capabilities.md).
 
 Account chat stays within the selected customer. Explicit workspace research
 can inspect shared business data, authorized knowledge and private work memory,

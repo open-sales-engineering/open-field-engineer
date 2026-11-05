@@ -1,7 +1,7 @@
 {
   "appVersion": "0.2.0",
-  "fixtureDate": "2026-11-03",
+  "fixtureDate": "2026-11-04",
   "synthetic": true,
   "liveTenantsAccessed": false,
-  "codeCommit": "f72ce9700e3c9dfe896966aaca386f302663ae0d"
+  "codeCommit": "eb8b7453aa4f39e34f9cd1a5ea1b19079477f3b0"
 }

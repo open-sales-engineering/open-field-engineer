@@ -3,6 +3,7 @@ import type {
   AppState, AuthSession, FieldClient, JobSummary, Result, RunEvent, RunRequest,
 } from '@ofe/contracts';
 import { appErrorSchema, appStateSchema, authSessionSchema, discoveredToolSchema, jobSummarySchema, runEventSchema } from '@ofe/contracts/runtime';
+import {forgetNativeSession} from './desktop';
 
 export class HttpClient implements FieldClient {
   private session?: AuthSession;
@@ -17,6 +18,7 @@ export class HttpClient implements FieldClient {
     this.session = session;
     this.workspaceId = workspaceId;
     if (changed) {
+      forgetNativeSession({userId:session.user.id,workspaceId});
       this.generation++;
       this.events?.close();
       this.events = undefined;
@@ -26,6 +28,7 @@ export class HttpClient implements FieldClient {
     }
   }
   clear() {
+    forgetNativeSession(undefined,true);
     this.generation++;
     this.events?.close(); this.events = undefined;
     this.session = undefined; this.workspaceId = ''; this.lastEvent = '0';
@@ -49,6 +52,7 @@ export class HttpClient implements FieldClient {
         const error = z.object({ ok: z.literal(false), error: appErrorSchema }).safeParse(value);
         if (error.success) {
           if (response.status === 401 && error.data.error.code === 'OFE_AUTH_REQUIRED') window.dispatchEvent(new Event('ofe:auth-required'));
+          else if(!path.startsWith('/notifications'))window.dispatchEvent(new CustomEvent('ofe:client-error',{detail:error.data.error}));
           return error.data;
         }
         return { ok: false, error: { code: 'OFE_HTTP', message: `The server returned HTTP ${response.status}. Check the server and try again.` } };
@@ -134,6 +138,12 @@ export class HttpClient implements FieldClient {
     const anchor = document.createElement('a');
     anchor.href = url; anchor.download = filename; anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  downloadBytes(filename:string,bytes:Uint8Array,type:string){
+    const data=new Uint8Array(bytes);
+    const url=URL.createObjectURL(new Blob([data.buffer],{type}));
+    const anchor=document.createElement('a');anchor.href=url;anchor.download=filename;anchor.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   async exportWorkspace(): Promise<Result<boolean>> {
     const result = await this.request('/workspace/export', z.object({

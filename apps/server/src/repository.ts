@@ -12,6 +12,8 @@ import { Database, requireWrite, type Principal } from './database.js';
 import { SecretBox } from './cryptography.js';
 import { OperationError } from './errors.js';
 import type { ServerConfig } from './config.js';
+import {CatalogService} from './catalog.js';
+import {catalogRecordSchema,uiPreferencesSchema} from '@ofe/contracts/domain';
 
 const configRowSchema = z.object({
   id: z.uuid(), kind: z.enum(['provider', 'connector']), body: z.unknown(),
@@ -42,7 +44,7 @@ export class WorkspaceRepository {
       return result;
     });
   }
-  private async snapshotWith(client: PoolClient): Promise<Workspace> {
+  async snapshotWith(client: PoolClient): Promise<Workspace> {
     const scope = this.principal.workspaceId;
     const accounts = await client.query('SELECT body FROM accounts WHERE workspace_id=$1 ORDER BY updated_at DESC,id', [scope]);
     const entries = await client.query('SELECT kind,body FROM entries WHERE workspace_id=$1 ORDER BY updated_at DESC,id', [scope]);
@@ -100,6 +102,28 @@ export class WorkspaceRepository {
         case 'save-account': {
           const account=accountSchema.parse(record);
           const before=previous.rowCount?accountSchema.parse(previousBody):undefined;
+          if(account.customStatusId){
+            const status=await client.query("SELECT body FROM workspace_catalog WHERE workspace_id=$1 AND id=$2 AND kind='status'",[this.principal.workspaceId,account.customStatusId]);
+            if(!status.rowCount)throw new OperationError('OFE_ACCOUNT_STATUS','The custom status is unavailable in this workspace.',409);
+            account.status=z.object({semanticStatus:accountSchema.shape.status.unwrap()}).parse(status.rows[0]?.body).semanticStatus;
+          }
+          if(account.commercial&&!isDeepStrictEqual(account.commercial,before?.commercial))throw new OperationError('OFE_CRM_VERIFICATION','Commercial verification snapshots can only be applied from reviewed source evidence.',403);
+          if(account.commercial&&account.crm?.accountId!==account.commercial.accountId)account.commercial=undefined;
+          for(const[category,response]of Object.entries(account.competitorResponses??{})){
+            if(response.status!=='selected')continue;
+            for(const id of response.competitorIds){
+              const competitor=await client.query("SELECT body FROM workspace_catalog WHERE workspace_id=$1 AND id=$2 AND kind='competitor'",[this.principal.workspaceId,id]);
+              if(!competitor.rowCount||(competitor.rows[0]?.body.category||'General')!==category)throw new OperationError('OFE_COMPETITOR_CATEGORY','A selected competitor must belong to the stated category in this workspace.',409);
+            }
+          }
+          if(mutation.competitorResponses){
+            const catalog=(await client.query("SELECT id,body FROM workspace_catalog WHERE workspace_id=$1 AND kind='competitor'",[this.principal.workspaceId])).rows;
+            const categories=new Set(Object.keys(mutation.competitorResponses));
+            account.competitorIds=[...new Set([
+              ...account.competitorIds?.filter(id=>!catalog.some(row=>row.id===id&&categories.has(row.body.category||'General')))??[],
+              ...Object.values(mutation.competitorResponses).flatMap(response=>response.status==='selected'?response.competitorIds:[]),
+            ])];
+          }
           if(account.crm?.verifiedAt&&(!before?.crm?.verifiedAt||account.crm.verifiedAt!==before.crm.verifiedAt||
             account.crm.accountId!==before.crm.accountId||account.crm.connectorId!==before.crm.connectorId||
             account.annualRevenue!==before.annualRevenue||account.currency!==before.currency)){
@@ -126,15 +150,19 @@ export class WorkspaceRepository {
         case 'save-engagement': {
           const call=engagementSchema.parse(record);
           if(previous.rowCount&&typeof previousBody.accountId==='string'&&previousBody.accountId!==call.accountId){
+            if(previousBody.calendarSource)throw new OperationError('OFE_CALL_SOURCE_BINDING','A calendar-imported call retains its original customer/source association. Create a separately reviewed call instead of reassigning its evidence.',409);
             const linked=await client.query('SELECT 1 FROM call_transcripts WHERE workspace_id=$1 AND call_id=$2 LIMIT 1',[this.principal.workspaceId,id]);
             if(linked.rowCount)throw new OperationError('OFE_CALL_BINDING','This call has transcripts and cannot be reassigned without reviewing its linked source records.',409);
+            if((await client.query('SELECT 1 FROM customer_followups WHERE workspace_id=$1 AND call_id=$2 UNION ALL SELECT 1 FROM customer_feedback WHERE workspace_id=$1 AND call_id=$2 LIMIT 1',[this.principal.workspaceId,id])).rowCount)throw new OperationError('OFE_CALL_BINDING','This call has source-backed follow-ups or feedback and cannot be reassigned to another customer.',409);
             if((await client.query('SELECT 1 FROM demo_records WHERE workspace_id=$1 AND call_id=$2 LIMIT 1',[this.principal.workspaceId,id])).rowCount)throw new OperationError('OFE_DEMO_CALL_LINK','This call has linked demos. Reassign those demo records before changing its customer.',409);
           }
           for(const documentId of[call.notesDocumentId,call.prepDocumentId].filter((value):value is string=>Boolean(value))){
             const doc=await client.query('SELECT 1 FROM workspace_documents WHERE workspace_id=$1 AND id=$2 AND (account_id=$3 OR account_id IS NULL)',[this.principal.workspaceId,documentId,call.accountId]);
             if(!doc.rowCount)throw new OperationError('OFE_DOCUMENT_SCOPE','The linked document belongs to a different account or workspace.',409);
           }
-          await this.entry(client,'engagement',call);break;
+          await this.entry(client,'engagement',call);
+          if(call.date)await new CatalogService(this).assignActivityWith(client,call.accountId,call.date);
+          break;
         }
         case 'save-task': await this.entry(client, 'task', taskSchema.parse(record)); break;
         case 'save-artifact': {
@@ -151,14 +179,15 @@ export class WorkspaceRepository {
       return result.rowCount ? threadSchema.parse(result.rows[0]?.body) : undefined;
     });
   }
-  async appendMessage(id: string, accountId: string | undefined, title: string, message: Thread['messages'][number]): Promise<void> {
+  async appendMessage(id: string, accountId: string | undefined, title: string, message: Thread['messages'][number],purpose:'work'|'career'='work'): Promise<void> {
     await this.transaction(async (client) => {
       const result = await client.query("SELECT body FROM entries WHERE workspace_id=$1 AND id=$2 AND kind='thread' FOR UPDATE", [this.principal.workspaceId, id]);
       const previous = result.rowCount ? threadSchema.parse(result.rows[0]?.body) : undefined;
       if (previous && previous.accountId !== accountId) throw new OperationError('OFE_SCOPE', 'A conversation cannot change account scope.', 409);
+      if(previous&&previous.purpose!==purpose)throw new OperationError('OFE_PURPOSE','A conversation cannot change between work and private Career purposes. Start a new thread.',409);
       const now = new Date().toISOString();
       await this.entry(client, 'thread', threadSchema.parse({
-        id, accountId, title: previous?.title ?? title, createdAt: previous?.createdAt ?? now, updatedAt: now,
+        id, accountId,purpose,title: previous?.title ?? title, createdAt: previous?.createdAt ?? now, updatedAt: now,
         messages: [...(previous?.messages ?? []), message],
       }), true);
     }, true);
@@ -181,7 +210,7 @@ export class WorkspaceRepository {
         await this.entry(client, 'artifact', artifactSchema.parse(artifact),artifact.playbookId==='cfp-suggestions');
       }
       if (jobId) await client.query(`
-        UPDATE jobs SET status='completed',result=$4,progress='Completed',approval=NULL,approval_decision=NULL,updated_at=now()
+        UPDATE jobs SET status='completed',result=coalesce(result,'{}'::jsonb)||$4::jsonb,progress='Completed',approval=NULL,approval_decision=NULL,updated_at=now()
         WHERE workspace_id=$1 AND user_id=$2 AND id=$3
       `, [this.principal.workspaceId,this.principal.user.id,jobId,{threadId:id,artifactId:artifact?.id}]);
     }, true);
@@ -219,7 +248,9 @@ export class WorkspaceRepository {
     return this.transaction(async (client) => Boolean((await client.query('SELECT 1 FROM credentials WHERE workspace_id=$1 AND user_id=$2 AND owner_id=$3 AND slot=$4', [this.principal.workspaceId, this.principal.user.id, id, slot])).rowCount));
   }
   async saveConfig(kind: 'provider' | 'connector', config: ProviderConfig | ConnectorConfig, key?: string | null, clientSecret?: string): Promise<void> {
-    await this.transaction(async (client) => {
+    await this.transaction(client=>this.saveConfigWith(client,kind,config,key,clientSecret),true);
+  }
+  async saveConfigWith(client:PoolClient,kind:'provider'|'connector',config:ProviderConfig|ConnectorConfig,key?:string|null,clientSecret?:string):Promise<void>{
       const previous = await client.query('SELECT kind,body FROM configurations WHERE workspace_id=$1 AND user_id=$2 AND id=$3 FOR UPDATE', [this.principal.workspaceId, this.principal.user.id, config.id]);
       if (previous.rowCount && previous.rows[0]?.kind !== kind) throw new OperationError('OFE_CONFLICT', 'This identifier belongs to another configuration type.', 409);
       const previousConfig=previous.rowCount?(kind==='connector'?connectorConfigSchema.parse(previous.rows[0]?.body):providerConfigSchema.parse(previous.rows[0]?.body)):undefined;
@@ -234,10 +265,10 @@ export class WorkspaceRepository {
       }
       await this.saveSecretWith(client, config.id, 'api-key', key);
       await this.saveSecretWith(client, config.id, 'oauth-client-secret', clientSecret);
-    }, true);
   }
   async removeConfig(id: string) {
     await this.transaction(async (client) => {
+      await client.query("UPDATE task_schedules SET is_enabled=false,pending_request=NULL,last_error='The source connection was removed. Review this schedule before explicitly restoring admission.' WHERE workspace_id=$1 AND user_id=$2 AND (request->'connectorIds' ? $3::text OR request->'chatSource'->>'connectionId'=$3::text OR request->'mailbox'->>'connectionId'=$3::text)",[this.principal.workspaceId,this.principal.user.id,id]);
       const result = await client.query('DELETE FROM configurations WHERE workspace_id=$1 AND user_id=$2 AND id=$3', [this.principal.workspaceId, this.principal.user.id, id]);
       if (!result.rowCount) throw new OperationError('OFE_NOT_FOUND', 'Configuration not found.', 404);
     }, true);
@@ -261,7 +292,8 @@ export class WorkspaceRepository {
       const keys = await client.query('SELECT owner_id,slot FROM credentials WHERE workspace_id=$1 AND user_id=$2', [this.principal.workspaceId, this.principal.user.id]);
       const present = new Set(keys.rows.map((row) => `${row.owner_id}:${row.slot}`));
       const catalogRows=await client.query('SELECT id,kind,body AS data,version FROM workspace_catalog WHERE workspace_id=$1 ORDER BY created_at,id',[this.principal.workspaceId]);
-      const catalog=z.array(z.object({id:z.uuid(),kind:z.enum(['period','executive','territory','topic','competitor','partner']),data:z.record(z.string(),z.unknown()),version:z.number().int().positive()})).parse(catalogRows.rows);
+      const catalog=z.array(catalogRecordSchema).parse(catalogRows.rows);
+      const experience=(await client.query('SELECT body,version FROM user_experiences WHERE workspace_id=$1 AND user_id=$2',[this.principal.workspaceId,this.principal.user.id])).rows[0];
       const hasKey = (item: ProviderConfig | ConnectorConfig) => {
         if(item.kind==='calendar-google'||item.kind==='calendar-outlook')return present.has(`${item.id}:calendar-tokens`);
         if (item.kind === 'mcp' && item.authMode === 'oauth') return present.has(`${item.id}:oauth-tokens`);
@@ -281,6 +313,7 @@ export class WorkspaceRepository {
         role: this.principal.role, user: this.principal.user,
         allowedEnvironmentKeys: this.principal.user.isPlatformAdmin ? this.config.allowedEnvironmentKeys : [],
         catalog,
+        experience:{settings:uiPreferencesSchema.parse(experience?.body??{}),version:experience?.version??0},
       };
     });
   }

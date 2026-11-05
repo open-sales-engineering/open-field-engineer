@@ -1,0 +1,21 @@
+import {test,expect} from './fixtures';
+import {TestClient} from '../support/server';
+import {randomUUID} from 'node:crypto';
+
+test('personal note template becomes a real edited source and reviewed-state drafts',async({page,backend,remote})=>{
+  const owner=new TestClient(backend.origin);await owner.login();const accountId=randomUUID(),callId=randomUUID(),providerId=randomUUID(),quote='Please share the synthetic evaluation plan and confirm the next workshop.';
+  await owner.request('/api/v1/workspace/mutations','POST',{type:'save-account',id:accountId,name:'Synthetic browser notes account',industry:'',website:'',notes:''});
+  await owner.request('/api/v1/workspace/mutations','POST',{type:'save-engagement',id:callId,accountId,title:'Synthetic scaffold call',kind:'evaluation',date:'2026-01-05',notes:'',status:'completed'});
+  await owner.request(`/api/v1/providers/${providerId}`,'PUT',{config:{id:providerId,label:'Synthetic note browser model',kind:'compatible',baseUrl:`${remote.url}/v1`,model:'fixture-model',keyMode:'none'}});
+  remote.setModelReply(JSON.stringify({items:[{title:'Synthetic source-note evaluation plan',body:'Draft the explicitly requested evaluation plan.',channel:'email',sourceQuote:quote,tasks:[{title:'Prepare the plan'}]}]}));
+  await page.goto(backend.origin);await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByLabel('Password',{exact:true}).fill(backend.ownerPassword);await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await page.getByRole('button',{name:'Settings',exact:true}).click();await page.getByRole('textbox',{name:'Call-note Markdown scaffold',exact:true}).fill('# {{callTitle}}\nCustomer: {{customerName}}\n\n## Original evidence\n');await page.getByRole('button',{name:'Save AI customization',exact:true}).click();await expect(page.getByText('Private AI customization saved.',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Engagements',exact:true}).click();await page.getByRole('button',{name:'Transcripts, prep and extraction',exact:true}).click();
+  let dialog=page.getByRole('dialog',{name:'Call workspace: Synthetic scaffold call',exact:true});await dialog.getByRole('button',{name:'Create call-note scaffold',exact:true}).click();await expect(dialog.getByText(/Your rendered note scaffold is saved/)).toBeVisible();await expect(dialog.getByRole('button',{name:'Create call-note scaffold',exact:true})).toHaveCount(0);await dialog.getByRole('button',{name:'Close dialog',exact:true}).click();
+  await page.getByRole('button',{name:'Note Vault',exact:true}).click();await expect(page.getByRole('heading',{name:'Notes: Synthetic scaffold call',exact:true})).toBeVisible();await page.getByRole('button',{name:'Edit',exact:true}).click();
+  dialog=page.getByRole('dialog',{name:'Edit vault document',exact:true});await dialog.getByRole('textbox',{name:'Markdown content',exact:true}).fill(`# Synthetic scaffold call\nCustomer: Synthetic browser notes account\n\nSynthetic customer: ${quote}`);await dialog.getByRole('button',{name:'Save and project Markdown',exact:true}).click();await expect(dialog).not.toBeVisible();
+  await page.getByText('Call-note action and feedback ingestion',{exact:true}).click();await page.getByRole('combobox',{name:'Note-scan model provider',exact:true}).selectOption(providerId);await page.getByRole('combobox',{name:'Note source scope',exact:true}).selectOption('selected');await page.getByRole('checkbox',{name:'Extract product-feedback drafts',exact:true}).uncheck();await page.getByRole('button',{name:'Run or schedule note ingestion',exact:true}).click();
+  await expect(page.getByRole('region',{name:'Note ingestion result',exact:true})).toContainText('1 saved drafts');
+  await page.getByRole('button',{name:'Follow-ups',exact:true}).click();await expect(page.getByRole('heading',{name:'Synthetic source-note evaluation plan',exact:true})).toBeVisible();await page.getByText('Original source evidence',{exact:true}).click();await expect(page.getByText(/Call-note .*captured version 2/)).toBeVisible();
+  expect((await(await owner.request(`/api/v1/calls/${callId}/transcripts`)).json()).value).toEqual([]);expect((await(await owner.request('/api/v1/follow-ups')).json()).value[0].status).toBe('pending');
+});

@@ -24,6 +24,7 @@ committed npm lockfile and a dedicated local PostgreSQL installation.
 | `npm run desktop` | Open the built thin Electron client |
 | `npm run package` | Build and package the desktop client for the host OS |
 | `npm run package:built` | Package existing build outputs without rebuilding |
+| `npm run operator -- --config /srv/ofe-encrypted/operator.json` | Explicit root/Linux protected-storage console; never run against laptop storage |
 
 The browser and desktop tests require a preceding production build. They create
 temporary profiles, files, real disposable PostgreSQL databases, and loopback
@@ -32,9 +33,16 @@ records, existing desktop profiles or live customer systems. PostgreSQL fixture
 creation is refused off loopback. Temporary database names are generated and
 only those exact databases are removed.
 
+The production web build caches shared validated contracts/Zod separately from
+the application UI. Feature panels and Markdown remain lazy boundaries; chunk
+warnings are fixed at these real ownership boundaries, not by raising limits.
+
 On Linux, use Xvfb for Electron. The isolated CI test launcher may use
 `--no-sandbox`; production never adds that flag. Browser testing does not need
 control of an existing desktop session.
+The narrowed Electron test environment forwards both `DISPLAY` and
+`XAUTHORITY`; forwarding only the display number drops Xvfb's authorization
+cookie and prevents the native client from starting.
 
 Isolated desktop tests set `OFE_CLIENT_AUTOMATION=1` together with their fresh
 `OFE_CLIENT_PROFILE_DIR`. Their native windows remain hidden/non-focusable and
@@ -67,6 +75,10 @@ evidence with:
 ```sh
 npm run build
 OFE_CAPTURE_UI_GALLERY=1 npm run test:browser -- tests/browser/ui-gallery.spec.ts --workers=1
+OFE_CAPTURE_NATIVE_GALLERY=1 npm run test:desktop -- tests/desktop/native-files.spec.ts
+OFE_CAPTURE_NATIVE_CUSTODY=1 npm run test:desktop -- tests/desktop/custody.spec.ts
+OFE_CAPTURE_UPDATES_GALLERY=1 npm run test:browser -- tests/browser/native-updates.spec.ts
+OFE_CAPTURE_OPERATOR_GALLERY=1 npm run test:browser -- tests/browser/operator-recovery.spec.ts
 node scripts/build-coverage-report.mjs
 ```
 
@@ -78,6 +90,25 @@ and produces a PDF and full-size screenshot ZIP in the ignored
 `artifacts/functionality-coverage/` folder. An optional first argument selects a
 different output folder. Update the inventory when behavior changes; do not
 hand-edit generated totals.
+
+The native file capture appends three actual hidden desktop views to the matching
+web snapshot. Its native picker/editor are synthetic fixtures; real filesystem,
+cookie-session, scope, source-version and HTTP import behavior remains active.
+Run both captures at the same committed application snapshot before building
+the combined evidence. Ordinary desktop tests never write gallery artifacts or
+control the user's existing apps.
+The custody capture then appends five secret-free native protection/recovery
+views. It stops its disposable fixture server and restarts the isolated native
+client to prove actual encrypted offline recovery. Passphrases/recovery kits
+are never captured. Run all three captures at the same code snapshot.
+The update capture adds two browser views driven by the actual TUF verifier and
+an explicitly synthetic native OS bridge. It does not certify signing,
+notarization or an actual installer run and does not increase native capture
+counts. Run it at that same committed snapshot.
+The operator capture adds three production-console views with real encrypted
+file recovery and explicitly synthetic Linux/Compose adapters. It is a
+separate privileged local destination, not a normal workspace route or proof
+of a live encrypted host.
 
 ## Database changes
 
@@ -148,10 +179,15 @@ sunflower assets, production client dependencies and MIT license under `release/
 server source, tests, `.env`, profiles, database files and customer exports.
 Its server URL comes from `OFE_SERVER_URL`, not a bundled server key.
 
-Desktop artifacts are unsigned development builds. Signing/notarization,
-public installers and updates require a separate release process.
+Desktop artifacts are unsigned development builds by default. Explicit
+publisher release policy enables strict native signing/notarization and TUF
+bootstrap packaging; no credentials are included or invoked by ordinary
+development packaging. See [signed updates](native-signed-updates.md).
 
 For the server, build the Compose image with `--no-cache` before starting the
 migration/API services. The image prunes development dependencies; the runtime
-uses the non-root Node user. Keep PostgreSQL, files and the master key backed up
-separately. Do not give the HTTP process migration administrator credentials.
+uses the non-root Node user. Conventional deployments need their own coherent
+PostgreSQL/file/key backups. The optional [Linux/LUKS operator
+profile](operator-storage-recovery.md) enforces protected mounts and real
+whole-state encrypted recovery in a separate process. Never give the HTTP
+process migration administrator credentials.
