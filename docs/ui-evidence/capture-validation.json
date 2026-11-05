@@ -1,6 +1,6 @@
 {
   "pages": 24,
-  "captures": 173,
+  "captures": 176,
   "uncaughtPageErrors": 0,
   "liveExternalRequests": 0,
   "calendarFixtureRequests": 2,
@@ -10,5 +10,10 @@
   "updateVerificationCaptures": 2,
   "updateUncaughtPageErrors": 0,
   "updateLiveExternalRequests": 0,
-  "updateFixtureTransport": "actual-TUF/synthetic-OS-bridge"
+  "updateFixtureTransport": "actual-TUF/synthetic-OS-bridge",
+  "operatorDestinations": 1,
+  "operatorCaptures": 3,
+  "operatorUncaughtPageErrors": 0,
+  "operatorLiveExternalRequests": 0,
+  "operatorFixtureTransport": "actual-encrypted-files-and-UI/synthetic-Linux-Compose"
 }

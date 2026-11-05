@@ -1210,9 +1210,30 @@
       "page": "settings",
       "file": "173-native-update-confirmation.png",
       "kind": "panel"
+    },
+    {
+      "id": "operator-encrypted-storage",
+      "title": "Real separate operator authentication, signed receipt/key custody and full encrypted archive catalog with synthetic Linux/Compose proof adapters",
+      "page": "operator",
+      "file": "174-operator-encrypted-storage.png",
+      "kind": "panel"
+    },
+    {
+      "id": "operator-restore-preview",
+      "title": "Actual encrypted archive digest and original installation-bound restore review, before any passphrase or exact source-fencing approval",
+      "page": "operator",
+      "file": "175-operator-restore-preview.png",
+      "kind": "panel"
+    },
+    {
+      "id": "operator-quarantined-recovery",
+      "title": "Real authenticated AES-GCM full-state restore into a keep-both encrypted generation, stopped and pending separate reviewed activation; Linux/Compose adapters remain synthetic",
+      "page": "operator",
+      "file": "176-operator-quarantined-recovery.png",
+      "kind": "panel"
     }
   ],
-  "capturedAt": "2026-11-04T22:16:24.671Z",
+  "capturedAt": "2026-11-04T23:58:41.377Z",
   "synthetic": true,
   "liveExternalRequests": 0,
   "calendarTransport": "fixture-only",
