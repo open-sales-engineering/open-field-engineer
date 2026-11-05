@@ -8,6 +8,7 @@ import {CalendarService} from './calendars.js';
 import {AppHelpService,safeTables} from './app-help.js';
 
 const featureDescriptions=[
+  {id:'settings',label:'Adopting company context, call topics, product/service offerings, plans, licensed/metered/hybrid pricing and add-ons'},
   {id:'career',label:'Private reflections, evidence, Brag entries and promotion goals'},
   {id:'accounts',label:'Customer records, CRM identity, risks and account assignments'},
   {id:'tickets',label:'Customer Zendesk support tickets, organization mappings and approved MCP fetches'},
@@ -78,7 +79,7 @@ export function researchContext(workspace:Workspace,repository:WorkspaceReposito
     execute:(input)=>{
       const {query}=z.object({query:z.string().max(200)}).strict().parse(input);
       const terms=query.toLowerCase().split(/\W+/).filter(Boolean);
-      return JSON.stringify(featureDescriptions.filter((feature)=>!terms.length||terms.some((term)=>`${feature.id} ${feature.label}`.toLowerCase().includes(term))).map((feature)=>({...feature,url:`${repository.config.publicOrigin}/?view=${feature.id}${accountId?`&account=${accountId}`:''}`})));
+      return JSON.stringify(featureDescriptions.filter((feature)=>!terms.length||terms.some((term)=>`${feature.id} ${feature.label}`.toLowerCase().includes(term))).map((feature)=>({...feature,url:`${repository.config.publicOrigin}/?view=${feature.id}${accountId?`&account=${accountId}`:''}${feature.id==='settings'?'#settings-company':''}`})));
     },
   });
   return context;

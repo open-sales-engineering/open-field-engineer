@@ -4,6 +4,7 @@ import {
 } from './index.js';
 import {catalogRecordSchema} from './domain.js';
 import {uiExperienceSchema} from './ui.js';
+import {companyConfigurationStateSchema,emptyCompanyConfiguration} from './company.js';
 
 export const appErrorSchema = z.object({ code: z.string(), message: z.string(), requestId: z.string().optional() });
 export const userSummarySchema = z.object({ id: z.uuid(), email: z.email(), displayName: z.string(), isPlatformAdmin: z.boolean() });
@@ -37,5 +38,6 @@ export const appStateSchema = z.object({
   workspaceId: z.uuid(), workspaceName: z.string(), role: roleSchema,
   user: userSummarySchema, allowedEnvironmentKeys: z.array(z.string()),
   catalog:z.array(catalogRecordSchema),
+  company:companyConfigurationStateSchema.default(emptyCompanyConfiguration),
   experience:uiExperienceSchema.optional(),
 });

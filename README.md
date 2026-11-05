@@ -4,7 +4,7 @@ A provider-neutral harness and super app for pre-sales and post-sales work.
 An independent TypeScript monorepo with a shared Express/PostgreSQL backend,
 React web client and thin Electron desktop client.
 
-Manage customers, Zendesk tickets, career evidence, CRM enrichment, calls,
+Manage company offerings and pricing, customers, Zendesk tickets, career evidence, CRM enrichment, calls,
 manual demo records, transcripts, Markdown knowledge, follow-ups, feedback,
 releases, calendars, reminders, RFI/RFPs and source-backed CFP research.
 Research across permitted MCP tools with durable tasks and scoped memory.
@@ -30,6 +30,7 @@ the private `.env.local` file. See setup for container deployment and desktop us
 
 - [Setup and provider keys](docs/setup.md)
 - [Using the workbench](docs/workflows.md)
+- [Company context, call topics and product pricing](docs/company-configuration.md)
 - [API-first integrations and MCP](docs/integrations.md)
 - [Reviewed source discovery and imports](docs/discovery.md)
 - [Native CRM teams and reviewed issue publication](docs/native-account-actions.md)

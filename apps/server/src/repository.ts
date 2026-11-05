@@ -12,7 +12,8 @@ import { Database, requireWrite, type Principal } from './database.js';
 import { SecretBox } from './cryptography.js';
 import { OperationError } from './errors.js';
 import type { ServerConfig } from './config.js';
-import {CatalogService} from './catalog.js';
+import {CatalogService,resolveCallTopic} from './catalog.js';
+import {CompanyService} from './company.js';
 import {catalogRecordSchema,uiPreferencesSchema} from '@ofe/contracts/domain';
 
 const configRowSchema = z.object({
@@ -149,6 +150,7 @@ export class WorkspaceRepository {
         case 'save-opportunity': await this.entry(client, 'opportunity', opportunitySchema.parse(record)); break;
         case 'save-engagement': {
           const call=engagementSchema.parse(record);
+          Object.assign(call,await resolveCallTopic(client,this.principal.workspaceId,call,previous.rowCount?engagementSchema.parse(previousBody):undefined));
           if(previous.rowCount&&typeof previousBody.accountId==='string'&&previousBody.accountId!==call.accountId){
             if(previousBody.calendarSource)throw new OperationError('OFE_CALL_SOURCE_BINDING','A calendar-imported call retains its original customer/source association. Create a separately reviewed call instead of reassigning its evidence.',409);
             const linked=await client.query('SELECT 1 FROM call_transcripts WHERE workspace_id=$1 AND call_id=$2 LIMIT 1',[this.principal.workspaceId,id]);
@@ -192,8 +194,9 @@ export class WorkspaceRepository {
       }), true);
     }, true);
   }
-  async completeRun(id: string, content: string, artifact?: z.infer<typeof artifactSchema>, jobId?: string): Promise<void> {
+  async completeRun(id: string, content: string, artifact?: z.infer<typeof artifactSchema>, jobId?: string,companyVersion?:number): Promise<void> {
     await this.transaction(async (client) => {
+      if(companyVersion!==undefined)await new CompanyService(this).verifyWith(client,companyVersion);
       if (jobId) {
         const job = await client.query("SELECT id FROM jobs WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND status='running' AND cancellation_requested=false AND lease_expires_at>now() FOR UPDATE", [this.principal.workspaceId,this.principal.user.id,jobId]);
         if (!job.rowCount) throw new OperationError('OFE_CANCELLED', 'Task cancelled or its lease expired. No completed draft was saved.', 409);
@@ -212,7 +215,7 @@ export class WorkspaceRepository {
       if (jobId) await client.query(`
         UPDATE jobs SET status='completed',result=coalesce(result,'{}'::jsonb)||$4::jsonb,progress='Completed',approval=NULL,approval_decision=NULL,updated_at=now()
         WHERE workspace_id=$1 AND user_id=$2 AND id=$3
-      `, [this.principal.workspaceId,this.principal.user.id,jobId,{threadId:id,artifactId:artifact?.id}]);
+      `, [this.principal.workspaceId,this.principal.user.id,jobId,{threadId:id,artifactId:artifact?.id,companyVersion}]);
     }, true);
   }
 
@@ -313,6 +316,7 @@ export class WorkspaceRepository {
         role: this.principal.role, user: this.principal.user,
         allowedEnvironmentKeys: this.principal.user.isPlatformAdmin ? this.config.allowedEnvironmentKeys : [],
         catalog,
+        company:await new CompanyService(this).getWith(client),
         experience:{settings:uiPreferencesSchema.parse(experience?.body??{}),version:experience?.version??0},
       };
     });

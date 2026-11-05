@@ -27,6 +27,25 @@ groups. Groups start expanded and keep their current state while navigating.
 **Chat** is a top-level destination directly below **Overview**, outside all
 collapsible sections.
 
+## Company context, call topics and offerings
+
+Owners/admins use **Settings > Company context, topics and offerings** to describe
+the adopting company, manage call topics and maintain multiple products/services
+and plans. This is separate from customer accounts and private AI customization.
+License, consumption and hybrid pricing keep base fees, licensed units, usage
+meters, allowances and overages distinct. Unknown or negotiated prices remain
+unknown. See [company configuration](company-configuration.md).
+
+Call topic pickers, engagement filters and reporting share the configured
+taxonomy. Retirement prevents new assignments without rewriting historical
+calls. Existing calls keep their recorded labels; text-only topics remain
+separate legacy values.
+
+Work Chat, call prep and follow-up drafting receive active configured offerings
+as reference knowledge, not proof of a customer purchase or commitment. A
+configuration change blocks stale generated results and dependent proposal
+application. Private Career and CFP research do not receive company records.
+
 ## CFP suggestions
 
 Open **Events > CFP suggestions**, enter the professional topics/background,
@@ -183,8 +202,9 @@ oversized files and conflicting external writes are rejected. Deleting a
 customer leaves path tombstones so later sync cannot recreate its notes as
 global knowledge.
 
-Generate call preparation from saved CRM/customer facts, call history and the
-selected transcript. The briefing is projected to Markdown and linked to the
+Generate call preparation from saved CRM/customer facts, call history, the
+selected transcript and separately labeled company/product reference knowledge.
+The briefing is projected to Markdown and linked to the
 call. Cancellation or an attachment conflict may leave an explicitly reported,
 unattached draft in Vault rather than silently losing generated work.
 

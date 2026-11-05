@@ -23,6 +23,7 @@ import { beginMcpAuthorization, finishMcpAuthorization } from './mcp-oauth.js';
 import { JobService } from './jobs.js';
 import { CareerService } from './career.js';
 import { CatalogService } from './catalog.js';
+import {CompanyService} from './company.js';
 import {IntegrationWorkflowService} from './integration-workflows.js';
 import {CallService} from './calls.js';
 import {VaultService} from './vault.js';
@@ -531,6 +532,13 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('get','/api/v1/crm/proposals',async(request,response)=>json(response,await new IntegrationWorkflowService(await repository(request)).proposals(request.query.accountId?z.uuid().parse(request.query.accountId):undefined)));
   route('post','/api/v1/crm/proposals/:id/reviews',async(request,response)=>{
     const repo=await repository(request,true);await new IntegrationWorkflowService(repo).review(idSchema.parse(request.params.id),request.body);return json(response,await state(repo));
+  });
+  route('get','/api/v1/company-configuration',async(request,response)=>json(response,await new CompanyService(await repository(request)).get()));
+  route('put','/api/v1/company-configuration',async(request,response)=>{
+    const repo=await repository(request,true);await new CompanyService(repo).save(request.body);return json(response,await state(repo));
+  });
+  route('post','/api/v1/catalog/topics/order',async(request,response)=>{
+    const repo=await repository(request,true);await new CatalogService(repo).reorderTopics(request.body);return json(response,await state(repo));
   });
   route('get','/api/v1/catalog',async(request,response)=>json(response,await new CatalogService(await repository(request)).list()));
   route('post','/api/v1/catalog/records',async(request,response)=>{

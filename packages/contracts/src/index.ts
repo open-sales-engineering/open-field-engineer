@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {verifiedCommercialSchema} from './discovery.js';
 import type {UiExperience} from './ui.js';
+import type {CompanyConfigurationState} from './company.js';
 import {dailyRequestSchema} from './daily.js';
 import {nativeSourceRequestSchema,nativeActionRequestSchema} from './native.js';
 import {mailboxScanRequestSchema} from './mailbox.js';
@@ -80,6 +81,8 @@ export const engagementFields = z.object({
   notes,
   durationMinutes:z.number().int().min(0).max(1440).optional(),
   topic:z.string().max(200).optional(),
+  topicId:idSchema.nullable().optional(),
+  topicVersion:z.number().int().positive().optional(),
   attendees:z.array(z.object({name:z.string().max(200),email:z.email().optional()})).max(100).optional(),
   meetingUrl:z.url().optional(),
   notesDocumentId:idSchema.optional(),
@@ -338,6 +341,7 @@ export interface AppState {
   user: UserSummary;
   allowedEnvironmentKeys: string[];
   catalog:CatalogRecord[];
+  company?:CompanyConfigurationState;
   experience?:UiExperience;
 }
 export interface CatalogRecord {

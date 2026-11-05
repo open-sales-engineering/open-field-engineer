@@ -10,6 +10,14 @@ keyboard-accessible click-through filters that recalculate the same reporting
 scope. Source filters use observed transcript/mailbox/chat bindings, not guessed
 source identities.
 
+The reporting scope and engagement list also provide a call-topic selector.
+Configured topics group by stable ID and display their current name, including
+retired topics. Call details retain the original assigned label. Legacy text
+topics and truly unclassified calls use distinct filter keys, so a rename does
+not split configured history or change recorded counts. Manage the taxonomy in
+[company configuration](company-configuration.md); names alone never establish
+topic identity.
+
 Date-window comparisons use an equal-length inclusive prior window. Without both
 dates, no historical delta is inferred. The narrative is deterministic synthesis
 of recorded counts, not a model claim about commercial impact.

@@ -106,6 +106,19 @@ and normal startup. No Docker/admin credential reaches business HTTP. See
 
 ## Persistence
 
+Company context and the adopting company's offerings/plans/pricing are a shared,
+validated JSONB aggregate, separate from customer accounts and owner-private AI
+customization. Owners/admins write it under forced RLS and optimistic aggregate
+versions; core app snapshots include its committed state. Managed call topics
+reuse the catalog with ordering/retirement. Calls retain both stable topic IDs
+and historical label snapshots; reporting does not infer identity from names.
+
+Relevant work generators share one bounded company-context serializer and pin
+the configuration version until publication/proposal application. Missing prices
+remain explicit unknowns. Configuration text is reference data, not instructions,
+source citations or external-tool authority. See
+[company configuration](company-configuration.md).
+
 Numbered SQL migrations have checksums and matching rollback scripts. The
 migration service runs before the API starts. PostgreSQL foreign keys bind
 account/call/document/question relationships and cascade source deletion.

@@ -1,5 +1,10 @@
 # Customer catalogs and portable data
 
+The adopting company's context, products/services, plans/pricing and managed
+call topics live in **Settings > Company context, topics and offerings**, not in
+customer accounts. See [company configuration](company-configuration.md).
+Customer interests remain independent account data.
+
 Customer statuses can have configurable names and a neutral lifecycle meaning
 in **Settings > Customer catalogs > Status**. The meaning drives rollover and
 reporting; changing it updates linked customers. A referenced status cannot be

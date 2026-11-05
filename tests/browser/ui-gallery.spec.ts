@@ -173,10 +173,11 @@ test('captures every app destination and significant workflow/configuration surf
     await page.getByRole('switch',{name:'Dark mode',exact:true}).uncheck();
     await capture('catalogs','Shared customer catalogs and complete fiscal hierarchy','settings',panel('Customer catalogs and fiscal periods'));
     await page.getByRole('button',{name:'Add fiscal year',exact:true}).click();await capture('fiscal-year-editor','Fiscal year creation and explicit active-account carry-forward','settings',dialog());await close();
-    for(const kind of['executive','territory','topic','competitor','partner']){
+    for(const kind of['executive','territory','competitor','partner']){
       await page.getByRole('combobox',{name:'Catalog type',exact:true}).selectOption(kind);
       await page.getByRole('button',{name:'Add catalog item',exact:true}).click();await capture(`catalog-${kind}`,`Configurable ${kind} metadata`,'settings',dialog());await close();
     }
+    await page.getByRole('button',{name:'Add call topic',exact:true}).click();await capture('catalog-topic','Workspace-managed call topics with ordering, retirement and historical identity','settings',dialog());await close();
     await capture('ai-customization','Private model tiers, workflow wording, run budgets and memory retention','settings',panel('AI customization and memory retention'));
     await page.getByRole('button',{name:'Check server connection',exact:true}).click();await expect(page.getByText('Server and database are responding.',{exact:true})).toBeVisible();await capture('operations','Client/server health and source-safe diagnostic download controls','settings',panel('Client and server operations'));
     await capture('invitations','Workspace invitation roles and single-use account admission','settings',panel('Invite a workspace member'));

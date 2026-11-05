@@ -38,12 +38,12 @@
     {
       "id": "CUS",
       "name": "Customers, catalogs and fiscal scope",
-      "code": ["packages/contracts/src/index.ts", "apps/server/src/catalog.ts", "apps/server/src/customer-data.ts", "apps/server/src/spreadsheet.ts", "apps/server/src/competitors.ts", "apps/server/src/meetings.ts", "apps/web/src/components/RecordEditor.tsx", "apps/web/src/components/CustomerDataTools.tsx"],
+      "code": ["packages/contracts/src/index.ts", "packages/contracts/src/company.ts", "apps/server/src/catalog.ts", "apps/server/src/company.ts", "apps/server/src/customer-data.ts", "apps/server/src/spreadsheet.ts", "apps/server/src/competitors.ts", "apps/server/src/meetings.ts", "apps/web/src/components/RecordEditor.tsx", "apps/web/src/components/CompanySettings.tsx", "apps/web/src/components/CustomerDataTools.tsx"],
       "screens": ["accounts", "account-editor", "catalogs", "fiscal-year-editor", "catalog-executive", "catalog-territory", "catalog-topic", "catalog-competitor", "catalog-partner"],
       "items": [
         ["01", "Customer create/read/edit/delete", "full", "Shared customer records, working-account selection and linked-record deletion boundaries."],
         ["02", "Lifecycle/status tracking and custom status configuration", "full", "Editable neutral status catalog names map explicitly to lifecycle semantics instead of inheriting organization-specific defaults."],
-        ["03", "Account executive, territory, topic and partner catalogs", "full", "Editable neutral catalogs with record links and reference validation."],
+        ["03", "Account executive, territory, topic and partner catalogs", "full", "Editable neutral catalogs with record links and reference validation. Workspace-managed call topics add stable IDs, ordering and retirement without rewriting historical labels."],
         ["04", "Customer aliases, email domains, website and risk flags", "full", "Persisted manual fields; this does not imply automatic discovery or verified identity enrichment."],
         ["05", "Fiscal year, half and quarter hierarchy", "full", "Complete year/half/quarter creation, period assignments and hierarchical visibility."],
         ["06", "Automatic rollover and activity-triggered period assignment", "full", "Configured fiscal rollover coalesces skipped years, carries active accounts and assigns observed activity to current year/half/quarter while preserving history."],
