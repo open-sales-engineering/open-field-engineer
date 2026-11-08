@@ -22,7 +22,7 @@ function document(row:unknown){
 export {document as vaultDocumentFromRow};
 export class VaultService{
   constructor(readonly repository:WorkspaceRepository){}
-  private get root(){return join(this.repository.config.dataDirectory,'workspaces',this.repository.principal.workspaceId,'vault');}
+  private get root(){return join(this.repository.dataDirectory,'vault');}
   private async filename(path:string){
     documentInputSchema.shape.path.parse(path);
     await mkdir(this.root,{recursive:true,mode:0o700});

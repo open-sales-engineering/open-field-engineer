@@ -112,6 +112,12 @@ of a live encrypted host.
 
 ## Database changes
 
+Every data-bearing feature also updates the [fictional demo fixtures and coverage
+guards](demo-workspaces.md#adding-or-changing-features). Required kinds/states,
+new destinations, workflow definitions and new tables cannot be represented by
+an empty dataset or only a declared coverage label. Keep live execution and
+credential access unavailable in the demo.
+
 Create a new numbered up migration and a matching `.down.sql`; do not edit an
 applied checksum. Preserve RLS and record ownership in every new table.
 The migration owner is privileged; the HTTP server role must remain restricted.

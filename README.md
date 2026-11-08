@@ -29,6 +29,7 @@ Open `http://127.0.0.1:5173`. Read the generated bootstrap login locally from
 the private `.env.local` file. See setup for container deployment and desktop use.
 
 - [Setup and provider keys](docs/setup.md)
+- [Fictional demo workspace and reset](docs/demo-workspaces.md)
 - [Using the workbench](docs/workflows.md)
 - [Company context, call topics and product pricing](docs/company-configuration.md)
 - [API-first integrations and MCP](docs/integrations.md)

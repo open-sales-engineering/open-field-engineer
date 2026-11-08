@@ -12,6 +12,7 @@ import { AccountsView, Dashboard, DraftsView, EngagementsView, PipelineView, Tas
 import {navigation,type Page} from './navigation';
 import {SidebarNavigation} from './components/SidebarNavigation';
 import {AppLogo} from './components/AppLogo';
+import {DemoWorkspaceControls} from './components/DemoWorkspaceControls';
 import {ExperienceControls} from './components/ExperienceControls';
 import {uiExperienceSchema,notificationSchema,notificationInputSchema,shortcutActions,careerIntent} from '@ofe/contracts/domain';
 import {appErrorSchema} from '@ofe/contracts/runtime';
@@ -52,6 +53,7 @@ export function App() {
   const [session, setSession] = useState<AuthSession>();
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
+  const [workspaceNotice,setWorkspaceNotice]=useState<Notice>();
   useEffect(() => {
     let mounted = true;
     void client.getSession().then(async (authenticated) => {
@@ -73,12 +75,12 @@ export function App() {
     window.addEventListener('ofe:auth-required', expired);
     return () => { mounted = false; window.removeEventListener('ofe:auth-required', expired); };
   }, []);
-  async function signedIn(value: AuthSession, workspaceId?: string) {
+  async function signedIn(value: AuthSession, workspaceId?: string,warning?:string) {
     const workspace = value.workspaces.find((item) => item.id === workspaceId) ?? value.workspaces[0];
     if (!workspace) { setError('This account has no workspace membership.'); return; }
     client.configure(value, workspace.id);
     const result = await client.load();
-    if (result.ok) { setSession(value); setInitial(result.value); setError(''); }
+    if (result.ok) { setSession(value); setInitial(result.value); setError('');setWorkspaceNotice(warning?{message:warning,error:true}:undefined); }
     else setError(result.error.message);
   }
   async function signOut() {
@@ -90,12 +92,13 @@ export function App() {
   if (!ready) return <div className="startup-screen" role="status"><AppLogo/><p>Connecting to your server...</p></div>;
   if (!session) return <Login onLogin={(value) => { void signedIn(value); }} />;
   if (!initial) return <div className="startup-screen" role="status">Opening the selected workspace...</div>;
-  return <Workbench key={`${session.user.id}:${initial.workspaceId}`} api={client} initial={initial} session={session}
-    signOut={() => { void signOut(); }} switchWorkspace={(id) => { void signedIn(session, id); }} />;
+  return <Workbench key={`${session.user.id}:${initial.workspaceId}:${initial.demo?.generation??0}`} api={client} initial={initial} session={session} initialNotice={workspaceNotice}
+    signOut={() => { void signOut(); }} switchWorkspace={(id) => { void signedIn(session, id); }} demoOpened={signedIn} />;
 }
 
-function Workbench({ api, initial, session, signOut, switchWorkspace }: {
+function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,initialNotice }: {
   api: FieldClient; initial: AppState; session: AuthSession; signOut(): void; switchWorkspace(id: string): void;
+  demoOpened(session:AuthSession,workspaceId:string,warning?:string):Promise<void>;initialNotice?:Notice;
 }) {
   const [state, setState] = useState(initial);
   const [page, setPage] = useState<Page>(initialPage);
@@ -119,7 +122,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
   const [confirmError, setConfirmError] = useState('');
   const [approvalBusy, setApprovalBusy] = useState(false);
   const [approvalError, setApprovalError] = useState('');
-  const [notice, setNotice] = useState<Notice>();
+  const [notice, setNotice] = useState<Notice|undefined>(initialNotice);
   const [experience,setExperience]=useState(()=>initial.experience??uiExperienceSchema.parse({settings:{},version:0}));
   const [setupOpen,setSetupOpen]=useState(false),[tourOpen,setTourOpen]=useState(false),[notificationsOpen,setNotificationsOpen]=useState(false);
   const [notificationCount,setNotificationCount]=useState(0),[countdown,setCountdown]=useState(0);
@@ -371,11 +374,12 @@ function Workbench({ api, initial, session, signOut, switchWorkspace }: {
       <header className="topbar"><div><h1 id="page-heading" tabIndex={-1}>{experience.settings.navigation.items[page]?.label||selectedPage.label}</h1><p>{selectedPage.description}</p><button type="button" className="text-button" onClick={()=>{const section=page==='engagements'?'settings-company':['accounts','pipeline','demos','tickets'].includes(page)?'settings-catalog':['career','rfi','memory','assistant','followups','feedback','cfp'].includes(page)?'settings-ai':['week','runs','vault','reminders'].includes(page)?'settings-operations':page==='releases'?'settings-connectors':'settings-personal';history.replaceState(null,'',`?view=settings#${section}`);setPage('settings');}}>Settings for this feature</button></div><div className="topbar-selectors">
         <button type="button" className="button secondary" aria-label="Open notification center" onClick={()=>setNotificationsOpen(true)}><Bell size={17} aria-hidden="true"/>Notifications {notificationCount||''}</button>
         <button type="button" className="text-button" onClick={()=>setHelpOpen(true)}>App help / bug report</button>
-        <label className="context-select"><span>Workspace</span><select value={state.workspaceId} onChange={(event) => switchWorkspace(event.target.value)}>{session.workspaces.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="context-select"><span>Workspace</span><select value={state.workspaceId} onChange={(event) => switchWorkspace(event.target.value)}>{session.workspaces.map((item) => <option key={item.id} value={item.id}>{item.name}{item.demo?' / fictional data':''}</option>)}</select></label>
         <label className="context-select" id="tour-account"><span>Working account</span><select value={accountId ?? ''} disabled={Boolean(active)} onChange={(event) => selectAccount(event.target.value)}><option value="">All workspace customers / shared research</option>{workspace.accounts.map((account) => <option value={account.id} key={account.id}>{account.name}</option>)}</select></label>
       </div></header>
       {notice && <div className={`notice ${notice.error ? 'notice-error' : ''}`} role={notice.error ? 'alert' : 'status'}><span>{notice.message}{experience.settings.toastSeconds?` / Dismisses in ${countdown}s`:''}</span><button className="icon-button" type="button" aria-label="Dismiss notification" onClick={() => setNotice(undefined)}><X size={17} aria-hidden="true" /></button></div>}
       <main id="main-content" tabIndex={-1}>
+        <DemoWorkspaceControls state={state} hasDemo={session.workspaces.some(workspace=>Boolean(workspace.demo))} disabled={Boolean(active)} onOpened={demoOpened}/>
         <ExperienceControls state={state} experience={experience} onChange={setExperience} onNavigate={setPage} setupOpen={setupOpen} setSetupOpen={setSetupOpen} tourOpen={tourOpen} setTourOpen={setTourOpen} notificationsOpen={notificationsOpen} setNotificationsOpen={setNotificationsOpen}/>
         {page === 'overview' && <Dashboard workspace={workspace} accountId={accountId} actions={actions} />}
         {page === 'career' && <Suspense fallback={<p role="status">Loading private Career workspace...</p>}><Career state={state} onOpenLink={actions.openLink}/></Suspense>}

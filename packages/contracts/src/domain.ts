@@ -3,6 +3,7 @@ import {generationSummarySchema} from './generation.js';
 import {accountStatusSchema} from './index.js';
 import {topicDataSchema} from './company.js';
 export * from './company.js';
+export * from './demo.js';
 export * from './discovery.js';
 export * from './customer-data.js';
 export * from './ui.js';

@@ -21,6 +21,11 @@ It supports previous/next, skipping, persistence and resumption. The replayable
 tour highlights real app targets, preserves focus-safe dialog navigation and
 adds no sample customer records or external source calls.
 
+The separate **Create demo workspace** control explicitly creates an owner-private
+fictional dataset. It is not part of automatic onboarding or the tour. Reopening
+preserves edits; resetting requires confirmation and affects only demo data.
+See [demo workspaces](demo-workspaces.md).
+
 The persistent notification center groups repeated actionable errors, including
 server task failures after navigation/disconnection. Read/dismiss/restore
 controls retain history. The private JSON history export includes the most

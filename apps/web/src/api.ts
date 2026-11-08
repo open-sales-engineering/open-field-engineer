@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type {
   AppState, AuthSession, FieldClient, JobSummary, Result, RunEvent, RunRequest,
 } from '@ofe/contracts';
-import { appErrorSchema, appStateSchema, authSessionSchema, discoveredToolSchema, jobSummarySchema, runEventSchema } from '@ofe/contracts/runtime';
+import { appErrorSchema, appStateSchema, authSessionSchema, demoWorkspaceResultSchema, discoveredToolSchema, jobSummarySchema, runEventSchema } from '@ofe/contracts/runtime';
 import {forgetNativeSession} from './desktop';
 
 export class HttpClient implements FieldClient {
@@ -14,7 +14,9 @@ export class HttpClient implements FieldClient {
   private generation=0;
 
   configure(session: AuthSession, workspaceId: string) {
-    const changed = this.workspaceId !== workspaceId || this.session?.user.id !== session.user.id;
+    const previousDemo=this.session?.workspaces.find(workspace=>workspace.id===this.workspaceId)?.demo;
+    const nextDemo=session.workspaces.find(workspace=>workspace.id===workspaceId)?.demo;
+    const changed = this.workspaceId !== workspaceId || this.session?.user.id !== session.user.id || previousDemo?.generation!==nextDemo?.generation;
     this.session = session;
     this.workspaceId = workspaceId;
     if (changed) {
@@ -36,12 +38,14 @@ export class HttpClient implements FieldClient {
 
   async request<T>(path: string, schema: z.ZodType<T>, method = 'GET', body?: unknown): Promise<Result<T>> {
     const generation=this.generation;
+    const demoGeneration=this.session?.workspaces.find(workspace=>workspace.id===this.workspaceId)?.demo?.generation;
     try {
       const response = await fetch(`/api/v1${path}`, {
         method, credentials: 'same-origin', cache: 'no-store',
         headers: {
           ...(method === 'GET' ? {} : { 'Content-Type': 'application/json' }),
           ...(this.workspaceId ? { 'X-OFE-Workspace': this.workspaceId } : {}),
+          ...(demoGeneration?{'X-OFE-Demo-Generation':String(demoGeneration)}:{}),
           ...(this.session ? { 'X-OFE-CSRF': this.session.csrfToken } : {}),
         },
         ...(method === 'GET' ? {} : { body: JSON.stringify(body ?? {}) }),
@@ -72,6 +76,8 @@ export class HttpClient implements FieldClient {
   startSso(invitation?: string, link = false) { return this.request('/auth/oidc/authorizations', z.object({ url: z.url() }), 'POST', { invitation, link }); }
   invite(email: string, role: string) { return this.request('/invitations', z.object({ url: z.url(), expiresAt: z.iso.datetime() }), 'POST', { email, role }); }
   joinInvitation(token: string) { return this.request('/auth/invitations/join', authSessionSchema, 'POST', { token }); }
+  createDemoWorkspace(){return this.request('/demo-workspaces',demoWorkspaceResultSchema,'POST');}
+  resetDemoWorkspace(id:string,expectedGeneration:number){return this.request(`/demo-workspaces/${id}/resets`,demoWorkspaceResultSchema,'POST',{expectedGeneration,confirm:true});}
 
   load() { return this.request('/state', appStateSchema); }
   mutate(mutation: Parameters<FieldClient['mutate']>[0]) { return this.request('/workspace/mutations', appStateSchema, 'POST', mutation); }
@@ -111,7 +117,8 @@ export class HttpClient implements FieldClient {
   }
   private connectEvents() {
     if (!this.workspaceId || !this.session || !this.listeners.size || this.events) return;
-    const events = new EventSource(`/api/v1/events?workspace=${encodeURIComponent(this.workspaceId)}&after=${this.lastEvent}`);
+    const demoGeneration=this.session.workspaces.find(workspace=>workspace.id===this.workspaceId)?.demo?.generation;
+    const events = new EventSource(`/api/v1/events?workspace=${encodeURIComponent(this.workspaceId)}&after=${this.lastEvent}${demoGeneration?`&demoGeneration=${demoGeneration}`:''}`);
     this.events = events;
     events.onmessage = (message) => {
       try {
@@ -123,6 +130,11 @@ export class HttpClient implements FieldClient {
     events.addEventListener('disconnected', () => {
       events.close(); if (this.events === events) this.events = undefined;
       window.dispatchEvent(new Event('ofe:auth-required'));
+    });
+    events.addEventListener('demo-reset',()=>{
+      if(this.events!==events)return;
+      events.close();this.events=undefined;
+      window.dispatchEvent(new CustomEvent('ofe:demo-reset',{detail:this.workspaceId}));
     });
   }
   onRunEvent(callback: (event: RunEvent) => void) {

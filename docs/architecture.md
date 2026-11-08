@@ -82,6 +82,17 @@ Zendesk ticket mappings/snapshots are also owner-scoped and bound by composite
 foreign keys to the shared customer and that owner's MCP connection.
 Background workers reconstruct a principal and use the same boundaries.
 
+Opt-in demo workspaces have a unique real creator, dataset version and monotonic
+generation. Creation and reset are transactional, never copy regular/private
+data, and retain genuine authentication and forced RLS. Reset holds the workspace
+lock while clearing its FK-bound data, preserves workspace/membership identities,
+and reseeds a higher revision. Generation-pinned clients and event streams reject
+old context without expiring the user's session. Server file projections use a
+separate generation path. Default-deny demo route policy, credential guards and
+database job/schedule triggers prohibit live effects. Every destination, workflow
+and business table requires validated fictional fixtures; privileged/authentication
+state remains an explicit exception. See [demo workspaces](demo-workspaces.md).
+
 The manual Demo registry is shared workspace data. Composite foreign keys
 bind a demo to a real engagement and the same customer. Missing references are
 created atomically as name-only draft customers and undated draft calls;

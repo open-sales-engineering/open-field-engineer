@@ -6,7 +6,7 @@ import { WorkspaceRepository } from './repository.js';
 import { FieldHarness } from './harness.js';
 import { CredentialResolver } from './credentials.js';
 import { appError, logFailure, OperationError } from './errors.js';
-import { requireWrite } from './database.js';
+import { requireWrite,requireLiveWorkspace } from './database.js';
 import { CareerService, CareerRunner } from './career.js';
 import {IntegrationWorkflowService,IntegrationRunner} from './integration-workflows.js';
 import type {ExposedTool} from './context.js';
@@ -92,6 +92,7 @@ export class JobService {
     });
   }
   async validate(repository:WorkspaceRepository,input:unknown):Promise<RunRequest>{
+    requireLiveWorkspace(repository.principal);
     const request = runRequestSchema.parse(input);
     if(request.capabilityRequest&&request.workflow!=='model-capabilities')throw new OperationError('OFE_MODEL_CAPABILITY_SCOPE','A native model probe is not general Chat, source or tool authority.',403);
     if(request.modelCapability&&!['chat','research','career-chat'].includes(request.workflow??'chat'))throw new OperationError('OFE_MODEL_CAPABILITY_SCOPE','Observed per-turn reasoning belongs to the Chat composer.',403);
@@ -164,6 +165,7 @@ export class JobService {
     return request;
   }
   async submit(repository: WorkspaceRepository, input: unknown): Promise<JobSummary> {
+    requireLiveWorkspace(repository.principal);
     if (this.shuttingDown) throw new OperationError('OFE_SHUTTING_DOWN', 'The server is restarting. Try again shortly.', 503);
     const retry=runRequestSchema.parse(input);
     if(retry.workflow==='zendesk-tickets'){

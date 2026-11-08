@@ -2,6 +2,8 @@ import { z } from 'zod';
 import {verifiedCommercialSchema} from './discovery.js';
 import type {UiExperience} from './ui.js';
 import type {CompanyConfigurationState} from './company.js';
+import type {DemoWorkspaceInfo} from './demo.js';
+export * from './demo.js';
 import {dailyRequestSchema} from './daily.js';
 import {nativeSourceRequestSchema,nativeActionRequestSchema} from './native.js';
 import {mailboxScanRequestSchema} from './mailbox.js';
@@ -337,6 +339,7 @@ export interface AppState {
   jobs: JobSummary[];
   workspaceId: string;
   workspaceName: string;
+  demo?:DemoWorkspaceInfo;
   role: WorkspaceRole;
   user: UserSummary;
   allowedEnvironmentKeys: string[];
@@ -404,6 +407,7 @@ export interface WorkspaceMembership {
   id: string;
   name: string;
   role: WorkspaceRole;
+  demo?:DemoWorkspaceInfo;
 }
 export interface AuthSession {
   user: UserSummary;

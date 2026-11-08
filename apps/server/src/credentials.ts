@@ -7,6 +7,7 @@ import {sourceField} from './source-fields.js';
 import {isDeepStrictEqual} from 'node:util';
 import type {PoolClient} from 'pg';
 import {createHash} from 'node:crypto';
+import {requireLiveWorkspace} from './database.js';
 
 export class CredentialResolver {
   constructor(readonly repository: WorkspaceRepository,private readonly expectedKeyHashes?:ReadonlyMap<string,string>) {}
@@ -24,10 +25,12 @@ export class CredentialResolver {
     return undefined;
   }
   async saveProvider(input: ProviderSave) {
+    requireLiveWorkspace(this.repository.principal);
     const parsed = providerSaveSchema.parse(input);
     await this.repository.saveConfig('provider', parsed.config, await this.key(parsed.config, parsed.apiKey));
   }
   async saveConnector(input: ConnectorSave) {
+    requireLiveWorkspace(this.repository.principal);
     const parsed = connectorSaveSchema.parse(input);
     if(parsed.config.kind==='api'&&parsed.config.keyMode==='stored'&&!parsed.apiKey){
       const previous=await this.repository.getConnector(parsed.config.id);
@@ -94,6 +97,7 @@ export class CredentialResolver {
   }
   async assertTarget(config:ProviderConfig|ConnectorConfig){await this.repository.transaction(client=>this.assertTargetWith(client,config));}
   async providerKeyWith(client:PoolClient,config:ProviderConfig|ConnectorConfig):Promise<string|undefined>{
+    requireLiveWorkspace(this.repository.principal);
     await this.assertTargetWith(client,config);
     if(config.keyMode!=='stored')return this.environmentKey(config);
     const value=await this.repository.secretWith(client,config.id,'api-key');

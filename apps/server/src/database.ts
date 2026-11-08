@@ -1,7 +1,7 @@
 import pg, { type PoolClient } from 'pg';
 import { z } from 'zod';
 import { OperationError } from './errors.js';
-import {roleSchema,type WorkspaceRole,type UserSummary} from '@ofe/contracts';
+import {roleSchema,demoWorkspaceInfoSchema,type DemoWorkspaceInfo,type WorkspaceRole,type UserSummary} from '@ofe/contracts';
 import type {OperationalLog} from '../../../packages/platform/src/operational-log.js';
 
 export interface Principal {
@@ -9,6 +9,20 @@ export interface Principal {
   workspaceId: string;
   workspaceName: string;
   role: WorkspaceRole;
+  demo?:DemoWorkspaceInfo;
+}
+
+const demoRowSchema=z.object({
+  demo_owner_id:z.uuid().nullable(),demo_dataset_version:z.number().int().nullable(),
+  demo_generation:z.number().int().nullable(),demo_seeded_at:z.coerce.date().nullable(),
+});
+export function demoWorkspaceInfo(row:unknown):DemoWorkspaceInfo|undefined{
+  const value=demoRowSchema.parse(row);
+  if(!value.demo_owner_id)return undefined;
+  return demoWorkspaceInfoSchema.parse({datasetVersion:value.demo_dataset_version,generation:value.demo_generation,seededAt:value.demo_seeded_at?.toISOString()});
+}
+export function requireLiveWorkspace(principal:Principal):void{
+  if(principal.demo)throw new OperationError('OFE_DEMO_LIVE_DISABLED','This demo contains recorded synthetic samples. Live models, credentials, external sources and automation are disabled. Switch to a regular workspace for live operations.',403);
 }
 
 export class Database {
@@ -55,8 +69,16 @@ export class Database {
     try {
       await client.query('BEGIN');
       await client.query("SELECT set_config('ofe.user_id', $1, true), set_config('ofe.workspace_id', $2, true)", [principal.user.id, principal.workspaceId]);
-      const membership = await client.query('SELECT m.role FROM memberships m JOIN users u ON u.id=m.user_id AND u.is_active=true WHERE m.workspace_id = $1 AND m.user_id = $2', [principal.workspaceId, principal.user.id]);
+      const membership = await client.query('SELECT m.role,w.* FROM memberships m JOIN users u ON u.id=m.user_id AND u.is_active=true JOIN workspaces w ON w.id=m.workspace_id WHERE m.workspace_id = $1 AND m.user_id = $2', [principal.workspaceId, principal.user.id]);
       if (!membership.rowCount) throw new OperationError('OFE_MEMBERSHIP', 'Workspace access was revoked.', 403);
+      let workspace=membership.rows[0];
+      if(workspace.demo_owner_id){
+        workspace=(await client.query('SELECT * FROM workspaces WHERE id=$1 FOR UPDATE',[principal.workspaceId])).rows[0];
+        if(!workspace||workspace.demo_owner_id!==principal.user.id)throw new OperationError('OFE_MEMBERSHIP','This demo workspace is private to its creator.',403);
+      }
+      const demo=demoWorkspaceInfo(workspace);
+      if(principal.demo?.generation!==demo?.generation)throw new OperationError('OFE_DEMO_CHANGED','The demo was reset while this operation was starting. Reload its current data before continuing.',409);
+      principal.demo=demo;
       principal.role=roleSchema.parse(membership.rows[0]?.role);
       const result = await action(client);
       await this.assertAdmission();

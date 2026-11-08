@@ -65,6 +65,11 @@ Remove bootstrap values from a long-lived server after initial provisioning.
 Owners/admins invite members by email with a single-use, 72-hour invitation.
 Existing users sign in before accepting another workspace invitation.
 
+For a populated fictional walkthrough, choose **Create demo workspace** after
+sign-in. It creates a separate owner-private, editable workspace with no copied
+records, keys or live integration calls. **Reset demo workspace** refreshes only
+its fictional data; reopening preserves edits. See [demo workspaces](demo-workspaces.md).
+
 Roles are owner, admin, member and viewer. Shared business writes require a
 non-viewer role. Company context, product/plan/pricing configuration and call
 topic administration require an owner or admin; all members can read that shared

@@ -8,13 +8,14 @@ import {
   type AppState, type ConnectorConfig, type DiscoveredTool, type Entity, type Mutation,
   type ProviderConfig, type Thread, type Workspace,
 } from '@ofe/contracts';
-import { Database, requireWrite, type Principal } from './database.js';
+import { Database, requireWrite,requireLiveWorkspace, type Principal } from './database.js';
 import { SecretBox } from './cryptography.js';
 import { OperationError } from './errors.js';
 import type { ServerConfig } from './config.js';
 import {CatalogService,resolveCallTopic} from './catalog.js';
 import {CompanyService} from './company.js';
 import {catalogRecordSchema,uiPreferencesSchema} from '@ofe/contracts/domain';
+import {join} from 'node:path';
 
 const configRowSchema = z.object({
   id: z.uuid(), kind: z.enum(['provider', 'connector']), body: z.unknown(),
@@ -37,6 +38,9 @@ export class WorkspaceRepository {
     readonly config: ServerConfig,
   ) {}
 
+  get dataDirectory(){
+    return join(this.config.dataDirectory,'workspaces',this.principal.workspaceId,...this.principal.demo?['demo',String(this.principal.demo.generation)]:[]);
+  }
   async transaction<T>(action: (client: PoolClient) => Promise<T>, mutation = false): Promise<T> {
     return this.database.transaction(this.principal, async (client) => {
       if (mutation) await client.query('SELECT id FROM workspaces WHERE id=$1 FOR UPDATE', [this.principal.workspaceId]);
@@ -235,11 +239,13 @@ export class WorkspaceRepository {
     return this.transaction((client)=>this.secretWith(client,id,slot));
   }
   async secretWith(client:PoolClient,id:string,slot:string):Promise<string|undefined>{
+    requireLiveWorkspace(this.principal);
     const result=await client.query('SELECT ciphertext FROM credentials WHERE workspace_id=$1 AND user_id=$2 AND owner_id=$3 AND slot=$4',[this.principal.workspaceId,this.principal.user.id,id,slot]);
     return result.rowCount?this.secrets.decrypt(secretSchema.parse(result.rows[0]).ciphertext,this.secretContext(id,slot)):undefined;
   }
   async saveSecretWith(client: PoolClient, id: string, slot: string, value: string | null | undefined) {
     if (value === undefined) return;
+    requireLiveWorkspace(this.principal);
     if (value === null) await client.query('DELETE FROM credentials WHERE workspace_id=$1 AND user_id=$2 AND owner_id=$3 AND slot=$4', [this.principal.workspaceId, this.principal.user.id, id, slot]);
     else await client.query(`
       INSERT INTO credentials(workspace_id,user_id,owner_id,slot,ciphertext) VALUES($1,$2,$3,$4,$5)
@@ -298,6 +304,7 @@ export class WorkspaceRepository {
       const catalog=z.array(catalogRecordSchema).parse(catalogRows.rows);
       const experience=(await client.query('SELECT body,version FROM user_experiences WHERE workspace_id=$1 AND user_id=$2',[this.principal.workspaceId,this.principal.user.id])).rows[0];
       const hasKey = (item: ProviderConfig | ConnectorConfig) => {
+        if(this.principal.demo)return false;
         if(item.kind==='calendar-google'||item.kind==='calendar-outlook')return present.has(`${item.id}:calendar-tokens`);
         if (item.kind === 'mcp' && item.authMode === 'oauth') return present.has(`${item.id}:oauth-tokens`);
         if (item.keyMode === 'stored') return present.has(`${item.id}:api-key`);
@@ -313,8 +320,9 @@ export class WorkspaceRepository {
         }),
         secureStorage: true, version: '0.2.0',
         jobs: [], workspaceId: this.principal.workspaceId, workspaceName: this.principal.workspaceName,
+        demo:this.principal.demo,
         role: this.principal.role, user: this.principal.user,
-        allowedEnvironmentKeys: this.principal.user.isPlatformAdmin ? this.config.allowedEnvironmentKeys : [],
+        allowedEnvironmentKeys: this.principal.user.isPlatformAdmin&&!this.principal.demo ? this.config.allowedEnvironmentKeys : [],
         catalog,
         company:await new CompanyService(this).getWith(client),
         experience:{settings:uiPreferencesSchema.parse(experience?.body??{}),version:experience?.version??0},

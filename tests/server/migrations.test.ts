@@ -11,9 +11,12 @@ describe('ordered reversible PostgreSQL migrations',()=>{
     try{
       await admin.query(`CREATE DATABASE "${name}"`);
       await migrate(url.toString(),process.env.OFE_RUNTIME_DB_PASSWORD);
-      await migrate(url.toString(),process.env.OFE_RUNTIME_DB_PASSWORD,true);
       const client=new pg.Pool({connectionString:url.toString(),max:1});
       try{
+        const beforeCompany=async()=>{
+          while((await client.query("SELECT 1 FROM schema_migrations WHERE version='047_company_configuration.sql'")).rowCount)await migrate(url.toString(),process.env.OFE_RUNTIME_DB_PASSWORD,true);
+        };
+        await beforeCompany();
         const workspaceId=randomUUID(),userId=randomUUID(),accountId=randomUUID(),topicId=randomUUID(),callId=randomUUID();
         await client.query("INSERT INTO users(id,email,display_name) VALUES($1,'migration-company@example.test','Synthetic migration owner')",[userId]);
         await client.query("INSERT INTO workspaces(id,name) VALUES($1,'Synthetic migration workspace')",[workspaceId]);
@@ -27,7 +30,7 @@ describe('ordered reversible PostgreSQL migrations',()=>{
         const catalog=(await client.query('SELECT id,version,body FROM workspace_catalog WHERE workspace_id=$1',[workspaceId])).rows[0];
         expect(catalog).toEqual({id:topicId,version:1,body:{name:'Synthetic historical topic',description:'Original description',position:0,retired:false}});
         expect((await client.query('SELECT body,updated_at FROM entries WHERE workspace_id=$1 AND id=$2',[workspaceId,callId])).rows[0]).toEqual(before);
-        await migrate(url.toString(),process.env.OFE_RUNTIME_DB_PASSWORD,true);
+        await beforeCompany();
         expect((await client.query('SELECT body,updated_at FROM entries WHERE workspace_id=$1 AND id=$2',[workspaceId,callId])).rows[0]).toEqual(before);
         await migrate(url.toString(),process.env.OFE_RUNTIME_DB_PASSWORD);
       }finally{await client.end();}

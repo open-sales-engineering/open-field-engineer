@@ -24,5 +24,10 @@ See [architecture](docs/architecture.md) and [development](docs/development.md).
 - The Linux root operator is a separate local process. Never give its Docker/database authority to workspace HTTP or model tools; protected runtimes require fresh pinned storage receipts.
 - Run `npm run check` and the relevant browser/desktop tests before submitting code.
 - Tests use isolated PostgreSQL databases, temporary folders and synthetic fixtures.
+- Every new or changed data-bearing feature must ship coherent fictional demo
+  fixtures and scenario tests. Update the exhaustive view/workflow/table coverage
+  in `apps/server/src/demo-data*.ts`, bump `demoDatasetVersion` when fixtures
+  change, and preserve the no-credentials/no-live-execution boundary. See
+  [demo development](docs/demo-workspaces.md#adding-or-changing-features).
 - Keep setup and usage documentation in `docs/`.
 - Keep this repository private and PRs draft. Publishing commits use `[skip ci]`.

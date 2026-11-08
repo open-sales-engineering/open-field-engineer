@@ -221,6 +221,7 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
   const [query,setQuery]=useState('');
   useEffect(()=>{const target=document.getElementById(location.hash.slice(1));target?.scrollIntoView();target?.focus();},[]);
   const sections=[
+    {id:'settings-demo',label:'Demo workspace',terms:'fictional mock sample data create open reset sandbox'},
     {id:'settings-appearance',label:'Appearance',terms:'theme dark light system'},
     {id:'settings-personal',label:'Navigation, shortcuts and setup',terms:'keyboard hotkey groups rename hide order notification countdown onboarding tour'},
     {id:'settings-company',label:'Company context, topics and offerings',terms:'company business product service plan tier pricing license seat metered consumption hybrid allowance overage add-on'},
@@ -294,11 +295,14 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
     {nativeDesktop()&&<div id="settings-native" tabIndex={-1} className="settings-stack"><Suspense fallback={<p role="status">Loading native profile protection...</p>}><NativeProtection key={`${state.user.id}:${state.workspaceId}`} state={state}/></Suspense>
     <Suspense fallback={<p role="status">Loading native tray preferences...</p>}><NativePreferences key={`${state.user.id}:${state.workspaceId}`} state={state}/></Suspense><Suspense fallback={<p role="status">Loading signed native updates...</p>}><NativeUpdates/></Suspense></div>}
     {error && <p role="alert" className="form-error">{error}</p>}
+    {state.demo&&<p id="demo-live-policy" className="help">These are disconnected fictional examples. Live credentials, integrations and account linking are disabled in the demo workspace.</p>}
+    <fieldset className="settings-live-services" disabled={Boolean(state.demo)} aria-describedby={state.demo?'demo-live-policy':undefined}>
+    <legend className="sr-only">Live integrations and account linking</legend>
     <section className="panel" id="settings-account" tabIndex={-1}><div className="panel-heading"><h3>Your account</h3></div><div className="settings-content backup-row">
       <div><h4>{state.user.displayName}</h4><p>{state.user.email} / {state.workspaceName} / {state.role}. Career information and integration credentials are private to your user.</p></div>
       <button className="button secondary" type="button" onClick={actions.linkSso}>Link SSO identity</button>
     </div></section>
-    {(state.role === 'owner' || state.role === 'admin') && <section className="panel"><div className="panel-heading"><h3>Invite a workspace member</h3></div>
+    {!state.demo&&(state.role === 'owner' || state.role === 'admin') && <section className="panel"><div className="panel-heading"><h3>Invite a workspace member</h3></div>
       <form className="form-stack" onSubmit={(event) => { void createInvitation(event); }}>
         <div className="form-row"><label>Invite email<input type="email" required value={invitationEmail} onChange={(event) => setInvitationEmail(event.target.value)} disabled={Boolean(pending)} /></label>
           <label>Workspace role<select value={invitationRole} onChange={(event) => setInvitationRole(event.target.value)} disabled={Boolean(pending)}><option value="member">Member</option><option value="viewer">Viewer</option><option value="admin">Administrator</option></select></label></div>
@@ -328,6 +332,7 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
           {(connector.kind === 'mcp'||connector.kind==='api') && <button className="button secondary small" type="button" disabled={Boolean(pending)} onClick={() => { void toolList(connector); }}>{pendingToggle?.id === connector.id ? 'Saving...' : pending === connector.id ? 'Checking...' : connector.kind==='api'?'Review API operations':'Discover and allow tools'}</button>}{connector.kind==='mcp'&&connector.allowedTools.length>0&&<button className="button secondary small" type="button" disabled={Boolean(pending)} onClick={()=>setRouting(connector)}>API-first pairings</button>}<button className="icon-button" type="button" disabled={Boolean(pending)} aria-label={`Edit ${connector.label}`} onClick={() => connector.kind==='api'?setApiEditor({connector}):setConnectorEditor({ connector })}><Pencil size={16} aria-hidden="true" /></button><button className="icon-button" type="button" disabled={Boolean(pending)} aria-label={`Delete ${connector.label}`} onClick={() => actions.removeConnector(connector.id)}><Trash2 size={16} aria-hidden="true" /></button></div>
       </article>) : <p className="settings-empty">No external systems are connected. Add a trusted Streamable HTTP MCP server or one issue repository. No internal organization or repository is preconfigured.</p>}</div>
     </section>
+    </fieldset>
     <section className="panel"><div className="panel-heading"><h3>Core workspace export</h3><span className="tag">Version {state.version}</span></div><div className="settings-content backup-row"><div><h4>Export core business records</h4><p>Includes accounts, notes, opportunities, next steps, your conversations and shared drafts. This is not a full server backup: dedicated Career, RFI, calendar, Vault and other workflow tables are excluded. Credentials and provider configuration are excluded. Use a protected PostgreSQL backup plus the Vault and master key for complete recovery.</p></div><button className="button secondary" type="button" onClick={actions.exportWorkspace}>Export core workspace</button></div></section>
     {providerEditor && <ProviderEditor provider={providerEditor.provider} secure={state.secureStorage} onSave={actions.saveProvider} onClose={() => setProviderEditor(undefined)} />}
     {connectorEditor && <ConnectorEditor connector={connectorEditor.connector} preset={connectorEditor.preset} secure={state.secureStorage} onSave={actions.saveConnector} onClose={() => setConnectorEditor(undefined)} />}

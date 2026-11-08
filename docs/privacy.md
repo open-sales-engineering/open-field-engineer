@@ -1,8 +1,11 @@
 # Privacy and limits
 
-The app has no analytics/tracking script or seeded customer/internal-project
-defaults. Events and analytics are user-recorded field work and derived business
-metrics, not telemetry. Providers and connectors are user-configured.
+The app has no analytics/tracking script or real customer/internal-project
+defaults. Regular workspaces start empty. An explicitly created owner-private
+[demo workspace](demo-workspaces.md) contains labeled fictional records and
+recorded samples, never copied real data or credentials. Its live providers,
+integrations and automation remain disabled. Events and analytics are recorded
+field work and derived business metrics, not telemetry.
 
 ## Server and client data
 

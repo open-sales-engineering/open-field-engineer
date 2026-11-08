@@ -24,6 +24,8 @@ import { JobService } from './jobs.js';
 import { CareerService } from './career.js';
 import { CatalogService } from './catalog.js';
 import {CompanyService} from './company.js';
+import {DemoWorkspaceService} from './demo-workspaces.js';
+import {assertDemoRequest} from './demo-policy.js';
 import {IntegrationWorkflowService} from './integration-workflows.js';
 import {CallService} from './calls.js';
 import {VaultService} from './vault.js';
@@ -138,6 +140,11 @@ export async function createApplication(config: ServerConfig, database = new Dat
     const session = write ? await mutationSession(request) : await authenticated(request);
     const workspaceId = request.get('x-ofe-workspace') ?? request.query.workspace;
     const principal = await auth.principal(session, idSchema.parse(workspaceId));
+    if(principal.demo){
+      const generation=request.get('x-ofe-demo-generation')??request.query.demoGeneration;
+      if(generation!==undefined&&z.coerce.number().int().positive().parse(generation)!==principal.demo.generation)throw new OperationError('OFE_DEMO_CHANGED','The demo was reset in another client. Reload the demo workspace before continuing.',409);
+      assertDemoRequest(request.method,z.string().parse(request.route.path));
+    }
     const context=operationalScopes.get(request);if(context)context.scope={userId:principal.user.id,workspaceId:principal.workspaceId};
     return new WorkspaceRepository(database, principal, secrets, config);
   }
@@ -174,6 +181,13 @@ export async function createApplication(config: ServerConfig, database = new Dat
   });
   route('get', '/api/v1/auth/options', async (_request, response) => json(response, { password: true, oidc: oidc.enabled }));
   route('get', '/api/v1/auth/session', async (request, response) => json(response, await auth.sessionData(await authenticated(request))));
+  route('post','/api/v1/demo-workspaces',async(request,response)=>{
+    const result=await new DemoWorkspaceService(auth).create(await mutationSession(request),request.body);
+    return json(response,result.value,result.created?201:200);
+  });
+  route('post','/api/v1/demo-workspaces/:id/resets',async(request,response)=>{
+    return json(response,await new DemoWorkspaceService(auth).reset(await mutationSession(request),idSchema.parse(request.params.id),request.body));
+  });
   route('post', '/api/v1/auth/login', async (request, response) => {
     verifyOrigin(request);
     const result = await auth.login(request.body, request.ip ?? 'unknown');
@@ -199,6 +213,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('post', '/api/v1/invitations', async (request, response) => json(response, await auth.invite((await repository(request, true)).principal, request.body), 201));
   route('post', '/api/v1/auth/oidc/authorizations', async (request, response) => {
     verifyOrigin(request);
+    if(request.get('x-ofe-workspace'))await repository(request,true);
     const input = z.object({ invitation: z.string().min(32).max(200).optional(), link: z.boolean().optional() }).strict().parse(request.body);
     let session: AuthenticatedSession | undefined;
     if (input.link) session = await mutationSession(request);
@@ -691,7 +706,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
         if (!rows.length && !closed) response.write(': heartbeat\n\n');
       } catch(error) {
         logFailure('Task event stream',error);
-        if (!closed) { response.write('event: disconnected\ndata: {}\n\n'); response.end(); }
+        if (!closed) { response.write(`event: ${error instanceof OperationError&&error.code==='OFE_DEMO_CHANGED'?'demo-reset':'disconnected'}\ndata: {}\n\n`); response.end(); }
       } finally { polling = false; }
     };
     const interval = setInterval(() => { const task=poll().finally(()=>{inFlight.delete(task);});inFlight.add(task); }, 1500);

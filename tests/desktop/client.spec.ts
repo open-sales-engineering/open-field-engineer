@@ -57,6 +57,20 @@ test('thin Electron shell connects to the same authenticated server as the brows
     await expect(product).not.toHaveAttribute('open');
     await expect(page.getByRole('button',{name:'Product feedback',exact:true})).toBeHidden();
     await expect(page.locator('img.app-logo')).toHaveAttribute('src','/sunflower.svg');
+    const realWorkspace=owner.workspaceId;
+    await page.getByRole('button',{name:'Create demo workspace',exact:true}).click();
+    const demo=page.getByRole('region',{name:'Demo workspace',exact:true});
+    await expect(demo).toContainText('Fictional data');
+    await page.getByRole('button',{name:'Accounts',exact:true}).click();
+    await expect(page.getByRole('button',{name:/ACME Inc/}).first()).toBeVisible();
+    await demo.getByRole('button',{name:'Reset demo workspace',exact:true}).click();
+    const reset=page.getByRole('dialog',{name:'Reset demo workspace?',exact:true});
+    await reset.getByRole('checkbox',{name:'I understand demo edits will be discarded',exact:true}).check();
+    await reset.getByRole('button',{name:'Reset demo data',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
+    await page.getByRole('combobox',{name:'Workspace',exact:true}).selectOption(realWorkspace);
+    await expect(demo).not.toContainText('Fictional data');
+    expect((await(await owner.request('/api/v1/company-configuration')).json()).value.configuration.profile.description).toBe('Synthetic context saved through the thin desktop.');
   }finally{
     try{await app?.close();await artifact?.close();}
     finally{await backend.close();await rm(folder,{recursive:true,force:true});}

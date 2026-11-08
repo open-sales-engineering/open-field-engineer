@@ -22,7 +22,7 @@ export class CareerFileService{
   private scope(){return[this.repository.principal.workspaceId,this.repository.principal.user.id];}
   private async filename(path:string){
     pathSchema.parse(path);let root=this.repository.config.dataDirectory;
-    for(const segment of['workspaces',this.repository.principal.workspaceId,'private',this.repository.principal.user.id,'career',...path.split('/').slice(0,-1)]){
+    for(const segment of['workspaces',this.repository.principal.workspaceId,...this.repository.principal.demo?['demo',String(this.repository.principal.demo.generation)]:[],'private',this.repository.principal.user.id,'career',...path.split('/').slice(0,-1)]){
       root=join(root,segment);
       try{const info=await lstat(root);if(!info.isDirectory()||info.isSymbolicLink())throw new OperationError('OFE_CAREER_FILE_PATH','Private Career file directories must be ordinary directories, not symbolic links.',403);}
       catch(error){if(!missing(error))throw error;await mkdir(root,{mode:0o700}).catch(error=>{if(!exists(error))throw error;});}
