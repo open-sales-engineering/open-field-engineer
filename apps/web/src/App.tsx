@@ -78,6 +78,7 @@ export function App() {
   async function signedIn(value: AuthSession, workspaceId?: string,warning?:string) {
     const workspace = value.workspaces.find((item) => item.id === workspaceId) ?? value.workspaces[0];
     if (!workspace) { setError('This account has no workspace membership.'); return; }
+    setInitial(undefined);setSession(value);
     client.configure(value, workspace.id);
     const result = await client.load();
     if (result.ok) { setSession(value); setInitial(result.value); setError('');setWorkspaceNotice(warning?{message:warning,error:true}:undefined); }
