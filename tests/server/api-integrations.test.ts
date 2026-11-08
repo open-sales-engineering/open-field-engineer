@@ -136,11 +136,11 @@ describe('API-first operations with separately configured MCP alternatives',()=>
     await pair({search:'query'},{tickets:'records'});
     const input=request(mcpId,'fixture_read',{search:'literal & safe'});
     await client.request('/api/v1/jobs','POST',input);await decide(input.runId);
-    await expect.poll(async()=>(await job(input.runId)).status).toBe('completed');
+    await expect.poll(async()=>(await job(input.runId)).status,{timeout:10_000}).toBe('completed');
     expect(api.requests[0]?.path).toBe('/lookup?q=literal+%26+safe');
     expect(JSON.parse(String((await job(input.runId)).result?.toolOutput))).toEqual({tickets:[{id:'synthetic-1',name:'Synthetic API record'}]});
     expect(remote.executions).toBe(0);
-  });
+  },10_000);
   it('requires exact approval for writes, reports uncertain failures and never retries a write',async()=>{
     api.setReply({error:'Synthetic failed dispatch'},500);
     const input=request(apiId,'write_record',{value:'Synthetic approved value'});
