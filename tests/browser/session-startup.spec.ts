@@ -20,6 +20,8 @@ test('development Strict Mode reaches sign-in and returns there if the opening s
     if(!address||typeof address==='string')throw new Error('The isolated development frontend did not bind.');
     const origin=`http://127.0.0.1:${address.port}`;
     let probes=0;
+    const styleViolations:string[]=[];
+    page.on('console',message=>{if(message.type()==='error'&&/style/i.test(message.text())&&/Content Security Policy/i.test(message.text()))styleViolations.push(message.text());});
     page.on('request',request=>{if(new URL(request.url()).pathname==='/api/v1/auth/session')probes++;});
     const signIn=page.getByRole('heading',{name:'Sign in to your workspace',exact:true});
     const startupError=page.getByRole('heading',{name:'Could not open the workspace',exact:true});
@@ -27,6 +29,9 @@ test('development Strict Mode reaches sign-in and returns there if the opening s
       await page.goto(origin);
       await expect(signIn).toBeVisible();
       await expect(startupError).toHaveCount(0);
+      await expect(page.locator('body')).toHaveCSS('margin','0px');
+      await expect(page.locator('body')).toHaveCSS('font-family',/sans-serif/);
+      await expect(page.locator('.login-screen')).toHaveCSS('display','grid');
     }
     expect(probes).toBeGreaterThanOrEqual(6);
     await page.getByLabel('Email',{exact:true}).fill('owner@example.test');
@@ -37,6 +42,9 @@ test('development Strict Mode reaches sign-in and returns there if the opening s
     await page.reload();
     await expect(signIn).toBeVisible();
     await expect(startupError).toHaveCount(0);
+    await page.setViewportSize({width:390,height:844});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    expect(styleViolations).toEqual([]);
   }finally{
     await frontend?.close();
     await rm(folder,{recursive:true,force:true});

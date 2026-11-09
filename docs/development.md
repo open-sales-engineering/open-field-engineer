@@ -82,6 +82,12 @@ while a workspace opens, not just production bundles. Anonymous probes must
 reach sign-in without expiring an absent session; account, workspace and session
 changes must still reject stale responses.
 
+The HTML entry links the global stylesheet directly. This lets development
+styles load from the same origin under the existing strict Content Security
+Policy, rather than relying on Vite's inline CSS injection. Do not add
+`unsafe-inline` to make styles work; the dev browser regression checks applied
+styles, token typography and stylesheet policy violations.
+
 ## Functionality report and UI gallery
 
 The [coverage report](functionality-coverage.md) separates full, partial, missing
