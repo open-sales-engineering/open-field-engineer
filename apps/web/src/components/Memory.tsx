@@ -4,6 +4,7 @@ import type {AppState} from '@ofe/contracts';
 import {memoryEntrySchema,memoryPurposeSchema} from '@ofe/contracts/domain';
 import {client} from '../api';
 import {Modal} from './Modal';
+import {WorkspaceIntro} from './WorkspaceIntro';
 
 type Entry=z.infer<typeof memoryEntrySchema>;
 const PortableTools=lazy(()=>import('./PortableTools'));
@@ -30,7 +31,7 @@ export default function Memory({state}:{state:AppState}){
   async function forget(){if(!forgetting)return;setBusy(true);const result=await client.request(`/memory/${forgetting.id}`,z.null(),'DELETE',{expectedVersion:forgetting.version});setBusy(false);if(result.ok){setForgetting(undefined);await reload();}else setError(result.error.message);}
   const visible=items.filter((row)=>row.purpose===purpose&&`${row.content}\n${row.sourceType}`.toLowerCase().includes(query.toLowerCase()));
   return<div className="settings-stack">
-    <section className="privacy-strip"><div><strong>Private persistent memory</strong><p>Only committed records are captured, never pending proposals or unreviewed drafts. Work and career memory are separate. Career facts never enter customer drafting or general research. Forgetting a source-backed memory suppresses recapture without deleting the original record.</p></div></section>
+    <WorkspaceIntro title="Private persistent memory"><p>Only committed records are captured, never pending proposals or unreviewed drafts. Work and career memory are separate. Career facts never enter customer drafting or general research. Forgetting a source-backed memory suppresses recapture without deleting the original record.</p></WorkspaceIntro>
     <div className="section-tools"><div className="inline"><label>Memory purpose<select value={purpose} onChange={event=>{const next=memoryPurposeSchema.parse(event.target.value);latestScope.current={...latestScope.current,purpose:next};loadEpoch.current++;setPurpose(next);}}><option value="work">Work / customer</option><option value="career">Private career</option></select></label><label>Filter memory<input type="search" value={query} onChange={(event)=>setQuery(event.target.value)}/></label></div><button className="button" type="button" onClick={()=>setEditor({})}>Add explicit memory</button></div>
     {error&&<p className="form-error" role="alert">{error}</p>}
     {purpose==='work'&&<label>Customer preference inheritance<select value={accountId} onChange={event=>{latestScope.current={...latestScope.current,accountId:event.target.value};loadEpoch.current++;setAccountId(event.target.value);}}><option value="">All work/customer memories</option>{state.workspace.accounts.map(account=><option key={account.id} value={account.id}>{account.name}</option>)}</select></label>}

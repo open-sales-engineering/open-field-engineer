@@ -6,7 +6,7 @@ in Settings. Business workspaces are shared; personal work remains private.
 
 ## Appearance and navigation
 
-Use **Meta > Settings > Appearance** to toggle Dark mode on or off. The app
+Use the pinned **Settings > Appearance** to toggle Dark mode on or off. The app
 follows the OS until you make an explicit choice; **Use system appearance**
 returns to that behavior. The preference is saved for this browser/desktop
 profile and server origin, survives sign-in and reloads, and syncs across tabs.
@@ -16,16 +16,48 @@ the current window and the app reports that it could not be saved.
 The sunflower identifies the app in its sidebar, startup/sign-in screens,
 browser favicon and native desktop icons.
 
-The sidebar has five keyboard-accessible collapsible sections. Customers
-contains Accounts, Pipeline, Engagements, Demo, Tickets, Follow-ups, RFI/RFP, Next steps and
-Drafts. Product contains Product feedback and Release Radar. My work contains
-Reminders, Work Week, Career and Note Vault. Events contains Events & analytics
-and CFP suggestions. Meta contains Memory and Settings.
+The sidebar keeps **Overview**, **Chat** and **Server tasks** at the top, with
+**Settings**, your profile and **Sign out** at the bottom. Only the destination
+list scrolls, so these controls remain reachable in shorter desktop windows.
+Choose your workspace above the navigation.
+
+Five keyboard-accessible collapsible sections organize the remaining work.
+Customers contains Accounts, Pipeline, Engagements, Next steps, Follow-ups,
+Drafts, Demos, Tickets and RFI/RFP. Product contains Product feedback and Release
+Radar. My work contains private Reminders, Daily briefs, Work Week, Career and
+Memory. Events contains Events & analytics and private CFP suggestions.
+Knowledge contains the shared Note Vault and private Source discovery.
+Private destinations have a lock marker and an accessible privacy description.
+These markers do not replace server-side ownership checks.
+
 Activate a section heading with Enter or Space to expand/collapse it; collapsed
-links leave the Tab order. Other workspaces remain available outside these
-groups. Groups start expanded and keep their current state while navigating.
-**Chat** is a top-level destination directly below **Overview**, outside all
-collapsible sections.
+links leave the Tab order. Groups start expanded and remember their collapsed
+state on this browser/desktop profile. Personal destination labels, ordering,
+groups and feature preferences still apply.
+
+On phones, **Open navigation** opens a modal drawer. Escape or its close button
+returns focus to the trigger; choosing a destination closes it and focuses the
+page title. Workspace switching and Sign out remain available inside the drawer.
+
+The page-header **Settings for this feature** control opens and focuses the
+relevant settings section, below the sticky header.
+
+**Working account** appears only on pages that use that context: Overview,
+Chat, Accounts, Pipeline, Engagements, Demos, Tickets, Next steps and Drafts.
+Other pages use their own scope controls or owner-private context. Filtered
+views name the selected account and offer **Show all accounts**. Research locks
+account changes until the run finishes or is cancelled, including when using
+browser history. Page and working-account links survive reload, Back and Forward.
+Signing in resumes the requested destination instead of resetting it to
+Overview. Workspace admission and any required password change still run first.
+
+Guided setup lives on Overview and can be dismissed or reopened from
+**Settings > Navigation, shortcuts and setup**. Demo workspace entry is on
+Overview, Settings and the empty Accounts page. An active demo always has a
+compact, persistent fictional-data warning and explicit reset control.
+Optional page explanations expand from their information disclosures; errors,
+privacy markers and execution approvals remain explicit. Toasts float above
+the page rather than moving its content.
 
 ## Company context, call topics and offerings
 
@@ -122,6 +154,18 @@ Manage customer lifecycle, aliases/domains, topics, risks, annual revenue,
 currency, territory, account executive, competitors and partners. Settings
 contains editable catalogs and fiscal years with year/half/quarter periods.
 Optional active-account carry-forward preserves historical assignments.
+
+An empty Accounts page offers one **Add account** action and CSV import, with
+no empty search or fiscal-period filters. A new account starts with a name,
+industry, website and goals; **More account details** reveals optional ownership,
+revenue, catalog and competitive fields. Editing preserves all existing fields.
+
+Populated accounts use a directory and an account dossier with labeled facts,
+goals, risks and related work. Selecting a row sets the working account.
+On phones, **All accounts** returns to the directory without clearing that scope.
+**Import / export** contains CSV import and both export formats; pending import
+reviews remain visible. **More account actions** contains demos, CRM enrichment
+and the separated delete action. Deletion still requires confirmation.
 
 CRM enrichment uses a selected, explicitly allowed MCP lookup tool and an
 observed JSON-field mapping. Queries derive from saved account identity/name,

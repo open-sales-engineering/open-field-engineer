@@ -18,7 +18,7 @@ one another. The app does not infer a tenant or rewrite a request using a model.
 
 ## Set up an API connection
 
-In **Meta > Settings > API integrations**, choose Slack, GitHub, Zendesk, Salesforce or
+In **Settings > API integrations**, choose Slack, GitHub, Zendesk, Salesforce or
 Generic JSON REST. Supply your trusted backend-reachable API root and your
 own credential. Connections start disabled.
 

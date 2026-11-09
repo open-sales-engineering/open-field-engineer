@@ -219,7 +219,14 @@ function ToolSelection({ connector, tools, onSave, onClose }: {
 
 export function Settings({ state, actions }: { state: AppState; actions: SettingsActions }) {
   const [query,setQuery]=useState('');
-  useEffect(()=>{const target=document.getElementById(location.hash.slice(1));target?.scrollIntoView();target?.focus();},[]);
+  useEffect(()=>{
+    if(!location.hash.startsWith('#settings-'))return;
+    const frame=window.requestAnimationFrame(()=>{
+      const target=document.getElementById(location.hash.slice(1));
+      target?.focus({preventScroll:true});target?.scrollIntoView({block:'start'});
+    });
+    return()=>window.cancelAnimationFrame(frame);
+  },[]);
   const sections=[
     {id:'settings-demo',label:'Demo workspace',terms:'fictional mock sample data create open reset sandbox'},
     {id:'settings-appearance',label:'Appearance',terms:'theme dark light system'},

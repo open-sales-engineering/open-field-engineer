@@ -31,6 +31,8 @@ export async function galleryCapture(page:Page,items:UiCapture[],id:string,title
 }
 export async function galleryNavigate(page:Page,appPage:AppPage){
   const entry=navigation.find(item=>item.id===appPage);if(!entry)throw new Error('Unknown gallery page.');
+  const trigger=page.getByRole('button',{name:'Open navigation',exact:true});
+  if(await trigger.isVisible())await trigger.click();
   if('section'in entry){
     const group=page.locator(`details[data-section="${entry.section}"]`);
     if(await group.getAttribute('open')===null)await group.locator('summary').click();

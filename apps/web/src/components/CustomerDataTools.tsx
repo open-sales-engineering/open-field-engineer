@@ -5,10 +5,12 @@ import {customerImportColumns,customerImportPreviewSchema,customerExportSchema} 
 import {appStateSchema} from '@ofe/contracts/runtime';
 import {client} from '../api';
 import {Modal} from './Modal';
+import {ActionMenu} from './ActionMenu';
+import {Download,Upload} from 'lucide-react';
 
 type Preview=z.infer<typeof customerImportPreviewSchema>;
 type Choice={index:number;action:'create'|'merge'|'skip';targetId?:string;allowDuplicate:boolean};
-export default function CustomerDataTools({state,onChange}:{state:AppState;onChange(state:AppState):void}){
+export default function CustomerDataTools({state,onChange,empty=false}:{state:AppState;onChange(state:AppState):void;empty?:boolean}){
   const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [file,setFile]=useState<{filename:string;base64:string}>(),[headers,setHeaders]=useState<string[]>([]);
   const [preview,setPreview]=useState<Preview>(),[choices,setChoices]=useState<Record<number,Choice>>({});
@@ -44,8 +46,15 @@ export default function CustomerDataTools({state,onChange}:{state:AppState;onCha
     setBusy(true);setError('');const result=await client.request(`/customers/exports?format=${format}`,customerExportSchema);setBusy(false);
     if(result.ok)client.downloadBytes(result.value.filename,Uint8Array.from(atob(result.value.base64),character=>character.charCodeAt(0)),result.value.mimeType);else setError(result.error.message);
   }
-  return <div className="settings-stack">
-    <div className="section-tools"><button type="button" className="button secondary" disabled={busy||state.role==='viewer'} onClick={()=>{setOpen(true);setPreview(undefined);}}>Import customers from CSV</button><button type="button" className="button secondary" disabled={busy} onClick={()=>{void exportData('csv');}}>Export customer CSV</button><button type="button" className="button secondary" disabled={busy} onClick={()=>{void exportData('xlsx');}}>Export multi-sheet workbook</button>{saved.map(value=><button key={value.id} type="button" className="text-button" onClick={()=>choosePreview(value)}>Resume {value.rows.length}-row import review</button>)}</div>
+  const startImport=()=>{setOpen(true);setPreview(undefined);};
+  return <div className="customer-data-tools">
+    {empty&&<button type="button" className="button secondary" disabled={busy||state.role==='viewer'} onClick={startImport}><Upload size={16} aria-hidden="true"/>Import customers from CSV</button>}
+    <ActionMenu label="Import / export" actions={[
+      {label:'Import customers from CSV',icon:Upload,disabled:busy||state.role==='viewer',onSelect:startImport},
+      {label:'Export customer CSV',icon:Download,disabled:busy,onSelect:()=>{void exportData('csv');}},
+      {label:'Export multi-sheet workbook',icon:Download,disabled:busy,onSelect:()=>{void exportData('xlsx');}},
+    ]}/>
+    {saved.map(value=><button key={value.id} type="button" className="text-button" disabled={busy||state.role==='viewer'} onClick={()=>choosePreview(value)}>Resume {value.rows.length}-row import review</button>)}
     {error&&!open&&<p role="alert" className="form-error">{error}</p>}
     {open&&<Modal title="Map and review customer CSV import" onClose={()=>setOpen(false)} busy={busy} wide>
       <div className="form-stack">{error&&<p role="alert" className="form-error">{error}</p>}<p className="help">Every row needs an explicit create, merge or skip decision. Exact-name/alias matches are proposed, never silently chosen. Preview expires after 30 minutes; workspace changes require a fresh preview.</p>

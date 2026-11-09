@@ -4,6 +4,7 @@ import type {AppState} from '@ofe/contracts';
 import {fieldEventSchema,analyticsSchema} from '@ofe/contracts/domain';
 import {client} from '../api';
 import {Modal} from './Modal';
+import {WorkspaceIntro} from './WorkspaceIntro';
 import {today} from '../lib';
 import {topicFilterOptions} from './TopicPicker';
 
@@ -48,7 +49,7 @@ export default function EventsAnalytics({state}:{state:AppState}){
     {error&&<p className="form-error" role="alert">{error}</p>}
     {tab==='events'?<>
       <div className="section-tools"><label>Event category filter<select value={eventKind} onChange={event=>setEventKind(event.target.value)}><option value="">All categories</option>{['conference','onsite','workshop','executive-briefing','webinar','other'].map(value=><option key={value}>{value}</option>)}</select></label><label>Impact filter<select value={eventImpact} onChange={event=>setEventImpact(event.target.value)}><option value="">All impact levels</option>{['low','medium','high','unspecified'].map(value=><option key={value}>{value}</option>)}</select></label><label>Sentiment filter<select value={eventSentiment} onChange={event=>setEventSentiment(event.target.value)}><option value="">All sentiments</option>{['positive','neutral','negative','mixed','unrecorded'].map(value=><option key={value}>{value}</option>)}</select></label></div>
-      <section className="privacy-strip"><div><strong>Customer events and field activity</strong><p>Record conferences, workshops, executive briefings and on-site visits. These are business records, not client tracking or product-usage telemetry.</p></div></section>
+      <WorkspaceIntro title="Customer events and field activity"><p>Record conferences, workshops, executive briefings and on-site visits. These are business records, not client tracking or product-usage telemetry.</p></WorkspaceIntro>
       {events.map((row)=><article className="panel" key={row.id}><div className="panel-heading"><div><span className="eyebrow">{row.kind}</span><h3>{row.title}</h3></div><div className="inline"><button className="text-button" type="button" disabled={readOnly} onClick={()=>setEditor({event:row})}>Edit</button><button className="text-button" type="button" disabled={readOnly} onClick={()=>setDeleting(row)}>Delete</button></div></div><div className="panel-padding"><p>{row.start} to {row.end} / {row.location||'Location not recorded'} / {row.attendees} recorded attendees</p><p className="help">{row.accountIds.map((id)=>state.workspace.accounts.find((account)=>account.id===id)?.name??'Former customer association').join(', ')||'No customer association'}</p><p>{row.notes}</p>{row.outcomes&&<><h4>Recorded outcomes</h4><p>{row.outcomes}</p></>}</div></article>)}
       {!events.length&&<p className="panel-padding muted">No field events recorded.</p>}
     </>:<>

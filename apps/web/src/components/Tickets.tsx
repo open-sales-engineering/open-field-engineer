@@ -5,6 +5,7 @@ import {discoveredToolSchema,jobSummarySchema} from '@ofe/contracts/runtime';
 import {ticketSourceProfileSchema,ticketWorkspaceSchema,type TicketSource,type TicketSourceProfile} from '@ofe/contracts/domain';
 import {client} from '../api';
 import {Modal} from './Modal';
+import {WorkspaceIntro} from './WorkspaceIntro';
 
 const active=(job:JobSummary)=>['queued','running','waiting_approval'].includes(job.status);
 const emptyProfile=():TicketSourceProfile=>({
@@ -115,7 +116,7 @@ export default function Tickets({account,state,onSettings,onOpenLink}:{
   if(!account)return<section className="panel empty-state"><h3>Choose a customer for support tickets</h3><p>Select a Working account above, then connect its Zendesk organization to an approved MCP ticket tool. Tickets are never mixed across customers.</p></section>;
   if(!loaded)return<div className="settings-stack">{error?<p className="form-error" role="alert">{error}</p>:<p role="status">Loading this customer's private ticket workspace...</p>}</div>;
   return<div className="settings-stack">
-    <section className="privacy-strip"><div><strong>Zendesk support / {account.name}</strong><p>Fetch structured ticket evidence through native/custom API or MCP connections. Paired equivalent operations prefer API, with exact approval showing the actual request. Mappings and snapshots stay private; no model provider, ticket updates or customer messages are involved.</p></div></section>
+    <WorkspaceIntro title={`Zendesk support / ${account.name}`} privateContent><p>Fetch structured ticket evidence through native/custom API or MCP connections. Paired equivalent operations prefer API, with exact approval showing the actual request. Mappings and snapshots stay private; no model provider, ticket updates or customer messages are involved.</p></WorkspaceIntro>
     {error&&!clearing&&<p className="form-error" role="alert">{error}</p>}
     <section className="panel"><div className="panel-heading"><h3>Zendesk source</h3><button className="text-button" type="button" onClick={onSettings}>Manage integrations</button></div>
       <details className="ticket-source" open={!source||dirty}><summary>{source?`Organization ${source.profile.organizationId} / ${source.profile.toolName}`:"Set up this customer's ticket source"}</summary>

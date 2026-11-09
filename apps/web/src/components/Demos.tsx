@@ -5,6 +5,7 @@ import {demoInputSchema,demoListSchema,demoSaveResultSchema,demoStatusSchema,nor
 import {client} from '../api';
 import {dateLabel} from '../lib';
 import {Modal} from './Modal';
+import {WorkspaceIntro} from './WorkspaceIntro';
 
 function DemoEditor({record,state,accountId,callId,onSaved,onClose}:{
   record?:Demo;state:AppState;accountId?:string;callId?:string;onSaved(value:z.infer<typeof demoSaveResultSchema>):void;onClose():void;
@@ -91,7 +92,7 @@ export default function Demos({state,accountId,callId,onChange,onCustomer,onCall
     if(result.ok){setDeleting(undefined);setMessage('Demo registry record deleted. Customer, call and external environments were not changed.');await reload();}else setError(result.error.message);
   }
   return<div className="settings-stack">
-    <section className="privacy-strip"><div><strong>Demo registry / manual placeholders</strong><p>Keep demos in different environments linked to their customer and call. Environment names, links and readiness are manually recorded, not verified. Nothing is provisioned or connected to an external system.</p></div></section>
+    <WorkspaceIntro title="Demo registry / manual placeholders"><p>Keep demos in different environments linked to their customer and call. Environment names, links and readiness are manually recorded, not verified. Nothing is provisioned or connected to an external system.</p></WorkspaceIntro>
     {message&&<p className="help" role="status">{message}</p>}{error&&!deleting&&<p className="form-error" role="alert">{error}</p>}
     <div className="section-tools"><p className="help">{data.total} demos in this scope{callId?' / linked call selected':''}.</p><div className="inline">{callId&&<button className="text-button" type="button" onClick={onClearCall}>Show all customer demos</button>}<button className="button" type="button" disabled={readOnly} onClick={()=>setEditor({})}>Add demo</button></div></div>
     <section className="panel"><form className="form-stack" onSubmit={event=>{event.preventDefault();if(query===search&&page===1){void reload();}else{setLoading(true);setQuery(search);setPage(1);}}}><div className="form-row"><label>Search demos<input type="search" value={search} onChange={event=>setSearch(event.target.value)} maxLength={200} placeholder="Demo, environment, customer or call"/></label><label>Filter demo state<select value={status} onChange={event=>{setLoading(true);setStatus(event.target.value);setPage(1);}}><option value="">All states</option>{demoStatusSchema.options.map(value=><option key={value} value={value}>{value}</option>)}</select></label></div><button className="button secondary" type="submit">Search registry</button></form></section>

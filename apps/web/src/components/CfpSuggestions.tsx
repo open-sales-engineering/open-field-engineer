@@ -4,6 +4,7 @@ import type {AppState,Artifact,JobSummary} from '@ofe/contracts';
 import {jobSummarySchema} from '@ofe/contracts/runtime';
 import {client} from '../api';
 import {Markdown} from './Markdown';
+import {WorkspaceIntro} from './WorkspaceIntro';
 
 const active=(job:JobSummary)=>['queued','running','waiting_approval'].includes(job.status);
 const cfpJobs=(state:AppState)=>state.jobs.filter((job)=>job.kind==='cfp-research');
@@ -67,7 +68,7 @@ export default function CfpSuggestions({state,onChange,onOpenLink,onSettings}:{
   async function cancel(job:JobSummary){const result=await client.cancelRun(job.id);if(!result.ok)setError(result.error.message);}
   async function exportReport(id:string){const result=await client.exportArtifact(id);if(!result.ok)setError(result.error.message);}
   return<div className="settings-stack">
-    <section className="privacy-strip"><div><strong>Find a stage for your expertise</strong><p>Research CFPs from explicitly approved read-only integrations. Only the interests and background below are supplied: no customer records, private Career evidence or persistent memory. Reports are private drafts; verify organizer deadlines and terms before acting.</p></div></section>
+    <WorkspaceIntro title="Find a stage for your expertise"><p>Research CFPs from explicitly approved read-only integrations. Only the interests and background below are supplied: no customer records, private Career evidence or persistent memory. Reports are private drafts; verify organizer deadlines and terms before acting.</p></WorkspaceIntro>
     {error&&<p className="form-error" role="alert">{error}</p>}
     <section className="panel"><div className="panel-heading"><h3>Your research criteria</h3><span className="tag">No automatic submissions</span></div>
       <form className="form-stack" onSubmit={(event)=>{void research(event);}}>

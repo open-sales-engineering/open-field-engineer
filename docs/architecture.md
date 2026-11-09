@@ -70,6 +70,14 @@ changes use the shared appearance store and semantic CSS tokens. No inline
 script or weaker content-security policy is required. Its binary control lives
 in Settings; a separate reset returns to following the system.
 
+The shared web/native workbench uses a fixed navigation frame, a scrollable
+destination list and a native modal drawer on narrow screens. Non-sensitive
+collapsed navigation groups are device-local. Browser history records the
+validated page and working account without a full reload; active research
+continues to lock account changes. Private destinations do not imply that
+the global account selector filters them. Presentation disclosures never
+replace authorization, source review or exact tool approval.
+
 ## Identity and isolation
 
 Development and production are separate deployment/data boundaries:

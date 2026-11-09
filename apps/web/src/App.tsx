@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import {Bell,HardDrive,ShieldCheck,X} from 'lucide-react';
+import {Activity,Bell, CircleHelp,LockKeyhole,Menu,Settings2,ShieldCheck,X} from 'lucide-react';
 import { clientRequest } from './lib';
 import type { Account,AppState, AuthSession, ConnectorSave, FieldClient, Entity,Engagement, Mutation, ProviderSave, Result,RunEvent } from '@ofe/contracts';
 import {jobSummarySchema} from '@ofe/contracts/runtime';
@@ -11,8 +11,8 @@ import type {ActiveAssistantRun} from './components/Assistant';
 import { Modal } from './components/Modal';
 import type {RecordDraft} from './components/RecordEditor';
 import { AccountsView, Dashboard, DraftsView, EngagementsView, PipelineView, TasksView, type ViewActions } from './components/WorkspaceViews';
-import {navigation,type Page} from './navigation';
-import {SidebarNavigation} from './components/SidebarNavigation';
+import {accountScopedPages,navigation,privatePages,type Page} from './navigation';
+import {WorkspaceNavigation} from './components/WorkspaceNavigation';
 import {AppLogo} from './components/AppLogo';
 import {DemoWorkspaceControls} from './components/DemoWorkspaceControls';
 import {ExperienceControls} from './components/ExperienceControls';
@@ -172,6 +172,8 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
   const [setupOpen,setSetupOpen]=useState(false),[tourOpen,setTourOpen]=useState(false),[notificationsOpen,setNotificationsOpen]=useState(false);
   const [notificationCount,setNotificationCount]=useState(0),[countdown,setCountdown]=useState(0);
   const [helpOpen,setHelpOpen]=useState(false);
+  const [navigationOpen,setNavigationOpen]=useState(false);
+  const routeAction=useRef<'push'|'replace'>('replace');
   const [enrichment,setEnrichment]=useState<Account>();
   const [callWorkspace,setCallWorkspace]=useState<Engagement>();
   const [approvalQueue,setApprovalQueue]=useState<Extract<RunEvent,{type:'approval'}>[]>(()=>initial.jobs.flatMap((job)=>job.approval?[job.approval]:[]));
@@ -180,6 +182,34 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
   const restoredRunId=active?.restored?active.request.runId:undefined;
   const selectedPage = navigation.find((item) => item.id === page) ?? navigation[0];
   const workspace = state.workspace;
+  useEffect(()=>{
+    const url=new URL(location.href);
+    url.searchParams.set('view',page);
+    if(accountId)url.searchParams.set('account',accountId);else url.searchParams.delete('account');
+    if(page==='demos'&&demoCallId)url.searchParams.set('call',demoCallId);else url.searchParams.delete('call');
+    if(page!=='settings'&&url.hash.startsWith('#settings-'))url.hash='';
+    if(url.href!==location.href){
+      const path=`${url.pathname}${url.search}${url.hash}`;
+      if(routeAction.current==='replace')history.replaceState(null,'',path);else history.pushState(null,'',path);
+    }
+    routeAction.current='push';
+  },[page,accountId,demoCallId]);
+  useEffect(()=>{
+    const restore=()=>{
+      const url=new URL(location.href),target=navigation.find(item=>item.id===url.searchParams.get('view'))?.id??'overview';
+      const account=workspace.accounts.find(row=>row.id===url.searchParams.get('account'))?.id;
+      const call=target==='demos'?workspace.engagements.find(row=>row.id===url.searchParams.get('call')&&(!account||row.accountId===account))?.id:undefined;
+      if(active&&account!==accountId){
+        if(accountId)url.searchParams.set('account',accountId);else url.searchParams.delete('account');
+        url.searchParams.delete('call');history.replaceState(null,'',`${url.pathname}${url.search}${url.hash}`);
+        setNotice({error:true,message:'Finish or cancel the current research before changing its customer scope.'});
+      }else if(account!==accountId){setAccountId(account);setThreadId(undefined);}
+      setDemoCallId(active&&account!==accountId?undefined:call);
+      setPage(target);
+    };
+    window.addEventListener('popstate',restore);
+    return()=>window.removeEventListener('popstate',restore);
+  },[accountId,active,workspace.accounts,workspace.engagements]);
   useEffect(()=>{
     let alive=true;
     const refresh=async()=>{const result=await client.request('/notifications',z.array(notificationSchema));if(alive&&result.ok)setNotificationCount(result.value.filter(row=>!row.read&&!row.dismissed).length);};
@@ -222,7 +252,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
       return { ...current, progress: event.message, approval: undefined };
     });
   }), [api]);
-  useEffect(() => { document.getElementById('page-heading')?.focus(); }, [page]);
+  useEffect(() => { window.scrollTo(0,0);document.getElementById('page-heading')?.focus({preventScroll:true}); }, [page]);
   useEffect(()=>{
     if(!restoredRunId)return;
     let alive=true;let polling=false;
@@ -288,12 +318,14 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
     return result;
   }
   function selectAccount(id: string) {
-    if (active) return;
+    if((id||undefined)===accountId)return;
+    if (active) {setNotice({error:true,message:'Finish or cancel the current research before changing its customer scope.'});return;}
     setAccountId(id || undefined);
     setThreadId(undefined);
     setDemoCallId(undefined);
   }
   const actions: ViewActions = {
+    navigate:setPage,
     edit: (draft) => {
       if (active) { setNotice({ error: true, message: 'Finish or cancel the active run before editing records.' }); return; }
       if ((draft.kind === 'opportunity' || draft.kind === 'engagement') && !workspace.accounts.length) {
@@ -407,28 +439,39 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
     else {settledApprovals.current.add(approval.callId);if(settledApprovals.current.size>1000)settledApprovals.current.delete(settledApprovals.current.values().next().value!);setApprovalQueue((current)=>current.filter((item)=>item.callId!==approval.callId));setActive((current) => current?.approval?.callId === approval.callId ? { ...current, approval: undefined, progress: approved ? 'Running the approved tool...' : 'Tool denied. Finishing cleanup...' } : current);}
   }
   const scope = <T extends { accountId?: string }>(records: T[]) => accountId ? records.filter((item) => item.accountId === accountId) : records;
+  const workingAccount=workspace.accounts.find(account=>account.id===accountId);
+  const runningIds=new Set(state.jobs.filter(job=>['queued','running','waiting_approval'].includes(job.status)).map(job=>job.id));
+  if(active)runningIds.add(active.request.runId);
+  function featureSettings(section?:string){
+    const destination=section??(page==='engagements'?'settings-company':['accounts','pipeline','demos','tickets'].includes(page)?'settings-catalog':['career','rfi','memory','assistant','followups','feedback','cfp'].includes(page)?'settings-ai':['week','runs','vault','reminders'].includes(page)?'settings-operations':page==='releases'?'settings-connectors':'settings-personal');
+    const url=new URL(location.href);url.searchParams.set('view','settings');url.searchParams.delete('call');url.hash=destination;
+    history.pushState(null,'',`${url.pathname}${url.search}${url.hash}`);setPage('settings');
+    const target=document.getElementById(destination);target?.focus({preventScroll:true});target?.scrollIntoView({block:'start'});
+  }
+  const demoControls=(compact=false)=><DemoWorkspaceControls state={state} hasDemo={session.workspaces.some(workspace=>Boolean(workspace.demo))} disabled={Boolean(active)} onOpened={demoOpened} compact={compact}/>;
 
   return <div className="app-shell">
     <a href="#main-content" className="skip-link">Skip to main content</a>
-    <aside className="sidebar">
-      <div className="brand"><AppLogo decorative/><div><strong>Open Field Engineer</strong><span>Pre-sales / post-sales</span></div></div>
-      <SidebarNavigation page={page} onNavigate={setPage} preferences={experience.settings.navigation} featurePreferences={experience.settings}/>
-      <div className="sidebar-bottom"><div className="local-status"><HardDrive size={17} aria-hidden="true" /><span>{state.workspaceName}</span></div><p>{session.user.displayName} / {state.role}</p><p>{active ? 'Server task continues while you navigate.' : 'Provider keys and records stay on your server.'}</p><button className="button secondary small" type="button" onClick={signOut}>Sign out</button><small>Open Field Engineer {state.version}</small></div>
-    </aside>
+    <WorkspaceNavigation state={state} session={session} page={page} preferences={experience.settings} open={navigationOpen} onClose={()=>setNavigationOpen(false)} onNavigate={setPage} onWorkspace={switchWorkspace} signOut={signOut}/>
     <div className="workspace-shell">
-      <header className="topbar"><div><h1 id="page-heading" tabIndex={-1}>{experience.settings.navigation.items[page]?.label||selectedPage.label}</h1><p>{selectedPage.description}</p><button type="button" className="text-button" onClick={()=>{const section=page==='engagements'?'settings-company':['accounts','pipeline','demos','tickets'].includes(page)?'settings-catalog':['career','rfi','memory','assistant','followups','feedback','cfp'].includes(page)?'settings-ai':['week','runs','vault','reminders'].includes(page)?'settings-operations':page==='releases'?'settings-connectors':'settings-personal';history.replaceState(null,'',`?view=settings#${section}`);setPage('settings');}}>Settings for this feature</button></div><div className="topbar-selectors">
-        <button type="button" className="button secondary" aria-label="Open notification center" onClick={()=>setNotificationsOpen(true)}><Bell size={17} aria-hidden="true"/>Notifications {notificationCount||''}</button>
-        <button type="button" className="text-button" onClick={()=>setHelpOpen(true)}>App help / bug report</button>
-        <label className="context-select"><span>Workspace</span><select value={state.workspaceId} onChange={(event) => switchWorkspace(event.target.value)}>{session.workspaces.map((item) => <option key={item.id} value={item.id}>{item.name}{item.demo?' / fictional data':''}</option>)}</select></label>
-        <label className="context-select" id="tour-account"><span>Working account</span><select value={accountId ?? ''} disabled={Boolean(active)} onChange={(event) => selectAccount(event.target.value)}><option value="">All workspace customers / shared research</option>{workspace.accounts.map((account) => <option value={account.id} key={account.id}>{account.name}</option>)}</select></label>
+      <header className="topbar"><button type="button" className="icon-button navigation-trigger" aria-label="Open navigation" aria-expanded={navigationOpen} aria-controls="workspace-navigation" onClick={()=>setNavigationOpen(true)}><Menu size={21} aria-hidden="true"/></button><div className="page-heading"><div className="page-title"><h1 id="page-heading" tabIndex={-1}>{experience.settings.navigation.items[page]?.label||selectedPage.label}</h1><button type="button" className="icon-button feature-settings" aria-label="Settings for this feature" title="Settings for this feature" onClick={()=>featureSettings()}><Settings2 size={15} aria-hidden="true"/></button>{privatePages.has(page)&&<span className="private-label"><LockKeyhole size={12} aria-hidden="true"/>Private to you</span>}</div><p>{selectedPage.description}</p></div><div className="topbar-selectors">
+        {accountScopedPages.has(page)&&<div className="working-context" id="tour-account"><label className="context-select"><span>Working account</span><select value={accountId??''} disabled={Boolean(active)} aria-describedby={active?'account-scope-lock':undefined} onChange={event=>selectAccount(event.target.value)}><option value="">All accounts</option>{workspace.accounts.map(account=><option value={account.id} key={account.id}>{account.name}</option>)}</select></label>{accountId&&<button type="button" className="icon-button" aria-label="Clear working account" title="Clear working account" disabled={Boolean(active)} onClick={event=>{event.currentTarget.parentElement?.querySelector('select')?.focus();selectAccount('');}}><X size={14} aria-hidden="true"/></button>}{active&&<span className="scope-lock" id="account-scope-lock"><LockKeyhole size={12} aria-hidden="true"/>Locked while research runs</span>}</div>}
+        {runningIds.size>0&&<button type="button" className="running-indicator" onClick={()=>setPage('runs')} aria-label={`Open server tasks: ${runningIds.size} active`} title="Server tasks continue while you navigate"><Activity size={16} aria-hidden="true"/><span>{runningIds.size} running</span></button>}
+        <button type="button" className="icon-button notification-trigger" aria-label="Open notification center" aria-describedby="unread-notifications" title="Notifications" onClick={()=>setNotificationsOpen(true)}><Bell size={19} aria-hidden="true"/>{notificationCount>0&&<span className="notification-badge" aria-hidden="true">{notificationCount}</span>}</button><span className="sr-only" id="unread-notifications">{notificationCount} unread notifications</span>
+        <button type="button" className="icon-button help-trigger" aria-label="App help / bug report" title="App help / bug report" onClick={()=>setHelpOpen(true)}><CircleHelp size={19} aria-hidden="true"/></button>
       </div></header>
-      {notice && <div className={`notice ${notice.error ? 'notice-error' : ''}`} role={notice.error ? 'alert' : 'status'}><span>{notice.message}{experience.settings.toastSeconds?` / Dismisses in ${countdown}s`:''}</span><button className="icon-button" type="button" aria-label="Dismiss notification" onClick={() => setNotice(undefined)}><X size={17} aria-hidden="true" /></button></div>}
-      <main id="main-content" tabIndex={-1}>
-        <DemoWorkspaceControls state={state} hasDemo={session.workspaces.some(workspace=>Boolean(workspace.demo))} disabled={Boolean(active)} onOpened={demoOpened}/>
-        <ExperienceControls state={state} experience={experience} onChange={setExperience} onNavigate={setPage} setupOpen={setupOpen} setSetupOpen={setSetupOpen} tourOpen={tourOpen} setTourOpen={setTourOpen} notificationsOpen={notificationsOpen} setNotificationsOpen={setNotificationsOpen}/>
+      {state.demo&&demoControls(true)}
+      {notice && <div className={`notice ${notice.error ? 'notice-error' : ''}`} role={notice.error ? 'alert' : 'status'}><div><span>{notice.message}</span>{experience.settings.toastSeconds>0&&<small aria-hidden="true">Dismisses in {countdown}s</small>}</div><button className="icon-button" type="button" aria-label="Dismiss notification" onClick={() => setNotice(undefined)}><X size={17} aria-hidden="true" /></button></div>}
+      <main id="main-content" tabIndex={-1} data-page={page}>
+        <ExperienceControls state={state} experience={experience} onChange={setExperience} onNavigate={setPage} setupOpen={setupOpen} setSetupOpen={setSetupOpen} tourOpen={tourOpen} setTourOpen={setTourOpen} notificationsOpen={notificationsOpen} setNotificationsOpen={setNotificationsOpen} showSetup={page==='overview'}/>
+        {workingAccount&&accountScopedPages.has(page)&&!['accounts','assistant','tickets'].includes(page)&&<div className="scope-summary"><span>Showing {workingAccount.name} only</span><button type="button" className="text-button" disabled={Boolean(active)} onClick={()=>selectAccount('')}>Show all accounts</button></div>}
         {page === 'overview' && <Dashboard workspace={workspace} accountId={accountId} actions={actions} />}
+        {!state.demo&&page==='overview'&&demoControls()}
         {page === 'career' && <Suspense fallback={<p role="status">Loading private Career workspace...</p>}><Career state={state} onOpenLink={actions.openLink}/></Suspense>}
-        {page === 'accounts' && <><Suspense fallback={<p role="status">Loading customer import/export...</p>}><CustomerDataTools state={state} onChange={applyState}/></Suspense><AccountsView accounts={workspace.accounts} catalog={state.catalog} selectedId={accountId} actions={actions} />{accountId&&workspace.accounts.find(account=>account.id===accountId)&&<Suspense fallback={<p role="status">Checking bounded competitor evidence...</p>}><CompetitorReview account={workspace.accounts.find(account=>account.id===accountId)!} onChange={applyState} readOnly={state.role==='viewer'}/></Suspense>}</>}
+        {page === 'accounts' && <AccountsView workspace={workspace} catalog={state.catalog} selectedId={accountId} actions={actions} readOnly={state.role==='viewer'}
+          tools={<Suspense fallback={<span role="status">Loading account tools...</span>}><CustomerDataTools state={state} onChange={applyState} empty={!workspace.accounts.length}/></Suspense>}
+          demo={!state.demo?demoControls(true):undefined}
+          review={workingAccount?<Suspense fallback={<p role="status">Checking bounded competitor evidence...</p>}><CompetitorReview key={`${workingAccount.id}:${workingAccount.updatedAt}`} account={workingAccount} onChange={applyState} readOnly={state.role==='viewer'}/></Suspense>:undefined}/>}
         {page === 'pipeline' && <PipelineView opportunities={scope(workspace.opportunities)} accounts={workspace.accounts} actions={actions} />}
         {page === 'engagements' && <><Suspense fallback={<p role="status">Loading meeting discovery...</p>}><CallInventory state={state} onChange={applyState}/></Suspense><EngagementsView key={accountId??'all'} engagements={scope(workspace.engagements)} accounts={workspace.accounts} catalog={state.catalog} actions={actions} /></>}
         {page==='demos'&&<Suspense fallback={<p role="status">Loading demo registry...</p>}><Demos key={`${accountId??'all'}:${demoCallId??'all'}`} state={state} accountId={accountId} callId={demoCallId} onChange={applyState} onCustomer={id=>{if(active&&id!==accountId){setNotice({error:true,message:'Finish or cancel research before changing its customer scope.'});return;}selectAccount(id);setPage('accounts');}} onCall={actions.callWorkspace} onOpenLink={actions.openLink} onClearCall={()=>setDemoCallId(undefined)}/></Suspense>}
@@ -452,6 +495,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
           setProvider={chooseProvider}
           setThread={(id) => { setThreadId(id); }} setPlaybook={setPlaybookId} setPrompt={setPrompt} setConnectorIds={setConnectorIds}
           run={() => { void runAssistant(); }} cancel={() => { void cancelRun(); }} configure={() => setPage('settings')} openLink={actions.openLink} /></Suspense>}
+        {!state.demo&&page==='settings'&&demoControls()}
         {page === 'settings' && <Suspense fallback={<p role="status">Loading settings...</p>}><Settings state={state} actions={{
           experience,updateExperience:setExperience,openSetup:()=>setSetupOpen(true),openTour:()=>{setExperience(current=>({...current,settings:{...current.settings,tour:{step:0,completed:false}}}));setTourOpen(true);},
           saveProvider, saveConnector,applyState,
@@ -472,7 +516,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
       </main>
     </div>
     {editor && <Suspense fallback={<p role="status">Opening record editor...</p>}><RecordEditor draft={editor} accounts={workspace.accounts} catalog={state.catalog} accountId={accountId} onSave={mutate} onClose={() => setEditor(undefined)} /></Suspense>}
-    {helpOpen&&<Suspense fallback={<p role="status">Loading product help...</p>}><AppHelp onClose={()=>setHelpOpen(false)} onOpenLink={actions.openLink} onSettings={section=>{setHelpOpen(false);history.replaceState(null,'',`?view=settings#${section}`);setPage('settings');}}/></Suspense>}
+    {helpOpen&&<Suspense fallback={<p role="status">Loading product help...</p>}><AppHelp onClose={()=>setHelpOpen(false)} onOpenLink={actions.openLink} onSettings={section=>{setHelpOpen(false);featureSettings(section);}}/></Suspense>}
     {enrichment&&<Suspense fallback={<p role="status">Loading CRM account workflows...</p>}><CrmEnrichment account={enrichment} state={state} onChange={applyState} onClose={()=>setEnrichment(undefined)}/></Suspense>}
     {callWorkspace&&<Suspense fallback={<p role="status">Loading call workspace...</p>}><CallWorkspace key={callWorkspace.id} call={state.workspace.engagements.find(row=>row.id===callWorkspace.id)??callWorkspace} state={state} onChange={applyState} onClose={()=>setCallWorkspace(undefined)} onDemos={()=>actions.demos(callWorkspace.accountId,callWorkspace.id)}/></Suspense>}
     {confirmation && <Modal title={`Delete ${confirmation.label}?`} onClose={() => setConfirmation(undefined)} busy={confirmBusy}>

@@ -8,6 +8,7 @@ async function signIn(page:Page,password:string){
   await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
 }
 async function settings(page:Page){
+  const trigger=page.getByRole('button',{name:'Open navigation',exact:true});if(await trigger.isVisible())await trigger.click();
   await page.getByRole('button',{name:'Settings',exact:true}).click();
   await expect(page.getByRole('switch',{name:'Dark mode',exact:true})).toBeVisible();
 }
@@ -78,15 +79,17 @@ test('groups every requested page, uses the sunflower and supports native keyboa
   await expect(page.locator('.brand-mark')).toHaveCount(0);
   expect(await page.locator('img.app-logo').evaluate((image)=>image instanceof HTMLImageElement&&image.complete&&image.naturalWidth>0)).toBe(true);
   const nav=page.getByRole('navigation',{name:'Main navigation'});
-  await expect(nav.locator(':scope > :nth-child(1)')).toHaveText('Overview');
-  await expect(nav.locator(':scope > :nth-child(2)')).toHaveText('Chat');
+  await expect(nav.locator('.nav-primary > :nth-child(1)')).toHaveText('Overview');
+  await expect(nav.locator('.nav-primary > :nth-child(2)')).toHaveText('Chat');
   for(const [section,names]of[
-    ['Customers',['Accounts','Pipeline','Engagements','Demo','Tickets','Follow-ups','RFI / RFP','Next steps','Drafts']],
+    ['Customers',['Accounts','Pipeline','Engagements','Next steps','Follow-ups','Drafts','Demos','Tickets','RFI / RFP']],
     ['Product',['Product feedback','Release Radar']],
-    ['My work',['Reminders','Daily briefs','Work Week','Career','Note Vault']],
+    ['My work',['Reminders','Daily briefs','Work Week','Career','Memory']],
     ['Events',['Events & analytics','CFP suggestions']],
-    ['Meta',['Memory','Source discovery','Settings']],
-  ]as const)expect(await nav.getByRole('list',{name:section,exact:true}).getByRole('button').allTextContents()).toEqual([...names]);
+    ['Knowledge',['Note Vault','Source discovery']],
+  ]as const)expect(await nav.getByRole('list',{name:section,exact:true}).getByRole('button').evaluateAll(buttons=>buttons.map(button=>button.getAttribute('aria-label')))).toEqual([...names]);
+  await expect(nav.getByRole('button',{name:'Career',exact:true})).toHaveAccessibleDescription('Private to you');
+  await expect(nav.locator('.nav-footer').getByRole('button',{name:'Settings',exact:true})).toBeVisible();
   const customers=nav.locator('details[data-section="customers"]');
   const product=nav.locator('details[data-section="product"]');
   await customers.locator('summary').focus();await page.keyboard.press('Space');
@@ -157,4 +160,25 @@ test('keeps the Settings toggle available on narrow screens',async({page,backend
   await signIn(page,backend.ownerPassword);await settings(page);
   await page.getByRole('switch',{name:'Dark mode',exact:true}).check();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('keeps the workbench text and input boundaries readable in both themes',async({page,backend})=>{
+  await page.emulateMedia({colorScheme:'light'});await page.goto(backend.origin);await signIn(page,backend.ownerPassword);
+  for(const colorScheme of['light','dark']as const){
+    await page.emulateMedia({colorScheme});
+    await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme);
+    await page.getByRole('button',{name:'Accounts',exact:true}).click();
+    const navigationColors=await page.getByRole('button',{name:'Settings',exact:true}).evaluate(button=>({
+      foreground:getComputedStyle(button).color,background:getComputedStyle(button.closest('.sidebar')!).backgroundColor,
+    }));
+    expect(contrast(navigationColors.foreground,navigationColors.background)).toBeGreaterThanOrEqual(4.5);
+    await page.getByRole('button',{name:'Add account',exact:true}).click();
+    const dialog=page.getByRole('dialog',{name:'Add account',exact:true});
+    const inputColors=await dialog.getByLabel('Account name',{exact:true}).evaluate(input=>{
+      const style=getComputedStyle(input);return{foreground:style.color,background:style.backgroundColor,border:style.borderTopColor};
+    });
+    expect(contrast(inputColors.foreground,inputColors.background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(inputColors.border,inputColors.background)).toBeGreaterThanOrEqual(3);
+    await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  }
 });

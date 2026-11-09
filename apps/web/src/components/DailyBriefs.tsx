@@ -5,6 +5,7 @@ import {dailyRunSchema,scheduleSchema,generationCatalogSchema,type commercialSou
 import {appStateSchema} from '@ofe/contracts/runtime';
 import {client} from '../api';
 import {Modal} from './Modal';
+import {WorkspaceIntro} from './WorkspaceIntro';
 import {initialReturnChoice,returnRequest} from '../return-sources';
 const GitHubWork=lazy(()=>import('./GitHubWork'));
 const CommercialHistory=lazy(()=>import('./CommercialHistory'));
@@ -39,7 +40,7 @@ export default function DailyBriefs({state,onChange,onOpenLink}:{state:AppState;
     setBusy(true);const form=new FormData(event.currentTarget);const result=await client.request(`/calls/${call.id}/wrap-up-notes`,appStateSchema,'POST',{expectedCallUpdatedAt:call.updatedAt,content:String(form.get('content'))});setBusy(false);if(result.ok){onChange(result.value);setBackfill(undefined);}else setError(result.error.message);
   }
   const current=runs.find(run=>run.id===selected)??runs[0];
-  return <div className="settings-stack"><section className="privacy-strip"><div><strong>Recorded daily priorities, wrap-up and return review</strong><p>Deterministic saved work and explicit coverage, not live source certification. Historical baselines remain owner-private.</p></div></section>{error&&<p role="alert" className="form-error">{error}</p>}
+  return <div className="settings-stack"><WorkspaceIntro title="Recorded daily priorities, wrap-up and return review"><p>Deterministic saved work and explicit coverage, not live source certification. Historical baselines remain owner-private.</p></WorkspaceIntro>{error&&<p role="alert" className="form-error">{error}</p>}
     <div className="section-tools"><label>Brief kind<select value={kind} onChange={event=>setKind(z.enum(['morning','wrap-up','return']).parse(event.target.value))}><option value="morning">Morning priorities</option><option value="wrap-up">Meeting wrap-up</option><option value="return">Return-window brief</option></select></label><label>Review date<input type="date" value={date} onChange={event=>setDate(event.target.value)}/></label><label>Review timezone<input value={timezone} onChange={event=>setTimezone(event.target.value)} maxLength={100}/></label><button type="button" className="button" disabled={busy||state.role==='viewer'} onClick={()=>{void run();}}>Save recorded daily review</button></div>
     {kind==='return'&&<div className="form-row"><label>Window from<input type="date" value={from} onChange={event=>setFrom(event.target.value)}/></label><label>Window through<input type="date" value={through} onChange={event=>setThrough(event.target.value)}/></label><label>Private baseline snapshot<select value={baselineId} onChange={event=>setBaselineId(event.target.value)}><option value="">No baseline: changes unknown</option>{runs.map(run=><option key={run.id} value={run.id}>{run.kind} / {run.date} / {run.createdAt}</option>)}</select></label></div>}
     {kind==='return'&&<Suspense fallback={<p role="status">Loading live return-source controls...</p>}><ReturnSourceControls value={returnSources} onChange={setReturnSources} disabled={busy||state.role==='viewer'}/></Suspense>}

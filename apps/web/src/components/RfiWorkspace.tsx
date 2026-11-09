@@ -4,6 +4,7 @@ import type {AppState} from '@ofe/contracts';
 import {rfiStateSchema,rfiQuestionSchema,rfiProposalSchema} from '@ofe/contracts/domain';
 import {client} from '../api';
 import {Modal} from './Modal';
+import {WorkspaceIntro} from './WorkspaceIntro';
 import {Markdown} from './Markdown';
 
 type Question=z.infer<typeof rfiQuestionSchema>;
@@ -83,7 +84,7 @@ export default function RfiWorkspace({state,onOpenLink}:{state:AppState;onOpenLi
     setBusy(false);if(result.ok){setData(result.value);setReassigning(false);setQuestionId('');setSourceIds([]);}else setError(result.error.message);
   }
   return<div className="settings-stack">
-    <section className="privacy-strip"><div><strong>Evidence-backed RFI / RFP workspace</strong><p>Questions, sources and reviewed answers stay bound to one customer or shared product workspace. AI answers remain proposals; only exact source quotations qualify as evidence.</p></div></section>
+    <WorkspaceIntro title="Evidence-backed RFI / RFP workspace"><p>Questions, sources and reviewed answers stay bound to one customer or shared product workspace. AI answers remain proposals; only exact source quotations qualify as evidence.</p></WorkspaceIntro>
     <div className="section-tools"><label>RFI workspace<select value={document?.id??''} onChange={(event)=>{setDocumentId(event.target.value);setQuestionId('');setSourceIds([]);}}><option value="">Choose a workspace</option>{data.documents.map((row)=><option key={row.id} value={row.id}>{row.title}</option>)}</select></label><button className="button" type="button" disabled={readOnly} onClick={()=>setEditor('document')}>Add RFI workspace</button></div>
     {error&&<p className="form-error" role="alert">{error}</p>}
     {document&&<>

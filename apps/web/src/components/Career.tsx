@@ -4,6 +4,7 @@ import { careerFields, careerStateSchema, type CareerRecord, type CareerState } 
 import type { AppState } from '@ofe/contracts';
 import { client } from '../api';
 import { Modal } from './Modal';
+import {WorkspaceIntro} from './WorkspaceIntro';
 import { Markdown } from './Markdown';
 import { dateLabel, today } from '../lib';
 import {z} from 'zod';
@@ -135,7 +136,7 @@ export default function Career({state,onOpenLink}:{state:AppState;onOpenLink(url
   const answer=records.find((row)=>row.kind==='answer'&&row.data.periodId===selectedPeriod?.id&&row.data.questionId===selectedQuestion?.id);
   const buttons=(row:CareerRecord,editable=true)=><div className="record-actions">{editable&&<button className="icon-button" type="button" aria-label="Edit career record" onClick={()=>setEditor({kind:row.kind==='proposal'?'question':row.kind as EditableKind,record:row})}><Pencil size={16} aria-hidden="true"/></button>}<button className="icon-button" type="button" aria-label="Delete career record" onClick={()=>setDeletion(row)}><Trash2 size={16} aria-hidden="true"/></button></div>;
   return<div className="settings-stack">
-    <section className="privacy-strip"><div><strong>Private career workspace</strong><p>Only your account can read these records, including in a shared workspace. Career drafts use selected evidence without external tools and require explicit review before becoming saved reflection answers.</p></div></section>
+    <WorkspaceIntro title="Private career workspace"><p>Only your account can read these records, including in a shared workspace. Career drafts use selected evidence without external tools and require explicit review before becoming saved reflection answers.</p></WorkspaceIntro>
     <div className="section-tools"><div className="career-tabs">{(['reflections','evidence','brag','goals','weekly'] as const).map((value)=><button className={`button ${tab===value?'':'secondary'}`} key={value} type="button" aria-pressed={tab===value} onClick={()=>setTab(value)}>{value[0]?.toUpperCase()}{value.slice(1)}</button>)}</div><button className="button secondary" type="button" onClick={()=>{void exportAnswers();}}><Download size={16} aria-hidden="true"/>Export saved reflection answers</button><button className="text-button" type="button" onClick={exportText}>Export full private notebook</button></div>
     {error&&<p className="form-error" role="alert">{error}</p>}
     {(tab==='reflections'||tab==='weekly')&&<label>Career model<select value={providerId} onChange={(event)=>setProviderId(event.target.value)} disabled={busy}><option value="">Choose a model provider</option>{state.providers.map((provider)=><option key={provider.id} value={provider.id}>{provider.label} / {provider.model}</option>)}</select></label>}
