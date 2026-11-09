@@ -26,7 +26,7 @@ Browser React client             Thin sandboxed Electron client
 | `apps/web` | React presentation and authenticated HTTP/SSE client |
 | `apps/desktop` | Sandboxed shell, safe links and explicitly selected scoped native file handles |
 | `packages/contracts` | Zod-validated API/domain contracts and independent playbooks |
-| `packages/platform` | Bundled Node-only source-safe logging shared by server and native main |
+| `packages/platform` | Bundled Node-only source-safe logging and bounded native archive/installation primitives |
 | `tests` | Synthetic Node, PostgreSQL, browser and desktop fixtures |
 
 The web client never imports server services. Electron has a narrow typed native
@@ -55,7 +55,12 @@ Native distribution has a separate authenticated public update boundary:
 publisher-bootstrapped maintained TUF metadata, persisted trust/version state,
 exact artifact length/digest, pinned native signer/notarization and revalidated
 human confirmation. It has no customer/authentication/model/MCP authority.
-Installer handoff is not installation proof or an automatic replay/self-update.
+Manual installer handoff is not installation proof. Archive delivery instead
+preflights/extracts bounded authenticated bytes, journals same-volume staging and
+replacement, retains the old app and requires exact healthy startup or explicit
+recovery. The isolated helper has no server credentials, customer/model authority
+or permission to terminate other clients. Unsigned development trust is an
+explicit preview-only TUF exception, never a production OS-signature fallback.
 Release packaging fails closed on signing/notarization failure. See
 [native distribution](native-signed-updates.md).
 
@@ -66,6 +71,14 @@ script or weaker content-security policy is required. Its binary control lives
 in Settings; a separate reset returns to following the system.
 
 ## Identity and isolation
+
+Development and production are separate deployment/data boundaries:
+`.env.development.local` selects `ofe_development`, independent credentials and
+storage, while production retains its own `ofe` target/profile. Explicit launch
+commands validate the environment/database pairing and never inherit another
+profile's database settings. Dev uses distinct ports and authentication cookies.
+Migration credentials are kept out of HTTP/desktop processes; tests use isolated
+databases through dev/test configuration only. See [environments](environments.md).
 
 Opaque session tokens are HttpOnly cookies; HTTPS uses a `__Host-` cookie.
 Only hashes are persisted. Sessions have seven-day absolute and twelve-hour
@@ -81,6 +94,17 @@ calendars, reminders, schedules, customization and memory are owner-scoped.
 Zendesk ticket mappings/snapshots are also owner-scoped and bound by composite
 foreign keys to the shared customer and that owner's MCP connection.
 Background workers reconstruct a principal and use the same boundaries.
+
+Opt-in demo workspaces have a unique real creator, dataset version and monotonic
+generation. Creation and reset are transactional, never copy regular/private
+data, and retain genuine authentication and forced RLS. Reset holds the workspace
+lock while clearing its FK-bound data, preserves workspace/membership identities,
+and reseeds a higher revision. Generation-pinned clients and event streams reject
+old context without expiring the user's session. Server file projections use a
+separate generation path. Default-deny demo route policy, credential guards and
+database job/schedule triggers prohibit live effects. Every destination, workflow
+and business table requires validated fictional fixtures; privileged/authentication
+state remains an explicit exception. See [demo workspaces](demo-workspaces.md).
 
 The manual Demo registry is shared workspace data. Composite foreign keys
 bind a demo to a real engagement and the same customer. Missing references are

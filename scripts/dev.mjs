@@ -1,13 +1,15 @@
 import { createServer } from 'vite';
 import { spawn } from 'node:child_process';
 import { buildContracts } from './build-contracts.mjs';
+import {loadEnvironment,runtimeEnvironment} from './environment.ts';
 
+const environment=runtimeEnvironment(await loadEnvironment('development'));
 await buildContracts();
 const renderer = await createServer();
 await renderer.listen();
 const child = spawn(process.execPath, ['--import', 'tsx', 'apps/server/src/index.ts'], {
   stdio: 'inherit',
-  env: { ...process.env,NODE_ENV:'development',OFE_PUBLIC_URL:'http://127.0.0.1:5173' },
+  env: environment,
 });
 
 async function stop(signal) {

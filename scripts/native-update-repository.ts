@@ -1,5 +1,5 @@
 import {createPrivateKey} from 'node:crypto';
-import {readFile,lstat,mkdir,writeFile,rename,copyFile,rm} from 'node:fs/promises';
+import {readFile,lstat,mkdir,writeFile,rename,copyFile,rm,mkdtemp,rmdir} from 'node:fs/promises';
 import {join,dirname,resolve} from 'node:path';
 import {constants} from 'node:fs';
 import {z} from 'zod';
@@ -8,6 +8,8 @@ import {createNativeUpdateRoot,createNativeUpdateRepository,nativeUpdateTarget,u
 import {updateTargetSchema,updatePolicySchema} from '@ofe/contracts/domain';
 import {PlatformUpdateVerifier} from '../apps/desktop/src/update-platform.js';
 import {NativeError} from '../apps/desktop/src/native-files.js';
+import {tmpdir} from 'node:os';
+import {extractApplicationArchive,discardExtractedApplication,readApplicationVersion,ApplicationUpdateError,type ExtractedApplication} from '../packages/platform/src/application-archive.js';
 
 const configSchema=z.object({
   action:z.enum(['bootstrap','publish','rotate-root']),output:z.string().min(1),
@@ -51,8 +53,19 @@ async function main(){
   for(const artifact of config.artifacts){
     const state=await lstat(artifact.file);if(!state.isFile()||state.isSymbolicLink()||state.size>536_870_912)throw new UpdatePublicationError('An installer must be a bounded regular prebuilt/signed file.');
     const policy=updatePolicySchema.parse(JSON.parse(await readFile(artifact.verification.policyFile,'utf8')));
-    if(policy.platform!==artifact.custom.platform||policy.arch!==artifact.custom.arch||policy.targetPath!==artifact.target||policy.appId!==artifact.custom.appId||policy.channel!==artifact.custom.channel||process.platform!==policy.platform)throw new UpdatePublicationError('Native artifact verification policy does not match the exact release target or build host.');
-    await new PlatformUpdateVerifier(policy.platform,artifact.verification.applicationExecutable,true).verify(artifact.file,policy,AbortSignal.timeout(120_000));
+    if(policy.platform!==artifact.custom.platform||policy.arch!==artifact.custom.arch||policy.targetPath!==artifact.target||policy.appId!==artifact.custom.appId||policy.channel!==artifact.custom.channel||process.platform!==policy.platform||(policy.delivery==='archive')!==Boolean(artifact.custom.archive))throw new UpdatePublicationError('Native artifact verification policy does not match the exact release target, delivery or build host.');
+    const verifier=new PlatformUpdateVerifier(policy.platform,artifact.verification.applicationExecutable,true),signal=AbortSignal.timeout(120_000);
+    if(artifact.custom.archive){
+      const temporary=await mkdtemp(join(tmpdir(),'ofe-publisher-archive-'));let extracted:ExtractedApplication|undefined,failure:{error:unknown}|undefined;
+      try{
+        extracted=await extractApplicationArchive(artifact.file,temporary,artifact.custom.archive,{signal});
+        if(await readApplicationVersion(extracted.application,policy.platform)!==artifact.custom.appVersion)throw new UpdatePublicationError('The real embedded archive version differs from its proposed authenticated target metadata.');
+        await verifier.verifyApplication(extracted.application,policy,signal);
+      }catch(error){failure={error};}
+      try{if(extracted)await discardExtractedApplication(extracted);await rmdir(temporary);}
+      catch(error){if(failure)throw new UpdatePublicationError('Artifact verification failed and owned staging cleanup was incomplete.',{cause:new AggregateError([failure.error,error],'Publication archive cleanup failed.',{cause:error})});throw error;}
+      if(failure)throw failure.error;
+    }else await verifier.verify(artifact.file,policy,signal);
     const bytes=await readFile(artifact.file),target=nativeUpdateTarget(artifact.target,bytes,artifact.custom);artifacts.push(target);
     const parts=artifact.target.split('/'),filename=parts.pop()!,destination=join(targets,...parts,`${target.hashes.sha256}.${filename}`);await mkdir(dirname(destination),{recursive:true,mode:0o700});
     try{await copyFile(artifact.file,destination,constants.COPYFILE_EXCL);}catch(error){if(!error||typeof error!=='object'||!('code'in error)||error.code!=='EEXIST')throw error;}
@@ -66,7 +79,7 @@ async function main(){
   console.log('Published exact target bytes, versioned targets/snapshot, then the authenticated timestamp locally. No repository/network publication was performed.');
 }
 void main().catch(error=>{
-  if(error instanceof NativeError)console.error(`[${error.code}] ${error.message}`);
+  if(error instanceof NativeError||error instanceof ApplicationUpdateError)console.error(`[${error.code}] ${error.message}`);
   else if(error instanceof UpdatePublicationError)console.error(`[OFE_UPDATE_PUBLISH_POLICY] ${error.message}`);
   else if(error instanceof z.ZodError)console.error(`[OFE_UPDATE_PUBLISH_INPUT] Invalid fields: ${error.issues.map(issue=>issue.path.join('.')||'configuration').join(', ')}. No input values were logged.`);
   else console.error('[OFE_UPDATE_PUBLISH] Release metadata/signing policy or storage failed. No private key/provider response was logged; inspect the explicit local configuration and immutable version history.');

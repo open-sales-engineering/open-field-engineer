@@ -10,6 +10,7 @@ import { createApplication } from '../../apps/server/src/app';
 import { readConfig } from '../../apps/server/src/config';
 import {WorkspaceRepository} from '../../apps/server/src/repository';
 import {userSummary} from '../../apps/server/src/auth';
+import {dropTestDatabase} from './database';
 
 export async function testServer(overrides: Record<string, string> = {}) {
   const migration = process.env.MIGRATION_DATABASE_URL;
@@ -22,6 +23,19 @@ export async function testServer(overrides: Record<string, string> = {}) {
   const folder = await mkdtemp(join(tmpdir(), 'ofe-server-fixture-'));
   let application: Awaited<ReturnType<typeof createApplication>> | undefined;
   const server = createServer();
+  const cleanup=async()=>{
+    const failures:unknown[]=[];
+    server.closeAllConnections();
+    const actions=[
+      async()=>{if(server.listening)await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));},
+      async()=>{await application?.close();},
+      async()=>{await dropTestDatabase(admin,name);},
+      async()=>{await admin.end();},
+      async()=>{await rm(folder,{recursive:true,force:true});},
+    ];
+    for(const action of actions)try{await action();}catch(error){failures.push(error);}
+    if(failures.length)throw new AggregateError(failures,'Synthetic server fixture cleanup reported failures after attempting every owned resource.');
+  };
   try {
     await admin.query(`CREATE DATABASE "${name}"`);
     const schemaUrl = new URL(migration); schemaUrl.pathname = `/${name}`;
@@ -44,21 +58,10 @@ export async function testServer(overrides: Record<string, string> = {}) {
     return {
       origin, application, databaseName: name,
       ownerPassword: 'Synthetic-password-fixture-42!',
-      close: async () => {
-        server.closeAllConnections();
-        await new Promise<void>((resolve) => server.close(() => resolve()));
-        await application?.close();
-        await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
-        await admin.end();
-        await rm(folder, { recursive: true, force: true });
-      },
+      close: cleanup,
     };
   } catch (error) {
-    server.closeAllConnections(); server.close();
-    await application?.close();
-    await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-    await admin.end();
-    await rm(folder, { recursive: true, force: true });
+    try{await cleanup();}catch(cleanupError){throw new AggregateError([error,cleanupError],'Synthetic server fixture startup failed and cleanup reported additional failures.',{cause:cleanupError});}
     throw error;
   }
 }

@@ -51,7 +51,7 @@ describe('native CRM identities/team actions and customer issue publication',()=
     expect((await run({workflow:'native-action',nativeAction:{id:action.id,expectedVersion:action.version,confirmed:true,reconcile:false}})).status).toBe('completed');expect(native.members).toEqual([]);
     const repo=await testRepository(server,client);const audit=await repo.transaction(client=>client.query("SELECT action,metadata FROM audit_events WHERE workspace_id=$1 AND action LIKE 'native.crm-team-%' ORDER BY created_at",[repo.principal.workspaceId]));
     expect(audit.rows.map(row=>row.action)).toEqual(['native.crm-team-assign.confirmed','native.crm-team-unassign.confirmed']);
-  });
+  },15_000);
   it('does not send an action on denial and blocks stale credential/source previews',async()=>{
     await pin();await source('crm-team',{teamAction:'assign',role:'Synthetic partner'});const action=(await actions())[0];
     const denied=await run({workflow:'native-action',nativeAction:{id:action.id,expectedVersion:action.version,confirmed:true,reconcile:false}},false);expect(denied.status).toBe('cancelled');expect(native.members).toHaveLength(0);

@@ -30,6 +30,7 @@ const updates:UpdateBridge={
   download:id=>invoke('ofe:updates',{action:'download',id},updateStateSchema),
   install:(id,sha256)=>invoke('ofe:updates',{action:'install',id,sha256,confirmed:true},updateStateSchema),
   cancel:()=>invoke('ofe:updates',{action:'cancel'},updateStateSchema),
+  recover:id=>invoke('ofe:updates',{action:'recover',id,confirmed:true},updateStateSchema),
 };
 const bridge:DesktopBridge={
   version:1,

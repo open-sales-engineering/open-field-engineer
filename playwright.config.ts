@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
-import {existsSync} from 'node:fs';
+import {loadEnvironment} from './scripts/environment';
 
-if(existsSync('.env.local'))process.loadEnvFile('.env.local');
+Object.assign(process.env,await loadEnvironment('test'));
 
 export default defineConfig({
   testDir: './tests',

@@ -1,12 +1,19 @@
 # Privacy and limits
 
-The app has no analytics/tracking script or seeded customer/internal-project
-defaults. Events and analytics are user-recorded field work and derived business
-metrics, not telemetry. Providers and connectors are user-configured.
+The app has no analytics/tracking script or real customer/internal-project
+defaults. Regular workspaces start empty. An explicitly created owner-private
+[demo workspace](demo-workspaces.md) contains labeled fictional records and
+recorded samples, never copied real data or credentials. Its live providers,
+integrations and automation remain disabled. Events and analytics are recorded
+field work and derived business metrics, not telemetry.
 
 ## Server and client data
 
 Business records, credentials, jobs and schedules live on the configured server.
+Development uses its separate `ofe_development` database and private environment
+profile, never production's data, keys or storage. Configuration generation does
+not copy existing production data; legacy production adoption is explicit.
+See [development/production isolation](environments.md).
 The conventional development deployment does not encrypt PostgreSQL/Markdown
 as a whole. The optional [Linux/LUKS operator
 profile](operator-storage-recovery.md) verifies real encrypted storage before

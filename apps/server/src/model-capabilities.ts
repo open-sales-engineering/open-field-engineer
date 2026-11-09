@@ -60,6 +60,12 @@ export class ModelCapabilityService{
     return{...value,choices:value.choices.filter(choice=>Date.parse(choice.observedAt)>cutoff),outputTokenLimit:freshLimit?value.outputTokenLimit:undefined,outputLimitObservedAt:freshLimit?value.outputLimitObservedAt:undefined};
   }
   async get(id:string){return this.repository.transaction(async client=>{
+    if(this.repository.principal.demo){
+      const row=(await client.query("SELECT body FROM configurations WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND kind='provider'",[...this.scope(),id])).rows[0];
+      if(!row)throw new OperationError('OFE_NOT_FOUND','Owned demo provider not found.',404);
+      const config=providerConfigSchema.parse(row.body),sample=(await client.query('SELECT body,binding_id FROM model_capability_snapshots WHERE workspace_id=$1 AND user_id=$2 AND provider_id=$3 ORDER BY created_at DESC LIMIT 1',[...this.scope(),id])).rows[0];
+      return modelCapabilitiesSchema.parse({providerId:id,model:config.model,bindingId:sample?.binding_id??hash({demo:true,config}),defaultMode:'native',snapshot:sample?modelCapabilitySnapshotSchema.parse(sample.body):null});
+    }
     const current=await this.bindingWith(client,id);
     return modelCapabilitiesSchema.parse({providerId:id,model:current.config.model,bindingId:current.bindingId,defaultMode:current.config.reasoningMode??(current.config.kind==='anthropic'||current.config.kind==='gemini'?'budget':'native'),snapshot:await this.latestWith(client,id,current.bindingId)});
   });}

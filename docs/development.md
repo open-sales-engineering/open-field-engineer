@@ -8,22 +8,29 @@ committed npm lockfile and a dedicated local PostgreSQL installation.
 | Command | Purpose |
 | --- | --- |
 | `npm ci` | Restore locked workspaces and apply the tooling compatibility patch |
-| `npm run dev:config` | Generate/preserve private local database, encryption and bootstrap credentials |
-| `npm run dev:database` | Start the development PostgreSQL Compose service |
-| `npm run db:migrate` | Apply ordered/checksummed SQL migrations and runtime grants |
+| `npm run dev:config` | Generate/preserve `.env.development.local`, independent of production |
+| `npm run dev:database` | Start the isolated `ofe_development` PostgreSQL Compose service |
+| `npm run dev:database:stop` | Stop only development PostgreSQL, preserving its volume |
+| `npm run db:migrate` | Apply migrations/runtime grants to development only |
+| `npm run prod:config` | Generate a separate private production profile; legacy adoption is explicit |
+| `npm run db:migrate:prod` | Explicit production migration, never the dev default |
 | `npm run dev` | Run Vite and Express with shared-contract rebuild |
 | `npm run lint` | TypeScript/React/accessibility lint, zero warnings |
 | `npm run typecheck` | Strict app, test and shared-contract checks |
 | `npm test` | Unit and isolated PostgreSQL integration tests |
 | `npm run build` | Build contracts, web client, server/worker/migrator and thin desktop |
+| `npm run build -- --server-only` | Git-free container/server build; does not compile or mark a desktop installer ready |
 | `npm run check` | Lint, types, tests and one production build |
 | `npm run test:browser` | Browser Playwright projects against isolated servers |
 | `npm run test:desktop` | Only the thin Electron client project |
 | `npm run test:clients` | Both Playwright client projects with two workers |
-| `npm start` | Run the built Express server |
-| `npm run desktop` | Open the built thin Electron client |
+| `npm start` | Run the built Express server with the production profile only |
+| `npm run desktop` | Open the thin Electron client against the production URL |
+| `npm run desktop:dev` | Open an isolated development client against Vite |
 | `npm run package` | Build and package the desktop client for the host OS |
 | `npm run package:built` | Package existing build outputs without rebuilding |
+| `npm run installers:clean` | Preview only provenance-scoped known local installers; unknown/active owners remain protected |
+| `script/release.sh --help` | Explain local preparation and explicitly authorized full release operations |
 | `npm run operator -- --config /srv/ofe-encrypted/operator.json` | Explicit root/Linux protected-storage console; never run against laptop storage |
 
 The browser and desktop tests require a preceding production build. They create
@@ -32,6 +39,10 @@ HTTP model/MCP/identity fixtures. They never use real provider keys, customer
 records, existing desktop profiles or live customer systems. PostgreSQL fixture
 creation is refused off loopback. Temporary database names are generated and
 only those exact databases are removed.
+
+Dev and production use independent databases, configuration, keys, storage and
+ports. Launchers reject cross-environment profiles and tests never load production.
+See [environment isolation](environments.md), including the safe legacy upgrade.
 
 The production web build caches shared validated contracts/Zod separately from
 the application UI. Feature panels and Markdown remain lazy boundaries; chunk
@@ -50,8 +61,11 @@ render without background throttling, so they cannot steal focus or receive
 physical keystrokes while the user works. The normal client stays visible;
 automation mode refuses to start without an explicit isolated profile.
 
-The combined command uses two workers and no automatic test retries. Development
-Electron tests use Playwright's default startup loader; an explicit executable
+The combined command uses two workers and no automatic test retries. The
+isolated desktop/client test launchers first materialize the locked Electron package's lazy native
+runtime once, before Playwright starts workers or its inspector handshake.
+This restores dependency bytes only and does not open a window.
+Development Electron tests use Playwright's default startup loader; an explicit executable
 path is reserved for packaged artifacts. After packaging, set
 `OFE_TEST_PACKAGED_CLIENT` to the artifact executable and run `test:desktop`
 against a disposable server/profile. Packaged smoke testing launches that
@@ -112,13 +126,26 @@ of a live encrypted host.
 
 ## Database changes
 
-Create a new numbered up migration and a matching `.down.sql`; do not edit an
-applied checksum. Preserve RLS and record ownership in every new table.
+Every data-bearing feature also updates the [fictional demo fixtures and coverage
+guards](demo-workspaces.md#adding-or-changing-features). Required kinds/states,
+new destinations, workflow definitions and new tables cannot be represented by
+an empty dataset or only a declared coverage label. Keep live execution and
+credential access unavailable in the demo.
+
+The prototype has one consolidated `001_initial.sql` baseline and one matching
+`.down.sql`, replacing the earlier 48-file history. Existing prototype databases
+are incompatible: do not modify their history or reset them before this PR is
+merged. Follow the [explicit post-merge reset](environments.md#prototype-baseline-reset).
+
+Future changes use a new numbered up migration and matching `.down.sql`; do not
+edit an applied checksum. Preserve RLS and record ownership in every new table.
 The migration owner is privileged; the HTTP server role must remain restricted.
 Use `npm run db:migrate -- --down` only against a disposable or properly backed-up
-installation. Rollback may delete that module's data.
+installation. Rolling back the initial baseline removes the complete
+application schema and its data, not just one feature.
 
-Tests exercise the complete migration chain and reversal. New source-backed
+Tests exercise the full initial schema, one-step rollback/reapply and refusal of
+incompatible or changed histories without data deletion. New source-backed
 records need tenant-safe foreign keys, including memory cleanup when their
 source is deleted. Do not disable RLS or weaken tests to make fixtures pass.
 
@@ -150,20 +177,37 @@ never force vulnerable downgrades or bypass installation errors.
 
 This repository is private. PR CI remains strict
 `pull_request.types: [ready_for_review]`; opening/pushing a draft does not run it.
-The current publishing request explicitly requires **no CI runs**: keep the
-existing PR draft, include `[skip ci]` in publishing commits, and never dispatch
-CI or toggle readiness as a test.
+Publishing commits include `[skip ci]`; ordinary PRs stay draft. A new readiness
+transition validates that event's revision only. Opening a PR already ready or
+pushing later commits does not emit `ready_for_review`.
 
 The preserved workflow also supports protected-branch pushes, merge-group
 revisions and manual dispatch for an operator's later authorized validation.
 It provisions synthetic PostgreSQL, installs once, audits, runs checks/build
 once, verifies browser/desktop projects and packages the existing outputs.
 It does not use real service credentials.
+Native build/package validation runs before the expensive suites, so an archive
+failure cannot waste a complete database/browser run. Lint, strict types, the
+entire unit/PostgreSQL suite, client suite and final live-head gate all remain
+required; the same built outputs are reused rather than rebuilding.
+The verification runner is pinned to Ubuntu 24.04 rather than an automatically
+migrating `ubuntu-latest` image. Its 30-minute job ceiling covers the measured
+full PostgreSQL suite plus client/package checks on the private two-CPU runner;
+test deadlines, coverage and required gates are unchanged.
 
-If that operator later enables validation, each new head needs a new readiness
-transition or an explicitly targeted manual run. Re-running an old run validates
-its old SHA, not a new head. No branch protection/ruleset changes are made by
-application code or these setup commands.
+For authorized current-head validation without changing draft state:
+
+```sh
+gh workflow run ci.yml --ref YOUR_BRANCH \
+  -f pr_number=YOUR_PR_NUMBER -f expected_head_sha=FULL_CURRENT_HEAD_SHA
+```
+
+The selected ref, immutable event SHA, checkout and live same-repository PR head
+must match, both before work and at the final gate. This produces checks on that
+exact revision. Re-running an old run or dispatching the default branch without
+these inputs is not validation of a new PR head. No protection/ruleset setting is
+changed. Only an explicitly invoked [full release](releases.md) uses the separate
+ready version-bump PR and approved green/no-CI merge policy.
 
 ## Desktop and server artifacts
 
@@ -179,6 +223,11 @@ sunflower assets, production client dependencies and MIT license under `release/
 server source, tests, `.env`, profiles, database files and customer exports.
 Its server URL comes from `OFE_SERVER_URL`, not a bundled server key.
 
+The [distribution guide](distribution.md) explains fresh build stamps, isolated
+archive validation, per-run non-overwriting ZIP/DMG outputs, private provenance,
+installation and conservative cleanup. The [release guide](releases.md) covers
+version transactions, recovery and gated production CI.
+
 Desktop artifacts are unsigned development builds by default. Explicit
 publisher release policy enables strict native signing/notarization and TUF
 bootstrap packaging; no credentials are included or invoked by ordinary
@@ -186,7 +235,10 @@ development packaging. See [signed updates](native-signed-updates.md).
 
 For the server, build the Compose image with `--no-cache` before starting the
 migration/API services. The image prunes development dependencies; the runtime
-uses the non-root Node user. Conventional deployments need their own coherent
+uses the non-root Node user. Its explicit server-only build does not need `.git`
+or a Git executable and never produces desktop provenance. Local release state,
+signing/configuration scratch, generated artifacts and logs are excluded from
+the Docker context. Conventional deployments need their own coherent
 PostgreSQL/file/key backups. The optional [Linux/LUKS operator
 profile](operator-storage-recovery.md) enforces protected mounts and real
 whole-state encrypted recovery in a separate process. Never give the HTTP

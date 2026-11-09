@@ -56,6 +56,14 @@ a { color: var(--teal); text-underline-offset: 3px; }
 .topbar p { color: var(--muted); margin-top: 5px; font-size: 12px; }
 .context-select { min-width: 270px; font-size: 11px; color: var(--muted); display: grid; gap: 5px; }
 main { padding: 30px 34px 42px; }
+.demo-workspace-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 16px 18px; margin-bottom: 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.demo-workspace-bar > svg { flex: 0 0 auto; color: var(--teal); }
+.demo-workspace-copy { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.demo-workspace-copy p { max-width: 75ch; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.demo-workspace-active { border-color: var(--amber); background: var(--amber-wash); }
+.demo-workspace-active .demo-workspace-copy p { color: var(--ink); }
+#settings-demo .button, #settings-demo .check-label { min-height: 44px; }
+.settings-live-services { display: grid; gap: 24px; min-width: 0; padding: 0; margin: 0; border: 0; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 10px 16px; border: 1px solid var(--action); color: var(--on-action); background: var(--action); border-radius: 7px; font-weight: 600; font-size: 13px; white-space: nowrap; }
 .button:hover:not(:disabled) { background: var(--action-hover); border-color: var(--action-hover); }
 .button.secondary { color: var(--ink); border-color: var(--line-dark); background: var(--surface); }

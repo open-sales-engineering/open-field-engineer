@@ -1,0 +1,35 @@
+name: Bug report
+description: Reproduce a defect with synthetic data. Report vulnerabilities privately instead.
+title: "Bug: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities, use SECURITY.md and security@mb-consulting.dev.
+        Never attach credentials, .env, recovery keys, customer data or complete profiles.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Include whether this is a source build, local development installer or published release.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS, architecture and client
+      description: Browser/version or Electron client; server Node/PostgreSQL versions where relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Synthetic reproduction
+      description: Exact steps, expected behavior and actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Source-safe diagnostic evidence
+      description: Error code/request ID and redacted relevant metadata, not record contents or secrets.

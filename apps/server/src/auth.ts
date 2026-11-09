@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { acceptInviteSchema, inviteSchema, loginSchema, roleSchema, type AuthSession, type UserSummary } from '@ofe/contracts';
 import type { PoolClient } from 'pg';
-import { Database, requireAdmin, type Principal } from './database.js';
+import { Database, demoWorkspaceInfo, requireAdmin, type Principal } from './database.js';
 import { constantEqual, hashPassword, opaqueToken, SecretBox, tokenHash, verifyPassword } from './cryptography.js';
 import { OperationError } from './errors.js';
 import type { ServerConfig } from './config.js';
@@ -98,19 +98,19 @@ export class AuthService {
 
   async sessionData(session: AuthenticatedSession, client?: PoolClient): Promise<AuthSession> {
     const result = await (client ?? this.database.pool).query(`
-      SELECT w.id,w.name,m.role FROM memberships m JOIN workspaces w ON w.id=m.workspace_id
+      SELECT w.*,m.role FROM memberships m JOIN workspaces w ON w.id=m.workspace_id
       WHERE m.user_id=$1 ORDER BY w.created_at,w.id
     `, [session.user.id]);
-    const workspaces = z.array(z.object({ id: z.uuid(), name: z.string(), role: roleSchema })).parse(result.rows);
+    const workspaces=result.rows.map(row=>({...z.object({id:z.uuid(),name:z.string(),role:roleSchema}).parse(row),demo:demoWorkspaceInfo(row)}));
     return { user: session.user, workspaces, csrfToken: this.secrets.csrf(session.hash) };
   }
 
   async principal(session: AuthenticatedSession, workspaceId: string): Promise<Principal> {
     z.uuid().parse(workspaceId);
-    const result = await this.database.pool.query('SELECT w.name,m.role FROM memberships m JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=$1 AND m.workspace_id=$2', [session.user.id, workspaceId]);
+    const result = await this.database.pool.query('SELECT w.*,m.role FROM memberships m JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=$1 AND m.workspace_id=$2', [session.user.id, workspaceId]);
     if (!result.rowCount) throw new OperationError('OFE_NOT_FOUND', 'Workspace not found.', 404);
     const membership = z.object({ name: z.string(), role: roleSchema }).parse(result.rows[0]);
-    return { user: session.user, workspaceId, workspaceName: membership.name, role: membership.role };
+    return { user: session.user, workspaceId, workspaceName: membership.name, role: membership.role,demo:demoWorkspaceInfo(result.rows[0]) };
   }
 
   validateCsrf(session: AuthenticatedSession, token: string | undefined) {
@@ -120,6 +120,7 @@ export class AuthService {
 
   async invite(principal: Principal, input: unknown): Promise<{ url: string; expiresAt: string }> {
     requireAdmin(principal);
+    if(principal.demo)throw new OperationError('OFE_DEMO_PRIVATE','Demo workspaces are private to their creator and cannot invite other members.',403);
     const draft = inviteSchema.parse(input);
     const token = opaqueToken();
     const expiresAt = new Date(Date.now() + 72 * 3_600_000).toISOString();

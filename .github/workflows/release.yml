@@ -1,0 +1,186 @@
+name: Release
+run-name: Release ${{ inputs.version || github.ref_name }} / publish=${{ github.event_name == 'push' || inputs.publish }}
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact SemVer release version, with optional v prefix.
+        required: true
+        type: string
+      expected_sha:
+        description: Exact already-merged commit identified by this version tag.
+        required: true
+        type: string
+      publish:
+        description: Explicitly publish after all verification/signing gates.
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  OFE_RELEASE_ENABLED: ${{ vars.OFE_RELEASE_ENABLED }}
+  OFE_RELEASE_POLICIES: ${{ vars.OFE_RELEASE_POLICIES }}
+  OFE_RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
+  OFE_RELEASE_EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}
+  OFE_RELEASE_PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      matrix: ${{ steps.policy.outputs.matrix }}
+      version: ${{ steps.policy.outputs.version }}
+      sha: ${{ steps.policy.outputs.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci --no-fund
+      - id: policy
+        name: Require exact merged tag and all production bootstrap policies
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node --import tsx scripts/release-ci.ts preflight
+
+  verify:
+    needs: preflight
+    name: Exact tagged client/server verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: ofe
+          POSTGRES_DB: ofe_development
+          POSTGRES_PASSWORD: synthetic-release-database-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ofe -d ofe_development"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      MIGRATION_DATABASE_URL: postgresql://ofe:synthetic-release-database-only@127.0.0.1:5432/ofe_development
+      DATABASE_URL: postgresql://ofe_app:0123456789abcdef0123456789abcdef@127.0.0.1:5432/ofe_development
+      OFE_RUNTIME_DB_PASSWORD: 0123456789abcdef0123456789abcdef
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci --no-fund
+      - run: npm audit --audit-level=low
+      - run: npm run dev:config -- --from-environment && npm run db:migrate
+      - run: npm run check
+      - name: Install isolated client prerequisites
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libgtk-3-0 libnss3 libasound2t64 xvfb
+      - run: xvfb-run -a npm run test:clients
+
+  native:
+    needs: [preflight, verify]
+    name: Native ${{ matrix.platform }}/${{ matrix.arch }}
+    strategy:
+      fail-fast: true
+      matrix: ${{ fromJSON(needs.preflight.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    environment: release
+    timeout-minutes: 30
+    env:
+      OFE_MAC_SIGN_IDENTITY: ${{ vars.OFE_MAC_SIGN_IDENTITY }}
+      OFE_WINDOWS_TIMESTAMP_URL: ${{ vars.OFE_WINDOWS_TIMESTAMP_URL }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci --no-fund
+      - name: Provision only owned ephemeral macOS signing material
+        if: runner.os == 'macOS'
+        env:
+          OFE_MAC_CERTIFICATE_P12: ${{ secrets.OFE_MAC_CERTIFICATE_P12 }}
+          OFE_MAC_CERTIFICATE_PASSWORD: ${{ secrets.OFE_MAC_CERTIFICATE_PASSWORD }}
+          OFE_NOTARY_API_KEY: ${{ secrets.OFE_NOTARY_API_KEY }}
+          OFE_NOTARY_KEY_ID: ${{ secrets.OFE_NOTARY_KEY_ID }}
+          OFE_NOTARY_ISSUER: ${{ secrets.OFE_NOTARY_ISSUER }}
+        run: node scripts/release-signing.mjs prepare
+      - name: Provision only owned ephemeral Windows signing material
+        if: runner.os == 'Windows'
+        env:
+          OFE_WINDOWS_CERTIFICATE_PFX: ${{ secrets.OFE_WINDOWS_CERTIFICATE_PFX }}
+          OFE_WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.OFE_WINDOWS_CERTIFICATE_PASSWORD }}
+        run: node scripts/release-signing.mjs prepare
+      - name: Validate exact host policy and independently approved public root
+        run: node --import tsx scripts/release-ci.ts prepare-host-policy
+      - run: npm run build
+      - run: npm run package:built
+      - name: Export verified bytes without private worktree provenance
+        run: node --import tsx scripts/release-ci.ts export-host
+      - name: Upload this source/target's verified native outputs
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: native-${{ matrix.platform }}-${{ matrix.arch }}
+          path: release/public/${{ matrix.platform }}-${{ matrix.arch }}/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Remove only this job's imported certificates and temporary keychain
+        if: always()
+        run: node scripts/release-signing.mjs cleanup
+
+  publish:
+    needs: [preflight, verify, native]
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci --no-fund
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: release/publish
+      - name: Bind all same-run host receipts and release notes to the merged tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node --import tsx scripts/release-ci.ts collect
+      - name: Publish immutably and download/verify every final native asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node --import tsx scripts/release-ci.ts publish

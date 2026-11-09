@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import { parseCookie } from 'cookie';
 import { randomUUID, createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import { z } from 'zod';
 import {
   connectorSaveSchema, idSchema, mutationSchema, providerSaveSchema, mcpPresets,
@@ -24,6 +25,8 @@ import { JobService } from './jobs.js';
 import { CareerService } from './career.js';
 import { CatalogService } from './catalog.js';
 import {CompanyService} from './company.js';
+import {DemoWorkspaceService} from './demo-workspaces.js';
+import {assertDemoRequest} from './demo-policy.js';
 import {IntegrationWorkflowService} from './integration-workflows.js';
 import {CallService} from './calls.js';
 import {VaultService} from './vault.js';
@@ -34,7 +37,7 @@ import {RfiService} from './rfi.js';
 import {MemoryService} from './memory.js';
 import {CustomizationService} from './customization.js';
 import {EventService} from './events.js';
-import {memoryPurposeSchema} from '@ofe/contracts/domain';
+import {memoryPurposeSchema,APP_VERSION} from '@ofe/contracts/domain';
 import {TicketService} from './tickets.js';
 import {DemoService} from './demos.js';
 import {DiscoveryService} from './discovery.js';
@@ -70,19 +73,26 @@ import {OfflineSnapshotService} from './offline.js';
 import {ProtectedStorage} from './protected-storage.js';
 import {OperationalLog,OperationalLogError,withOperationalContext,type OperationalContext} from '../../../packages/platform/src/operational-log.js';
 
+export function webClientRouter(directory:string){
+  const router=express.Router();
+  router.use(express.static(directory,{index:false,maxAge:0}));
+  router.get('/{*path}',(_request,response)=>{response.sendFile('index.html',{root:directory});});
+  return router;
+}
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
-  const logs=new OperationalLog(config.logDirectory,'server');
+  const logs=new OperationalLog(config.logDirectory,'server',config.logOptions);
   const secrets = new SecretBox(config.OFE_MASTER_KEY);
   const auth = new AuthService(database, secrets, config);
   const storage=new ProtectedStorage();
-  let loggingStarted=false;
+  let loggingStarted=false,loggingAttempted=false;
   try{
     await database.assertRuntimeRole();await database.acquireRuntimeFence();await storage.initialize(database,config);database.storageAdmission=()=>storage.assert();
-    await logs.initialize();loggingStarted=true;database.operationalLog=logs;await logs.record({event:'runtime.started',level:'info',code:'OFE_RUNTIME_START',category:'Runtime'});
+    loggingAttempted=true;await logs.initialize();loggingStarted=true;database.operationalLog=logs;await logs.record({event:'runtime.started',level:'info',code:'OFE_RUNTIME_START',category:'Runtime'});
     await auth.initialize();
   }catch(error){
-    if(loggingStarted){withOperationalContext({logger:logs},()=>logFailure('Server initialization',error,'runtime.failed'));await logs.flush();}else console.error('[OFE_STORAGE_STARTUP] Runtime/storage admission failed before any log or business file was initialized.');
+    if(loggingStarted){withOperationalContext({logger:logs},()=>logFailure('Server initialization',error,'runtime.failed'));await logs.flush();}else console.error(loggingAttempted?'[OFE_LOG_STARTUP] Log initialization failed; existing history and any coordination files were preserved.':'[OFE_STORAGE_STARTUP] Runtime/storage admission failed before logging or business-file initialization.');
     try{await database.close();}catch(cleanupError){if(loggingStarted){withOperationalContext({logger:logs},()=>logFailure('Failed startup database cleanup',cleanupError));await logs.flush();}else console.error('[OFE_DATABASE_CLEANUP] Failed startup database cleanup did not complete.');}
+    try{await logs.close();}catch{console.error('[OFE_LOG_SHUTDOWN] The failed-startup log writer could not be fully released. Inspect private coordination metadata before retrying.');}
     throw error;
   }
   const oidc = new OidcService(auth);
@@ -116,9 +126,10 @@ export async function createApplication(config: ServerConfig, database = new Dat
   app.use('/api/v1/rfi/imports',express.json({limit:'12mb',strict:true}));
   app.use('/api/v1/customers/imports',express.json({limit:'12mb',strict:true}));
   app.use(express.json({ limit: '1mb', strict: true }));
-  const sessionCookie = config.secureCookies ? '__Host-ofe_session' : 'ofe_session';
-  const oauthCookie = config.secureCookies ? '__Host-ofe_oauth' : 'ofe_oauth';
-  const oidcCookie = config.secureCookies ? '__Host-ofe_oidc' : 'ofe_oidc';
+  const cookiePrefix=config.NODE_ENV==='development'?'ofe_dev':'ofe';
+  const sessionCookie = `${config.secureCookies?'__Host-':''}${cookiePrefix}_session`;
+  const oauthCookie = `${config.secureCookies?'__Host-':''}${cookiePrefix}_oauth`;
+  const oidcCookie = `${config.secureCookies?'__Host-':''}${cookiePrefix}_oidc`;
   const cookieOptions = { httpOnly: true, secure: config.secureCookies, sameSite: 'lax' as const, path: '/' };
   const cookies = (request: Request) => parseCookie(request.headers.cookie ?? '');
   const authenticated = (request: Request) => auth.authenticate(cookies(request)[sessionCookie]);
@@ -138,6 +149,11 @@ export async function createApplication(config: ServerConfig, database = new Dat
     const session = write ? await mutationSession(request) : await authenticated(request);
     const workspaceId = request.get('x-ofe-workspace') ?? request.query.workspace;
     const principal = await auth.principal(session, idSchema.parse(workspaceId));
+    if(principal.demo){
+      const generation=request.get('x-ofe-demo-generation')??request.query.demoGeneration;
+      if(generation!==undefined&&z.coerce.number().int().positive().parse(generation)!==principal.demo.generation)throw new OperationError('OFE_DEMO_CHANGED','The demo was reset in another client. Reload the demo workspace before continuing.',409);
+      assertDemoRequest(request.method,z.string().parse(request.route.path));
+    }
     const context=operationalScopes.get(request);if(context)context.scope={userId:principal.user.id,workspaceId:principal.workspaceId};
     return new WorkspaceRepository(database, principal, secrets, config);
   }
@@ -174,6 +190,13 @@ export async function createApplication(config: ServerConfig, database = new Dat
   });
   route('get', '/api/v1/auth/options', async (_request, response) => json(response, { password: true, oidc: oidc.enabled }));
   route('get', '/api/v1/auth/session', async (request, response) => json(response, await auth.sessionData(await authenticated(request))));
+  route('post','/api/v1/demo-workspaces',async(request,response)=>{
+    const result=await new DemoWorkspaceService(auth).create(await mutationSession(request),request.body);
+    return json(response,result.value,result.created?201:200);
+  });
+  route('post','/api/v1/demo-workspaces/:id/resets',async(request,response)=>{
+    return json(response,await new DemoWorkspaceService(auth).reset(await mutationSession(request),idSchema.parse(request.params.id),request.body));
+  });
   route('post', '/api/v1/auth/login', async (request, response) => {
     verifyOrigin(request);
     const result = await auth.login(request.body, request.ip ?? 'unknown');
@@ -199,6 +222,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   route('post', '/api/v1/invitations', async (request, response) => json(response, await auth.invite((await repository(request, true)).principal, request.body), 201));
   route('post', '/api/v1/auth/oidc/authorizations', async (request, response) => {
     verifyOrigin(request);
+    if(request.get('x-ofe-workspace'))await repository(request,true);
     const input = z.object({ invitation: z.string().min(32).max(200).optional(), link: z.boolean().optional() }).strict().parse(request.body);
     let session: AuthenticatedSession | undefined;
     if (input.link) session = await mutationSession(request);
@@ -223,7 +247,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   });
   route('get','/api/v1/operations',async(request,response)=>{
     const repo=await repository(request);const ownJobs=await jobs.list(repo);
-    return json(response,{application:'Open Field Engineer',version:'0.2.0',architecture:'client/server',generatedAt:new Date().toISOString(),node:process.version,credentialStorage:'Server AES-256-GCM',database:'PostgreSQL / row-level workspace isolation',jobs:ownJobs.reduce<Record<string,number>>((counts,job)=>({...counts,[job.status]:(counts[job.status]??0)+1}),{}),runtime:logs.runtime(),logging:logs.health(),storage:storage.status(),recovery:['Use a request ID to correlate only your own scoped operational metadata.','Inspect durable task outcomes before retrying an external action.','Reconcile only expired/interrupted work; recovery never replays running effects.','Whole-state encrypted backup/restore belongs to the separately authenticated local operator console, never ordinary workspace HTTP.','Ask the trusted operator to repair private log/data storage or database admission if unavailable.'],coverage:'Counts cover this user most recent 100 tasks. No credentials, source text, customer records, environment values or endpoint configuration are included.'});
+    return json(response,{application:'Open Field Engineer',version:APP_VERSION,architecture:'client/server',generatedAt:new Date().toISOString(),node:process.version,credentialStorage:'Server AES-256-GCM',database:'PostgreSQL / row-level workspace isolation',jobs:ownJobs.reduce<Record<string,number>>((counts,job)=>({...counts,[job.status]:(counts[job.status]??0)+1}),{}),runtime:logs.runtime(),logging:logs.health(),storage:storage.status(),recovery:['Use a request ID to correlate only your own scoped operational metadata.','Inspect durable task outcomes before retrying an external action.','Reconcile only expired/interrupted work; recovery never replays running effects.','Whole-state encrypted backup/restore belongs to the separately authenticated local operator console, never ordinary workspace HTTP.','Ask the trusted operator to repair private log/data storage or database admission if unavailable.'],coverage:'Counts cover this user most recent 100 tasks. No credentials, source text, customer records, environment values or endpoint configuration are included.'});
   });
   route('get','/api/v1/offline-snapshot',async(request,response)=>{
     const input=z.object({accountId:z.uuid().optional(),documentIds:z.string().max(800).optional()}).strict().parse(request.query);
@@ -691,7 +715,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
         if (!rows.length && !closed) response.write(': heartbeat\n\n');
       } catch(error) {
         logFailure('Task event stream',error);
-        if (!closed) { response.write('event: disconnected\ndata: {}\n\n'); response.end(); }
+        if (!closed) { response.write(`event: ${error instanceof OperationError&&error.code==='OFE_DEMO_CHANGED'?'demo-reset':'disconnected'}\ndata: {}\n\n`); response.end(); }
       } finally { polling = false; }
     };
     const interval = setInterval(() => { const task=poll().finally(()=>{inFlight.delete(task);});inFlight.add(task); }, 1500);
@@ -713,10 +737,9 @@ export async function createApplication(config: ServerConfig, database = new Dat
   });
 
   app.use('/api', (_request, _response, next) => next(new OperationError('OFE_NOT_FOUND', 'API endpoint not found.', 404)));
-  const webDirectory = new URL('../../web/dist/', import.meta.url);
+  const webDirectory = fileURLToPath(new URL('../../web/dist/', import.meta.url));
   if (existsSync(webDirectory)) {
-    app.use(express.static(webDirectory.pathname, { index: false, maxAge: 0 }));
-    app.get('/{*path}', (_request, response) => { response.sendFile(new URL('index.html', webDirectory).pathname); });
+    app.use(webClientRouter(webDirectory));
   }
   app.use((error: unknown, request: Request, response: Response, next: express.NextFunction) => {
     const parser=z.object({type:z.string()}).safeParse(error);
@@ -736,6 +759,6 @@ export async function createApplication(config: ServerConfig, database = new Dat
   let closing:Promise<void>|undefined;
   return {
     app, auth, oidc, jobs, scheduler, database, config,logs,
-    close: () => closing??=(async()=>{draining=true;storage.stop();for(const close of closeStreams)close();try{await scheduler.stop();await jobs.shutdown(true);await Promise.allSettled([...inFlight]);}finally{try{await logs.record({event:'runtime.stopped',level:'info',code:'OFE_RUNTIME_STOP',category:'Runtime'});await logs.flush();}finally{await database.close();}}})(),
+    close: () => closing??=(async()=>{draining=true;storage.stop();for(const close of closeStreams)close();try{await scheduler.stop();await jobs.shutdown(true);await Promise.allSettled([...inFlight]);}finally{try{await logs.record({event:'runtime.stopped',level:'info',code:'OFE_RUNTIME_STOP',category:'Runtime'});}finally{try{await logs.close();}finally{await database.close();}}}})(),
   };
 }

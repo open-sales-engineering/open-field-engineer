@@ -13,17 +13,22 @@ npm run dev
 ```
 
 Open `http://127.0.0.1:5173`. The dev command runs Vite and Express separately;
-Vite proxies `/api` to the backend on port 4310. Its public OAuth origin is
+Vite proxies `/api` to the development backend on port 4311. Its public OAuth origin is
 5173, so development callbacks must use that port.
 
-`dev:config` creates `.env.local` with mode 0600, random database passwords, a
+`dev:config` creates `.env.development.local` with mode 0600, random database passwords, a
 32-byte encryption key and a bootstrap administrator password. Read those values
 locally; do not paste them into issues, prompts or commits. Existing generated
 credentials are preserved. The default bootstrap email is `admin@example.test`.
 
-The database binds to loopback port 55432. PostgreSQL uses a dedicated persistent
-volume; Note Vault files use `.ofe-data` in development. Normal tests create
-separate temporary databases and never clear the development database.
+The `ofe_development` database binds to loopback port 55433 and uses its own
+persistent volume. Note Vault files use `.ofe-data-development`. Production uses
+the separate `.env.production.local` profile and `ofe` database; dev commands
+cannot silently use it. Tests create temporary databases, never clear dev data,
+and never load the production profile. See [environment isolation](environments.md).
+An existing database from the previous prototype migration history needs the
+[explicit baseline reset after merge](environments.md#prototype-baseline-reset);
+the migration command will not delete or silently upgrade it.
 
 ## Container deployment
 
@@ -31,11 +36,12 @@ For an enforced encrypted-storage/full-recovery installation, use the separate
 [Linux/LUKS operator profile](operator-storage-recovery.md). The conventional
 development Compose setup below does not prove whole-volume encryption.
 
-Generate configuration as above, then:
+Generate separate production configuration, then:
 
 ```sh
-docker compose --env-file .env.local -p open-field-engineer build --no-cache
-docker compose --env-file .env.local -p open-field-engineer up -d
+npm run prod:config
+npm run prod:build
+npm run prod:up
 ```
 
 The one-shot migration service waits for PostgreSQL, provisions the restricted
@@ -49,6 +55,10 @@ origin. Set `OFE_TRUST_PROXY=1` only behind a single trusted reverse proxy.
 Configure its forwarded headers and preserve SSE streaming without buffering.
 Run `node apps/server/dist/index.js` for a built deployment or `npm start`
 from a development checkout after building.
+`npm start` selects `.env.production.local`, never development. Use
+`npm run server:dev` / `npm run dev` for development. Existing production
+installations can explicitly adopt their legacy config without moving data;
+see [existing installations](environments.md#existing-installations).
 
 Keep migration credentials out of the HTTP server environment. The runtime
 database role must be neither a superuser nor `BYPASSRLS`; startup rejects such
@@ -64,6 +74,11 @@ An empty installation requires `OFE_BOOTSTRAP_EMAIL` and
 Remove bootstrap values from a long-lived server after initial provisioning.
 Owners/admins invite members by email with a single-use, 72-hour invitation.
 Existing users sign in before accepting another workspace invitation.
+
+For a populated fictional walkthrough, choose **Create demo workspace** after
+sign-in. It creates a separate owner-private, editable workspace with no copied
+records, keys or live integration calls. **Reset demo workspace** refreshes only
+its fictional data; reopening preserves edits. See [demo workspaces](demo-workspaces.md).
 
 Roles are owner, admin, member and viewer. Shared business writes require a
 non-viewer role. Company context, product/plan/pricing configuration and call
@@ -191,10 +206,22 @@ See [native mailbox setup and source policies](native-mailboxes.md).
 
 ## Desktop client
 
-Build first, then run `npm run desktop` with `OFE_SERVER_URL` set to your server.
-During web development use `OFE_SERVER_URL=http://127.0.0.1:5173`. A packaged
-client defaults to `http://127.0.0.1:4310`; remote servers require HTTPS.
-`OFE_CLIENT_PROFILE_DIR` can isolate a test client's Chromium profile.
+Build first, then run `npm run desktop` for the production profile or
+`npm run desktop:dev` for the isolated development profile and Vite endpoint.
+Named launchers take their URL from the selected private environment file's
+`OFE_PUBLIC_URL`, ignoring inherited other-profile configuration. A directly
+launched packaged client accepts `OFE_SERVER_URL` and otherwise defaults to
+`http://127.0.0.1:4310`; remote servers require HTTPS.
+`OFE_CLIENT_PROFILE_DIR` isolates a client's Chromium/configuration profile.
+
+Native logging defaults to that writable profile's `logs/app.log`, never the
+installed bundle. Settings configures its directory, byte cap and retention for
+the next launch. Server logs use the selected environment's data base. See
+[logging configuration and diagnostics](operations-diagnostics.md) for private
+directory requirements, exact `OFE_LOG_*` / `OFE_CLIENT_LOG_*` overrides, UTC
+rotation and 30-day retention. Do not mount logs on a read-only or disposable
+container filesystem; keep the existing writable data volume or explicitly
+configure a persistent private log volume.
 
 The desktop shell has no business-data IPC, database, provider keys or backend.
 It uses the same cookie login and API as the browser. Closing it does not stop

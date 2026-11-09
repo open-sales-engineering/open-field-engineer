@@ -8,36 +8,48 @@ on:
   merge_group:
     types: [checks_requested]
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Optional same-repository PR number; requires its exact head.
+        type: string
+        required: false
+      expected_head_sha:
+        description: Exact current PR head; dispatch this same branch/ref.
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ inputs.pr_number || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   verify:
     name: Client/server verification
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
     services:
       postgres:
         image: postgres:18-alpine
         env:
           POSTGRES_USER: ofe
-          POSTGRES_DB: ofe
+          POSTGRES_DB: ofe_development
           POSTGRES_PASSWORD: synthetic-ci-database-only
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U ofe -d ofe"
+          --health-cmd "pg_isready -U ofe -d ofe_development"
           --health-interval 3s
           --health-timeout 3s
           --health-retries 20
     env:
-      MIGRATION_DATABASE_URL: postgres://ofe:synthetic-ci-database-only@127.0.0.1:5432/ofe
-      DATABASE_URL: postgres://ofe_app:0123456789abcdef0123456789abcdef@127.0.0.1:5432/ofe
+      MIGRATION_DATABASE_URL: postgres://ofe:synthetic-ci-database-only@127.0.0.1:5432/ofe_development
+      DATABASE_URL: postgres://ofe_app:0123456789abcdef0123456789abcdef@127.0.0.1:5432/ofe_development
       OFE_RUNTIME_DB_PASSWORD: 0123456789abcdef0123456789abcdef
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -47,14 +59,24 @@ jobs:
         with:
           node-version: '26'
           cache: npm
+      - name: Validate immutable event and live manual PR revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OFE_CI_PR_NUMBER: ${{ inputs.pr_number }}
+          OFE_CI_EXPECTED_HEAD: ${{ inputs.expected_head_sha }}
+        run: node scripts/ci-revision.ts
       - name: Install locked dependencies
         run: npm ci --no-fund
       - name: Audit dependencies
         run: npm audit --audit-level=low
       - name: Prepare isolated PostgreSQL runtime role
-        run: npm run dev:config && npm run db:migrate
-      - name: Lint, type check, test and build
-        run: npm run check
+        run: npm run dev:config -- --from-environment && npm run db:migrate
+      - name: Lint and type check
+        run: npm run lint && npm run typecheck
+      - name: Build once and validate the native package before expensive suites
+        run: npm run build && npm run package:built
+      - name: Unit and isolated PostgreSQL integration tests
+        run: npm test
       - name: Install desktop test libraries
         run: |
           npx playwright install --with-deps chromium
@@ -62,8 +84,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends libgtk-3-0 libnss3 libasound2t64 xvfb
       - name: Verify isolated browser and desktop workflows
         run: xvfb-run -a npm run test:clients
-      - name: Package the built application
-        run: npm run package:built
+      - name: Recheck live PR head before reporting current-revision success
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OFE_CI_PR_NUMBER: ${{ inputs.pr_number }}
+          OFE_CI_EXPECTED_HEAD: ${{ inputs.expected_head_sha }}
+        run: node scripts/ci-revision.ts
       - name: Upload failure evidence
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

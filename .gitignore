@@ -14,5 +14,9 @@ playwright-report/
 .DS_Store
 *.log
 .ofe-data/
+.ofe-data-development/
+.ofe-data-production/
+.ofe-client-development/
+.ofe-local/
 apps/*/dist/
 packages/*/dist/

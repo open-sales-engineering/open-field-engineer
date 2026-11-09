@@ -1,6 +1,6 @@
 import {afterEach,beforeEach,describe,expect,it} from 'vitest';
 import {randomUUID} from 'node:crypto';
-import {appendFile} from 'node:fs/promises';
+import {appendFile,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {testServer,TestClient,testRepository} from '../support/server';
 import {mcpFixture} from '../support/mcp';
@@ -38,9 +38,13 @@ describe('private source-safe diagnostic downloads and non-replaying recovery',(
     }finally{await remote.close();}
   });
   it('reports corrupt/degraded log storage explicitly instead of downloading an empty success',async()=>{
-    await appendFile(join(server.application.config.dataDirectory,'logs','events.jsonl'),'{"private":"synthetic-corrupt-marker"}\n');
+    await appendFile(join(server.application.config.dataDirectory,'logs','app.log'),'{"private":"synthetic-corrupt-marker"}\n');
     const response=await client.request('/api/v1/operations/logs');expect(response.status).toBe(503);expect(JSON.stringify(await response.json())).not.toContain('synthetic-corrupt-marker');
     expect((await(await client.request('/api/v1/operations')).json()).value.logging.state).toBe('degraded');
     expect((await client.request('/api/v1/operations/recoveries','POST',{confirm:true})).status).toBe(503);
+    await server.application.database.operationalLog?.flush();
+    await rm(join(server.application.config.dataDirectory,'logs','app.log'));
+    expect((await client.request('/api/v1/operations/recoveries','POST',{confirm:true})).status).toBe(200);
+    expect((await(await client.request('/api/v1/operations')).json()).value.logging.state).toBe('ready');
   });
 });

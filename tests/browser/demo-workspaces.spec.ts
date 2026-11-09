@@ -1,0 +1,95 @@
+import {test,expect} from './fixtures';
+import {TestClient} from '../support/server';
+import {galleryNavigate} from '../support/ui-gallery';
+import {navigation} from '../../apps/web/src/navigation';
+
+test('creates, edits, resets and leaves a clearly marked fictional demo workspace',async({page,backend})=>{
+  const errors:string[]=[],external:string[]=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==backend.origin&&!['data:','blob:'].includes(url.protocol)){external.push(url.toString());await route.abort();return;}
+    await route.continue();
+  });
+  const owner=new TestClient(backend.origin);await owner.login();
+  const realWorkspace=owner.workspaceId;
+  await page.goto(backend.origin);
+  await page.getByLabel('Email',{exact:true}).fill('owner@example.test');
+  await page.getByLabel('Password',{exact:true}).fill(backend.ownerPassword);
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Create demo workspace',exact:true}).click();
+  const demo=page.getByRole('region',{name:'Demo workspace',exact:true});
+  await expect(demo).toContainText('Fictional data');
+  await expect(demo).toContainText('Live models, integrations and automation are disabled');
+  await expect(page.getByRole('combobox',{name:'Workspace',exact:true})).not.toHaveValue(realWorkspace);
+  await page.getByRole('button',{name:'Settings',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Add provider',exact:true})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Link SSO identity',exact:true})).toBeDisabled();
+  await page.getByRole('button',{name:'Accounts',exact:true}).click();
+  await expect(page.getByRole('button',{name:/ACME Inc/}).first()).toBeVisible();
+  await expect(page.getByRole('button',{name:/German Sandals GmbH/}).first()).toBeVisible();
+  await expect(page.getByRole('button',{name:/Fantastic Cola Inc/}).first()).toBeVisible();
+  await page.getByRole('button',{name:'Add account',exact:true}).click();
+  const editor=page.getByRole('dialog',{name:'Add account',exact:true});
+  await editor.getByLabel('Account name',{exact:true}).fill('Fictional extra demo company');
+  await editor.getByRole('button',{name:'Save changes',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Fictional extra demo company',exact:true})).toBeVisible();
+  const reset=demo.getByRole('button',{name:'Reset demo workspace',exact:true});
+  await reset.focus();await page.keyboard.press('Enter');
+  let confirmation=page.getByRole('dialog',{name:'Reset demo workspace?',exact:true});
+  await expect(confirmation).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(confirmation).toHaveCount(0);await expect(reset).toBeFocused();
+  await reset.click();
+  confirmation=page.getByRole('dialog',{name:'Reset demo workspace?',exact:true});
+  await confirmation.getByRole('checkbox',{name:'I understand demo edits will be discarded',exact:true}).check();
+  await confirmation.getByRole('button',{name:'Reset demo data',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
+  await expect(confirmation).toHaveCount(0);
+  await page.getByRole('button',{name:'Accounts',exact:true}).click();
+  await expect(page.getByRole('button',{name:/Fictional extra demo company/})).toHaveCount(0);
+  await page.reload();
+  await expect(demo).toContainText('Fictional data');
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole('combobox',{name:'Workspace',exact:true}).selectOption(realWorkspace);
+  await expect(demo).not.toContainText('Fictional data');
+  await expect(page.getByRole('button',{name:'Open demo workspace',exact:true})).toBeVisible();
+  expect((await(await owner.request('/api/v1/state')).json()).value.workspace.accounts).toEqual([]);
+  expect(external).toEqual([]);expect(errors).toEqual([]);
+});
+
+test('renders every demo destination offline with light, dark and mobile controls',async({page,backend})=>{
+  const owner=new TestClient(backend.origin);await owner.login();
+  const created=(await(await owner.request('/api/v1/demo-workspaces','POST')).json()).value;
+  const errors:string[]=[],external:string[]=[],failed:string[]=[];
+  let observing=false;
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('response',response=>{if(observing&&new URL(response.url()).pathname.startsWith('/api/')&&response.status()>=400)failed.push(`${response.status()} ${new URL(response.url()).pathname}`);});
+  await page.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==backend.origin&&!['data:','blob:'].includes(url.protocol)){external.push(url.toString());await route.abort();return;}
+    await route.continue();
+  });
+  await page.goto(backend.origin);
+  await page.getByLabel('Email',{exact:true}).fill('owner@example.test');
+  await page.getByLabel('Password',{exact:true}).fill(backend.ownerPassword);
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await page.getByRole('combobox',{name:'Workspace',exact:true}).selectOption(created.workspaceId);
+  await expect(page.getByRole('region',{name:'Demo workspace',exact:true})).toContainText('Fictional data');
+  observing=true;
+  for(const item of navigation)await galleryNavigate(page,item.id);
+  await galleryNavigate(page,'overview');
+  await page.screenshot({path:'test-results/demo-workspace-light.png',fullPage:true,animations:'disabled'});
+  await galleryNavigate(page,'settings');
+  await page.getByRole('switch',{name:'Dark mode',exact:true}).check();
+  await galleryNavigate(page,'overview');
+  await page.screenshot({path:'test-results/demo-workspace-dark.png',fullPage:true,animations:'disabled'});
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:'test-results/demo-workspace-mobile.png',fullPage:true,animations:'disabled'});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  const reset=page.getByRole('region',{name:'Demo workspace',exact:true}).getByRole('button',{name:'Reset demo workspace',exact:true});
+  expect(await reset.evaluate(button=>button.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  expect(failed).toEqual([]);expect(external).toEqual([]);expect(errors).toEqual([]);
+});

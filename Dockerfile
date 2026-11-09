@@ -8,7 +8,7 @@ COPY packages/contracts/package.json packages/contracts/package.json
 COPY patches patches
 RUN ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-fund
 COPY . .
-RUN npm run build
+RUN npm run build -- --server-only && rmdir .ofe-local
 RUN npm prune --omit=dev --ignore-scripts --no-fund
 
 FROM node:26-bookworm-slim AS runtime

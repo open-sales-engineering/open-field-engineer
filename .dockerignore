@@ -11,3 +11,11 @@ test-results
 playwright-report
 *.sqlite*
 .ofe-data
+.ofe-data-development
+.ofe-data-production
+.ofe-client-development
+.ofe-local
+.impeccable
+artifacts
+coverage
+*.log
