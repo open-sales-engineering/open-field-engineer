@@ -64,7 +64,7 @@ jobs:
     needs: preflight
     name: Exact tagged client/server verification
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18-alpine

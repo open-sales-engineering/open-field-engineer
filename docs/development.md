@@ -179,6 +179,10 @@ revisions and manual dispatch for an operator's later authorized validation.
 It provisions synthetic PostgreSQL, installs once, audits, runs checks/build
 once, verifies browser/desktop projects and packages the existing outputs.
 It does not use real service credentials.
+The verification runner is pinned to Ubuntu 24.04 rather than an automatically
+migrating `ubuntu-latest` image. Its 30-minute job ceiling covers the measured
+full PostgreSQL suite plus client/package checks on the private two-CPU runner;
+test deadlines, coverage and required gates are unchanged.
 
 For authorized current-head validation without changing draft state:
 
