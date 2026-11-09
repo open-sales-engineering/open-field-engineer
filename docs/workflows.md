@@ -48,6 +48,8 @@ Other pages use their own scope controls or owner-private context. Filtered
 views name the selected account and offer **Show all accounts**. Research locks
 account changes until the run finishes or is cancelled, including when using
 browser history. Page and working-account links survive reload, Back and Forward.
+Signing in resumes the requested destination instead of resetting it to
+Overview. Workspace admission and any required password change still run first.
 
 Guided setup lives on Overview and can be dismissed or reopened from
 **Settings > Navigation, shortcuts and setup**. Demo workspace entry is on

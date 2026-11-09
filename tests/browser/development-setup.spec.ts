@@ -35,7 +35,9 @@ test('initial development login requires a password change and remembers graduat
     await page.getByLabel('Email or admin',{exact:true}).fill('admin');
     await page.getByLabel('Password',{exact:true}).fill('Synthetic-development-password-42!');
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
-    await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Settings',exact:true})).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('view')).toBe('settings');
+    await expect(enabled).toBeChecked();
     await expect(required).toHaveCount(0);
     await page.getByRole('button',{name:'Sign out',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Sign in to your workspace',exact:true})).toBeVisible();
