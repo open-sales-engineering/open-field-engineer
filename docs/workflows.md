@@ -39,6 +39,9 @@ On phones, **Open navigation** opens a modal drawer. Escape or its close button
 returns focus to the trigger; choosing a destination closes it and focuses the
 page title. Workspace switching and Sign out remain available inside the drawer.
 
+The page-header **Settings for this feature** control opens and focuses the
+relevant settings section, below the sticky header.
+
 **Working account** appears only on pages that use that context: Overview,
 Chat, Accounts, Pipeline, Engagements, Demos, Tickets, Next steps and Drafts.
 Other pages use their own scope controls or owner-private context. Filtered

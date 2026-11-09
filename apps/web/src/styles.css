@@ -87,7 +87,7 @@ a { color: var(--teal); text-underline-offset: 3px; }
 .notification-badge { position: absolute; top: -2px; right: -2px; min-width: 18px; border-radius: 9px; padding: 0 4px; background: var(--action); color: var(--on-action); font-size: 12px; line-height: 18px; }
 .running-indicator { display: inline-flex; align-items: center; gap: 6px; padding: 7px; border: 0; border-radius: 6px; color: var(--teal-dark); background: var(--teal-wash); font-size: 12px; white-space: nowrap; min-height: 36px; }
 .navigation-trigger { display: none !important; }
-main { padding: 24px 24px 48px; min-width: 0; width: 100%; max-width: 1680px; margin-inline: auto; }
+main { padding: 24px 24px 112px; min-width: 0; width: 100%; max-width: 1680px; margin-inline: auto; }
 .demo-workspace-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 16px 18px; margin-bottom: 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .demo-workspace-bar > svg { flex: 0 0 auto; color: var(--teal); }
 .demo-workspace-copy { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
@@ -488,7 +488,7 @@ input[type=checkbox] { width: 16px; height: 16px; flex: 0 0 16px; accent-color: 
   .working-context:has(.scope-lock) { flex-wrap: wrap; }
   .working-context:has(.scope-lock) > label { flex: 1; }
   .running-indicator { min-width: 36px; }
-  main { padding: 16px 16px 36px; }
+  main { padding: 16px 16px 112px; }
   .accounts-empty { margin: 0; }
   .accounts-empty-body { padding: 28px 18px 24px; }
   .accounts-empty-body h2 { font-size: 22px; }

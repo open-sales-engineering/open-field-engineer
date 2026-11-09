@@ -187,6 +187,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
     url.searchParams.set('view',page);
     if(accountId)url.searchParams.set('account',accountId);else url.searchParams.delete('account');
     if(page==='demos'&&demoCallId)url.searchParams.set('call',demoCallId);else url.searchParams.delete('call');
+    if(page!=='settings'&&url.hash.startsWith('#settings-'))url.hash='';
     if(url.href!==location.href){
       const path=`${url.pathname}${url.search}${url.hash}`;
       if(routeAction.current==='replace')history.replaceState(null,'',path);else history.pushState(null,'',path);
@@ -445,6 +446,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
     const destination=section??(page==='engagements'?'settings-company':['accounts','pipeline','demos','tickets'].includes(page)?'settings-catalog':['career','rfi','memory','assistant','followups','feedback','cfp'].includes(page)?'settings-ai':['week','runs','vault','reminders'].includes(page)?'settings-operations':page==='releases'?'settings-connectors':'settings-personal');
     const url=new URL(location.href);url.searchParams.set('view','settings');url.searchParams.delete('call');url.hash=destination;
     history.pushState(null,'',`${url.pathname}${url.search}${url.hash}`);setPage('settings');
+    const target=document.getElementById(destination);target?.focus({preventScroll:true});target?.scrollIntoView({block:'start'});
   }
   const demoControls=(compact=false)=><DemoWorkspaceControls state={state} hasDemo={session.workspaces.some(workspace=>Boolean(workspace.demo))} disabled={Boolean(active)} onOpened={demoOpened} compact={compact}/>;
 

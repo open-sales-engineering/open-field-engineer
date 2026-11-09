@@ -115,6 +115,10 @@ test('uses a keyboard-safe mobile drawer and a focused account flow without losi
   await expect(page.getByRole('heading',{name:'Synthetic mobile account',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Synthetic mobile account',exact:true})).toBeFocused();
   await page.screenshot({path:'test-results/accounts-mobile-overhaul.png',animations:'disabled'});
+  const lastAction=page.getByRole('button',{name:'0 Drafts',exact:true});await lastAction.focus();
+  const actionBounds=await lastAction.boundingBox(),noticeBounds=await page.locator('.notice').boundingBox();
+  expect(actionBounds).not.toBeNull();expect(noticeBounds).not.toBeNull();
+  expect(actionBounds!.y+actionBounds!.height).toBeLessThanOrEqual(noticeBounds!.y);
   const account=await page.getByRole('combobox',{name:'Working account',exact:true}).inputValue();
   await page.getByRole('button',{name:'All accounts',exact:true}).click();
   await expect(page.getByRole('button',{name:/Synthetic mobile account/})).toBeVisible();
@@ -168,4 +172,16 @@ test('makes the empty account workspace explicitly read-only for a viewer',async
   await expect(page.getByRole('button',{name:'Import customers from CSV',exact:true})).toBeDisabled();
   await page.getByRole('button',{name:'Import / export',exact:true}).click();
   await expect(page.getByRole('button',{name:'Export customer CSV',exact:true})).toBeEnabled();
+});
+
+test('opens feature settings at the requested section before and after the lazy view is cached',async({page,backend})=>{
+  await signIn(page,backend.origin,backend.ownerPassword);
+  for(let visit=0;visit<2;visit++){
+    await navigate(page,'Accounts');
+    await page.getByRole('button',{name:'Settings for this feature',exact:true}).click();
+    const section=page.locator('#settings-catalog');
+    await expect(section).toBeFocused();await expect(section).toBeInViewport();
+    expect(await section.evaluate(element=>element.getBoundingClientRect().top)).toBeGreaterThanOrEqual(80);
+    expect(new URL(page.url()).hash).toBe('#settings-catalog');
+  }
 });
