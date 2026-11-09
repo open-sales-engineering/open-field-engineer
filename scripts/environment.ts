@@ -4,6 +4,7 @@ import {resolve,relative,sep} from 'node:path';
 import {parseEnv} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
+import {createRequire} from 'node:module';
 
 export type Environment='development'|'production';
 export const environmentProfiles={
@@ -128,6 +129,13 @@ export async function loadEnvironment(environment:CommandEnvironment,directory=p
   return{...inheritedEnvironment(inherited),...values,NODE_ENV:environment};
 }
 const administrativeKeys=['MIGRATION_DATABASE_URL','OFE_RUNTIME_DB_PASSWORD','OFE_DATABASE_PASSWORD','OFE_PROTECTED_INSTALLATION_ID','OFE_STORAGE_SIGNER_SHA256'];
+export async function prepareClientTestRuntime(resolveBinary:()=>unknown=()=>createRequire(import.meta.url)('electron')){
+  const executable=resolveBinary();
+  if(typeof executable!=='string')throw new Error('The locked Electron dependency did not return its native executable.');
+  const info=await lstat(executable);
+  if(!info.isFile()||info.isSymbolicLink()||info.size<64)throw new Error('The locked Electron runtime is incomplete. Restore its dependency before launching isolated desktop tests.');
+  return executable;
+}
 export function runtimeEnvironment(values:NodeJS.ProcessEnv){
   const environment={...values};
   for(const key of administrativeKeys)delete environment[key];
@@ -177,6 +185,7 @@ async function main(){
     return;
   }
   const command=await environmentCommand(environment,action,process.argv.slice(4));
+  if(mode==='test'&&['desktop-test','client-test'].includes(action))await prepareClientTestRuntime();
   const child=spawn(command.command,command.args,{stdio:'inherit',env:command.environment});
   for(const signal of['SIGINT','SIGTERM']as const)process.once(signal,()=>{if(child.exitCode===null&&!child.killed)child.kill(signal);});
   child.once('error',()=>{console.error('[OFE_ENVIRONMENT_LAUNCH] The selected environment command could not start. Check its dependencies and configuration.');process.exitCode=1;});

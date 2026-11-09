@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import { parseCookie } from 'cookie';
 import { randomUUID, createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import { z } from 'zod';
 import {
   connectorSaveSchema, idSchema, mutationSchema, providerSaveSchema, mcpPresets,
@@ -72,6 +73,12 @@ import {OfflineSnapshotService} from './offline.js';
 import {ProtectedStorage} from './protected-storage.js';
 import {OperationalLog,OperationalLogError,withOperationalContext,type OperationalContext} from '../../../packages/platform/src/operational-log.js';
 
+export function webClientRouter(directory:string){
+  const router=express.Router();
+  router.use(express.static(directory,{index:false,maxAge:0}));
+  router.get('/{*path}',(_request,response)=>{response.sendFile('index.html',{root:directory});});
+  return router;
+}
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
   const logs=new OperationalLog(config.logDirectory,'server',config.logOptions);
   const secrets = new SecretBox(config.OFE_MASTER_KEY);
@@ -730,10 +737,9 @@ export async function createApplication(config: ServerConfig, database = new Dat
   });
 
   app.use('/api', (_request, _response, next) => next(new OperationError('OFE_NOT_FOUND', 'API endpoint not found.', 404)));
-  const webDirectory = new URL('../../web/dist/', import.meta.url);
+  const webDirectory = fileURLToPath(new URL('../../web/dist/', import.meta.url));
   if (existsSync(webDirectory)) {
-    app.use(express.static(webDirectory.pathname, { index: false, maxAge: 0 }));
-    app.get('/{*path}', (_request, response) => { response.sendFile(new URL('index.html', webDirectory).pathname); });
+    app.use(webClientRouter(webDirectory));
   }
   app.use((error: unknown, request: Request, response: Response, next: express.NextFunction) => {
     const parser=z.object({type:z.string()}).safeParse(error);

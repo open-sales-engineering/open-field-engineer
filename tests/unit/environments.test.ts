@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {parseEnv} from 'node:util';
-import {generateEnvironment,assertEnvironmentSeparation,environmentCommand,environmentProfiles,loadEnvironment,readEnvironmentFile} from '../../scripts/environment';
+import {generateEnvironment,assertEnvironmentSeparation,environmentCommand,environmentProfiles,loadEnvironment,readEnvironmentFile,prepareClientTestRuntime} from '../../scripts/environment';
 import {readConfig} from '../../apps/server/src/config';
 
 describe('separate development and production profiles',()=>{
@@ -119,5 +119,13 @@ describe('separate development and production profiles',()=>{
     await generateEnvironment('development',{directory});
     const production=await generateEnvironment('production',{directory});
     await expect(loadEnvironment('test',directory,{...production,CI:'true'})).rejects.toThrow(/development/i);
+  });
+  it('finishes lazy runtime materialization before any desktop worker starts',async()=>{
+    directory=await mkdtemp(join(tmpdir(),'ofe-cold-electron-'));const executable=join(directory,'synthetic-electron');
+    let restored=false;
+    await expect(prepareClientTestRuntime(()=>{restored=true;return executable;})).rejects.toMatchObject({code:'ENOENT'});
+    expect(restored).toBe(true);
+    await writeFile(executable,Buffer.alloc(64));expect(await prepareClientTestRuntime(()=>executable)).toBe(executable);
+    await writeFile(executable,Buffer.alloc(1));await expect(prepareClientTestRuntime(()=>executable)).rejects.toThrow(/incomplete/);
   });
 });

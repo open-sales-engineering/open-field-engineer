@@ -61,8 +61,11 @@ render without background throttling, so they cannot steal focus or receive
 physical keystrokes while the user works. The normal client stays visible;
 automation mode refuses to start without an explicit isolated profile.
 
-The combined command uses two workers and no automatic test retries. Development
-Electron tests use Playwright's default startup loader; an explicit executable
+The combined command uses two workers and no automatic test retries. The
+isolated desktop/client test launchers first materialize the locked Electron package's lazy native
+runtime once, before Playwright starts workers or its inspector handshake.
+This restores dependency bytes only and does not open a window.
+Development Electron tests use Playwright's default startup loader; an explicit executable
 path is reserved for packaged artifacts. After packaging, set
 `OFE_TEST_PACKAGED_CLIENT` to the artifact executable and run `test:desktop`
 against a disposable server/profile. Packaged smoke testing launches that

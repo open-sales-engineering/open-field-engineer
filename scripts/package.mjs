@@ -96,7 +96,7 @@ try{
   const manifest={format:'open-field-engineer-package',schemaVersion:1,state:'complete',id:runId,kind,build,source,application,executable,signing,artifacts:records,custom:updateTargetSchema.parse({appVersion:build.version,channel:'policy'in release?release.policy.channel:'preview',platform,arch,appId:'org.opensalesengineering.fieldengineer',archive:layout})};
   const manifestPath=join(output,'manifest.json');await writeFile(manifestPath,JSON.stringify(manifest,null,2)+'\n',{flag:'wx',mode:0o600});
   await writeFile(attempt,JSON.stringify({format:'open-field-engineer-package-attempt',schemaVersion:1,id:runId,state:'complete',manifest:manifestPath})+'\n',{mode:0o600});
-  console.log(`Packaged ${build.version} ${platform}/${arch}: ${signing.osSigned?'publisher signed':'unsigned development/native TUF-only as applicable'}${signing.notarized?', notarized':''}. No app was installed or opened.`);
+  console.log(`Packaged ${build.version} ${platform}/${arch}: OS publisher signature=${signing.osSigned}; notarized=${signing.notarized}; bundled independent TUF bootstrap=${signing.tufBootstrap}. No app was installed or opened.`);
   if(numericVersion!==build.version)console.log(`OS numeric version ${numericVersion}; full application SemVer ${build.version} remains in the packed manifest, artifact names and authenticated update metadata.`);
   for(const record of records)console.log(`${record.name}: ${record.bytes} bytes, SHA-256 ${record.sha256}`);
   console.log(`OFE_PACKAGE_MANIFEST=${manifestPath}`);
