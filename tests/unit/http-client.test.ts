@@ -60,4 +60,13 @@ describe('HTTP client authentication and context fencing',()=>{
     await expect(pending).resolves.toMatchObject({ok:false,error:{code:'OFE_CONTEXT_CHANGED'}});
     expect(expired).not.toHaveBeenCalled();
   });
+  it('can authenticate a workspace-less invitation request without replacing the saved workspace choice',async()=>{
+    const authenticated={...session(),workspaces:[]},client=new HttpClient();
+    const http=vi.fn<typeof fetch>().mockResolvedValue(Response.json({ok:true,value:'Synthetic invitation result'}));vi.stubGlobal('fetch',http);
+    client.configure(authenticated);
+    await expect(client.request('/auth/invitations/join',z.string(),'POST',{token:'synthetic-invitation-token'})).resolves.toMatchObject({ok:true});
+    const headers=new Headers(http.mock.calls[0]?.[1]?.headers);
+    expect(headers.get('X-OFE-CSRF')).toBe(authenticated.csrfToken);expect(headers.has('X-OFE-Workspace')).toBe(false);
+    expect(localStorage.setItem).not.toHaveBeenCalled();
+  });
 });

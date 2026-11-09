@@ -82,6 +82,16 @@ while a workspace opens, not just production bundles. Anonymous probes must
 reach sign-in without expiring an absent session; account, workspace and session
 changes must still reject stale responses.
 
+Invitation browser coverage exercises signed-out and signed-in existing
+accounts, wrong-account recovery, single-use failures, accounts without current
+memberships, required password changes and unchanged account creation. SSO tests
+verify registered-account acceptance and role preservation with synthetic
+issuer/state/PKCE fixtures. Authentication fixtures remain separate from demo
+workspaces; never seed shared accounts or real invitation links into demo data.
+The invitation teardown also covers late asynchronous HTTP admission during
+shutdown: it must return a correlated, uncached 503 instead of starting another
+event stream or attempting diagnostics after the runtime log writer closes.
+
 The HTML entry links the global stylesheet directly. This lets development
 styles load from the same origin under the existing strict Content Security
 Policy, rather than relying on Vite's inline CSS injection. Do not add

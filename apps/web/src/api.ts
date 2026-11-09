@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type {
   AppState, AuthSession, FieldClient, JobSummary, PasswordChangeInput, Result, RunEvent, RunRequest,
 } from '@ofe/contracts';
-import { appErrorSchema, appStateSchema, authSessionSchema, demoWorkspaceResultSchema, discoveredToolSchema, jobSummarySchema, runEventSchema } from '@ofe/contracts/runtime';
+import { appErrorSchema, appStateSchema, authSessionSchema, invitationJoinResultSchema, demoWorkspaceResultSchema, discoveredToolSchema, jobSummarySchema, runEventSchema } from '@ofe/contracts/runtime';
 import {forgetNativeSession} from './desktop';
 
 export class HttpClient implements FieldClient {
@@ -13,19 +13,19 @@ export class HttpClient implements FieldClient {
   private lastEvent = '0';
   private generation=0;
 
-  configure(session: AuthSession, workspaceId: string) {
+  configure(session: AuthSession, workspaceId = '') {
     const previousDemo=this.session?.workspaces.find(workspace=>workspace.id===this.workspaceId)?.demo;
     const nextDemo=session.workspaces.find(workspace=>workspace.id===workspaceId)?.demo;
     const changed = this.workspaceId !== workspaceId || this.session?.user.id !== session.user.id || this.session?.csrfToken!==session.csrfToken || previousDemo?.generation!==nextDemo?.generation;
     this.session = session;
     this.workspaceId = workspaceId;
     if (changed) {
-      forgetNativeSession({userId:session.user.id,workspaceId});
+      forgetNativeSession(workspaceId?{userId:session.user.id,workspaceId}:undefined);
       this.generation++;
       this.events?.close();
       this.events = undefined;
       this.lastEvent = '0';
-      localStorage.setItem('ofe.workspaceId', workspaceId);
+      if(workspaceId)localStorage.setItem('ofe.workspaceId', workspaceId);
       this.connectEvents();
     }
   }
@@ -78,7 +78,7 @@ export class HttpClient implements FieldClient {
   logout() { return this.request('/auth/logout', z.null(), 'POST'); }
   startSso(invitation?: string, link = false) { return this.request('/auth/oidc/authorizations', z.object({ url: z.url() }), 'POST', { invitation, link }); }
   invite(email: string, role: string) { return this.request('/invitations', z.object({ url: z.url(), expiresAt: z.iso.datetime() }), 'POST', { email, role }); }
-  joinInvitation(token: string) { return this.request('/auth/invitations/join', authSessionSchema, 'POST', { token }); }
+  joinInvitation(token: string) { return this.request('/auth/invitations/join', invitationJoinResultSchema, 'POST', { token }); }
   createDemoWorkspace(){return this.request('/demo-workspaces',demoWorkspaceResultSchema,'POST');}
   resetDemoWorkspace(id:string,expectedGeneration:number){return this.request(`/demo-workspaces/${id}/resets`,demoWorkspaceResultSchema,'POST',{expectedGeneration,confirm:true});}
 

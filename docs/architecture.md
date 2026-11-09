@@ -86,6 +86,15 @@ idle expiry. Mutations check Origin, JSON content type and a session-bound
 HMAC CSRF token. OIDC has issuer/signature verification, state, nonce, PKCE,
 invitation admission and explicit linking to existing accounts.
 
+Invitation UI owns a transient page-memory intent shared across registration,
+existing-account sign-in, account switching and any mandatory password change.
+It scrubs the token while preserving other route hints and uses no browser token
+storage. Auth-only HTTP configuration supplies CSRF without granting native
+workspace scope. Acceptance returns an authoritative joined-workspace ID whose
+membership is validated by the response contract. Existing SSO invitation joins
+reuse the same email-bound, single-use transaction; redirects carry only a
+non-secret workspace hint that the client checks against current membership.
+
 Fresh loopback development installs can use a well-known initial administrator
 login. Its persisted password-change restriction is checked before authenticated
 business routes, workspace principals and native authority. Only session setup,

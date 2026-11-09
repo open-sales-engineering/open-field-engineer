@@ -415,6 +415,7 @@ export interface AuthSession {
   workspaces: WorkspaceMembership[];
   csrfToken: string;
 }
+export interface InvitationJoinResult extends AuthSession{joinedWorkspaceId:string}
 export const loginSchema = z.object({
   email: z.union([z.email().max(254),z.literal('admin')]),
   password: z.string().min(1).max(1024),

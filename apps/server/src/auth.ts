@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { acceptInviteSchema, inviteSchema, loginSchema, passwordChangeSchema, roleSchema, type AuthSession, type UserSummary } from '@ofe/contracts';
+import { acceptInviteSchema, inviteSchema, loginSchema, passwordChangeSchema, roleSchema, type AuthSession, type InvitationJoinResult, type UserSummary } from '@ofe/contracts';
 import type { PoolClient } from 'pg';
 import { Database, demoWorkspaceInfo, requireAdmin, type Principal } from './database.js';
 import { constantEqual, hashPassword, opaqueToken, SecretBox, tokenHash, verifyPassword } from './cryptography.js';
@@ -208,19 +208,20 @@ export class AuthService {
     finally { client.release(); }
   }
 
-  async joinInvitation(session: AuthenticatedSession, token: string): Promise<AuthSession> {
-    const client = await this.database.pool.connect();
+  async joinInvitation(session: AuthenticatedSession, token: string,connection?:PoolClient): Promise<InvitationJoinResult> {
+    this.requirePasswordReady(session);
+    const client = connection??await this.database.pool.connect();
     try {
-      await client.query('BEGIN');
+      if(!connection)await client.query('BEGIN');
       const result = await client.query('SELECT * FROM invitations WHERE token_hash=$1 AND email=$2 AND expires_at>now() AND consumed_at IS NULL FOR UPDATE', [tokenHash(token), session.user.email]);
       if (!result.rowCount) throw new OperationError('OFE_INVITATION', 'The invitation is invalid for this account or has expired.');
       const invitation = z.object({ id: z.uuid(), workspace_id: z.uuid(), role: roleSchema }).parse(result.rows[0]);
       await client.query('INSERT INTO memberships(workspace_id,user_id,role) VALUES($1,$2,$3) ON CONFLICT(workspace_id,user_id) DO NOTHING', [invitation.workspace_id, session.user.id, invitation.role]);
       await client.query('UPDATE invitations SET consumed_at=now() WHERE id=$1', [invitation.id]);
       const data = await this.sessionData(session, client);
-      await client.query('COMMIT');
-      return data;
-    } catch (error) { await client.query('ROLLBACK'); throw error; }
-    finally { client.release(); }
+      if(!connection)await client.query('COMMIT');
+      return {...data,joinedWorkspaceId:invitation.workspace_id};
+    } catch (error) { if(!connection)await client.query('ROLLBACK'); throw error; }
+    finally { if(!connection)client.release(); }
   }
 }

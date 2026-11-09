@@ -86,7 +86,7 @@ export class OidcService {
         SELECT u.* FROM external_identities i JOIN users u ON u.id=i.user_id
         WHERE i.issuer=$1 AND i.subject=$2 AND u.is_active=true
       `, [issuer, identity.data.sub]);
-      let user;
+      let user,joinedWorkspaceId:string|undefined;
       if (existing.rowCount) {
         user = userSummary(existing.rows[0]);
         if (saved.linkUserId && saved.linkUserId !== user.id) throw new OperationError('OFE_SSO_LINK', 'This SSO identity is linked to another account.', 409);
@@ -106,11 +106,17 @@ export class OidcService {
         await client.query('INSERT INTO external_identities(issuer,subject,user_id) VALUES($1,$2,$3)', [issuer, identity.data.sub, user.id]);
         await client.query('INSERT INTO memberships(workspace_id,user_id,role) VALUES($1,$2,$3)', [invitation.workspace_id, user.id, invitation.role]);
         await client.query('UPDATE invitations SET consumed_at=now() WHERE id=$1', [invitation.id]);
+        joinedWorkspaceId=invitation.workspace_id;
       }
       if (currentSession) await client.query('DELETE FROM sessions WHERE id_hash=$1', [currentSession.hash]);
       const session = await this.auth.createSession(user, client);
+      if(saved.inviteToken&&!joinedWorkspaceId){
+        if(user.email!==email)throw new OperationError('OFE_SSO_INVITATION','The verified SSO email must match the invited account.',403);
+        const joined=await this.auth.joinInvitation({hash:tokenHash(session.token),user:session.session.user},saved.inviteToken,client);
+        session.session=joined;joinedWorkspaceId=joined.joinedWorkspaceId;
+      }
       await client.query('COMMIT');
-      return session;
+      return {...session,joinedWorkspaceId};
     } catch (error) { await client.query('ROLLBACK'); throw error; }
     finally { client.release(); }
   }

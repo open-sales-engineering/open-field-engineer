@@ -86,7 +86,24 @@ For fresh development, retain the generated profile to keep the `admin` alias;
 its bootstrap password is not the current password after a successful change.
 Restarting or rerunning configuration never resets an existing account.
 Owners/admins invite members by email with a single-use, 72-hour invitation.
-Existing users sign in before accepting another workspace invitation.
+Existing users open the invitation link and choose **Sign in with an existing
+account**, then confirm the signed-in email and choose **Accept invitation**.
+If already signed in, the confirmation appears directly. **Use a different
+account** signs out while retaining the pending invitation for that page;
+**Cancel invitation** leaves existing memberships unchanged. A required initial
+password change happens before accepting, including for accounts that currently
+have no workspace membership.
+
+Acceptance opens the invited workspace, even when the account belongs to other
+workspaces already. Email-bound, expired or reused links cannot grant access,
+and an existing membership's role is not silently replaced. New users can still
+choose **Create invited account**. Registered SSO users can choose **Accept
+invitation with SSO**; the invitation stays in server-owned OAuth state and is
+consumed only with a matching verified identity.
+
+Invitation tokens are removed from the URL, held only in page memory and never
+saved to browser storage. If you reload before accepting, reopen the original
+invitation link. Completed membership and workspace selection survive reload.
 
 For a populated fictional walkthrough, choose **Create demo workspace** after
 sign-in. It creates a separate owner-private, editable workspace with no copied

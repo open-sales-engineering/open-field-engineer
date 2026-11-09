@@ -104,9 +104,17 @@ export async function createApplication(config: ServerConfig, database = new Dat
   const inFlight=new Set<Promise<unknown>>();
   const closeStreams=new Set<()=>void>();
   const operationalScopes=new WeakMap<Request,OperationalContext>();
+  const refuseDraining=(response:Response)=>{
+    if(response.destroyed||response.writableEnded)return;
+    const requestId=String(response.getHeader('X-Request-Id')??randomUUID());
+    response.status(503).set({'Cache-Control':'no-store','X-Request-Id':requestId}).json({ok:false,error:{code:'OFE_SERVER_DRAINING',message:'The server is draining for trusted maintenance. Retry after it restarts.',requestId}});
+  };
   app.disable('x-powered-by');
   if (config.OFE_TRUST_PROXY === '1') app.set('trust proxy', 1);
-  app.use((_request,_response,next)=>{if(draining){next(new OperationError('OFE_SERVER_DRAINING','The server is draining for trusted maintenance. New work is refused.',503));return;}void database.assertAdmission().then(()=>next(),next);});
+  app.use((_request,response,next)=>{
+    if(draining){refuseDraining(response);return;}
+    void database.assertAdmission().then(()=>{if(draining)refuseDraining(response);else next();},error=>{if(draining)refuseDraining(response);else next(error);});
+  });
   app.use(helmet({
     contentSecurityPolicy: { directives: {
       defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'"],
@@ -247,7 +255,9 @@ export async function createApplication(config: ServerConfig, database = new Dat
     const result = await oidc.callback(new URL(request.originalUrl, config.publicOrigin), cookies(request)[oidcCookie], session);
     response.clearCookie(oidcCookie, cookieOptions);
     response.cookie(sessionCookie, result.token, { ...cookieOptions, maxAge: 7 * 86400_000 });
-    return response.redirect(303, `${config.publicOrigin}/`);
+    const destination=new URL('/',config.publicOrigin);
+    if(result.joinedWorkspaceId)destination.searchParams.set('workspace',result.joinedWorkspaceId);
+    return response.redirect(303,destination.toString());
   });
 
   route('get', '/api/v1/state', async (request, response) => {
@@ -707,6 +717,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   });
   route('get', '/api/v1/events', async (request, response) => {
     const repo = await repository(request);
+    if(draining||response.destroyed||response.writableEnded){refuseDraining(response);return;}
     let lastId = z.coerce.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).parse(request.get('last-event-id') ?? request.query.after ?? 0);
     response.status(200).set({ 'Content-Type': 'text/event-stream', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     response.flushHeaders();

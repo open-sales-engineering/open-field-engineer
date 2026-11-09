@@ -53,4 +53,24 @@ describe('OpenID Connect sign-in and explicit identity linking',()=>{
     const blocked=await unwanted.request('/api/v1/auth/oidc/authorizations','POST',{});
     expect((await unwanted.request(identity.callback((await blocked.json()).value.url,'not-invited@example.test'))).status).toBe(403);
   });
+  it('joins a registered existing SSO account to its invitation without changing an existing role',async()=>{
+    const owner=new TestClient(server.origin);await owner.login();
+    const invitation=(await(await owner.request('/api/v1/invitations','POST',{email:'owner@example.test',role:'viewer'})).json()).value;
+    const browser=new TestClient(server.origin);
+    const start=await browser.request('/api/v1/auth/oidc/authorizations','POST',{invitation:new URL(invitation.url).searchParams.get('invite')});
+    const result=await browser.request(identity.callback((await start.json()).value.url));
+    expect(result.status).toBe(303);
+    expect(new URL(result.headers.get('location')!).searchParams.get('workspace')).toBe(owner.workspaceId);
+    const session=(await(await browser.request('/api/v1/auth/session')).json()).value;
+    expect(session.workspaces.find((row:{id:string})=>row.id===owner.workspaceId).role).toBe('owner');
+    expect((await browser.request('/api/v1/auth/invitations/join','POST',{token:new URL(invitation.url).searchParams.get('invite')},{'X-OFE-CSRF':session.csrfToken})).status).toBe(400);
+  });
+  it('does not consume an existing-account invitation when the registered SSO subject has a different verified email',async()=>{
+    const owner=new TestClient(server.origin);await owner.login();
+    const invitation=(await(await owner.request('/api/v1/invitations','POST',{email:'owner@example.test',role:'member'})).json()).value;
+    const token=new URL(invitation.url).searchParams.get('invite'),browser=new TestClient(server.origin);
+    const start=await browser.request('/api/v1/auth/oidc/authorizations','POST',{invitation:token});
+    expect((await browser.request(identity.callback((await start.json()).value.url,'different-verified@example.test','synthetic-subject:owner@example.test'))).status).toBe(403);
+    expect((await owner.request('/api/v1/auth/invitations/join','POST',{token})).status).toBe(200);
+  });
 });

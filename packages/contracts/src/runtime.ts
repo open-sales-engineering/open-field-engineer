@@ -14,6 +14,7 @@ export const authSessionSchema = z.object({
   workspaces: z.array(z.object({ id: z.uuid(), name: z.string(), role: roleSchema, demo:demoWorkspaceInfoSchema.optional() })),
   csrfToken: z.string(),
 });
+export const invitationJoinResultSchema=authSessionSchema.extend({joinedWorkspaceId:z.uuid()}).refine(value=>value.workspaces.some(workspace=>workspace.id===value.joinedWorkspaceId),'The joined workspace must belong to this session.');
 export const demoWorkspaceResultSchema=z.object({
   workspaceId:z.uuid(),demo:demoWorkspaceInfoSchema,session:authSessionSchema,
   warning:z.string().optional(),

@@ -6,6 +6,7 @@ import {jobSummarySchema} from '@ofe/contracts/runtime';
 import { client } from './api';
 import { Login } from './components/Login';
 import {InitialPasswordChange} from './components/InitialPasswordChange';
+import {WorkspaceInvitation} from './components/WorkspaceInvitation';
 import type {ActiveAssistantRun} from './components/Assistant';
 import { Modal } from './components/Modal';
 import type {RecordDraft} from './components/RecordEditor';
@@ -48,6 +49,11 @@ type Confirmation =
   | { kind: 'record'; entity: Entity; id: string; label: string }
   | { kind: 'provider' | 'connector'; id: string; label: string };
 interface Notice { message: string; error: boolean }
+function workspaceHint(){
+  const url=new URL(location.href),hint=url.searchParams.get('workspace')??localStorage.getItem('ofe.workspaceId');
+  if(url.searchParams.has('workspace')){url.searchParams.delete('workspace');history.replaceState(history.state,'',`${url.pathname}${url.search}${url.hash}`);}
+  return hint;
+}
 
 export function App() {
   const [initial, setInitial] = useState<AppState>();
@@ -55,7 +61,14 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [workspaceNotice,setWorkspaceNotice]=useState<Notice>();
+  const [invitation,setInvitation]=useState(()=>new URL(location.href).searchParams.get('invite')??undefined);
+  const [invitationSignIn,setInvitationSignIn]=useState(false);
   const sessionRequest=useRef(0);
+  useEffect(()=>{
+    if(invitation===undefined)return;
+    const url=new URL(location.href);url.searchParams.delete('invite');
+    history.replaceState(history.state,'',`${url.pathname}${url.search}${url.hash}`);
+  },[invitation]);
   useEffect(() => {
     let mounted=true;
     const request=++sessionRequest.current;
@@ -67,10 +80,13 @@ export function App() {
         setError(authenticated.error.message);
         setReady(true); return;
       }
-      const membership = authenticated.value.workspaces.find((item) => item.id === localStorage.getItem('ofe.workspaceId')) ?? authenticated.value.workspaces[0];
+      if(invitation!==undefined||authenticated.value.user.passwordChangeRequired){
+        client.configure(authenticated.value);setSession(authenticated.value);setInitial(undefined);setError('');setReady(true);return;
+      }
+      const selected=workspaceHint();
+      const membership = authenticated.value.workspaces.find((item) => item.id === selected) ?? authenticated.value.workspaces[0];
       if (!membership) { setError('This account has no workspace membership. Ask an administrator for an invitation.'); setReady(true); return; }
       client.configure(authenticated.value, membership.id);
-      if(authenticated.value.user.passwordChangeRequired){setSession(authenticated.value);setInitial(undefined);setError('');setReady(true);return;}
       const result = await client.load();
       if (!mounted||request!==sessionRequest.current) return;
       setSession(authenticated.value);
@@ -79,14 +95,17 @@ export function App() {
     });
     window.addEventListener('ofe:auth-required', expired);
     return () => { mounted=false;window.removeEventListener('ofe:auth-required', expired); };
-  }, []);
+  }, [invitation]);
   async function signedIn(value: AuthSession, workspaceId?: string,warning?:string) {
     const request=++sessionRequest.current;
-    const workspace = value.workspaces.find((item) => item.id === workspaceId) ?? value.workspaces[0];
+    if(invitation!==undefined||value.user.passwordChangeRequired){
+      client.configure(value);setInitial(undefined);setSession(value);setError('');setReady(true);return;
+    }
+    const selected=workspaceId??workspaceHint();
+    const workspace = value.workspaces.find((item) => item.id === selected) ?? value.workspaces[0];
     if (!workspace) { setError('This account has no workspace membership.'); return; }
     setInitial(undefined);setSession(value);
     client.configure(value, workspace.id);
-    if(value.user.passwordChangeRequired){setError('');return;}
     const result = await client.load();
     if(request!==sessionRequest.current)return;
     if (result.ok) { setSession(value); setInitial(result.value); setError('');setWorkspaceNotice(warning?{message:warning,error:true}:undefined); }
@@ -98,11 +117,24 @@ export function App() {
     if(request!==sessionRequest.current)return;
     if (!result.ok) { setError(result.error.message); return; }
     client.clear(); setInitial(undefined); setSession(undefined);
+    if(invitation!==undefined)setInvitationSignIn(true);
+  }
+  function invitationFinished(value?:AuthSession,workspaceId?:string){
+    sessionRequest.current++;
+    if(value){
+      const selected=workspaceId??workspaceHint(),membership=value.workspaces.find(workspace=>workspace.id===selected)??value.workspaces[0];
+      client.configure(value,membership?.id);setSession(value);
+    }else{client.clear();setSession(undefined);}
+    setInitial(undefined);setError('');setWorkspaceNotice(undefined);setReady(false);setInvitation(undefined);
+  }
+  function invitationSignedOut(){
+    sessionRequest.current++;client.clear();setInitial(undefined);setSession(undefined);setError('');setReady(true);setInvitationSignIn(true);
   }
   if (error) return <div className="startup-screen"><h1>Could not open the workspace</h1><p role="alert">{error}</p><button type="button" className="button" onClick={() => window.location.reload()}>Retry</button></div>;
   if (!ready) return <div className="startup-screen" role="status"><AppLogo/><p>Connecting to your server...</p></div>;
-  if (!session) return <Login onLogin={(value) => { void signedIn(value); }} />;
+  if (!session) return <Login onLogin={(value) => { void signedIn(value); }} invitation={invitation} preferSignIn={invitationSignIn} onInvitationAccepted={value=>invitationFinished(value,value.workspaces[0]?.id)} onCancelInvitation={()=>invitationFinished()}/>;
   if(session.user.passwordChangeRequired)return <InitialPasswordChange onChanged={signedIn} onSignOut={()=>{void signOut();}}/>;
+  if(invitation!==undefined)return <WorkspaceInvitation token={invitation} session={session} onAccepted={invitationFinished} onSignedOut={invitationSignedOut} onCanceled={invitationFinished}/>;
   if (!initial) return <div className="startup-screen" role="status">Opening the selected workspace...</div>;
   return <Workbench key={`${session.user.id}:${initial.workspaceId}:${initial.demo?.generation??0}`} api={client} initial={initial} session={session} initialNotice={workspaceNotice}
     signOut={() => { void signOut(); }} switchWorkspace={(id) => { void signedIn(session, id); }} demoOpened={signedIn} />;
