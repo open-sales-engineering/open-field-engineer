@@ -8,7 +8,7 @@ import {companyConfigurationStateSchema,emptyCompanyConfiguration} from './compa
 import {demoWorkspaceInfoSchema} from './demo.js';
 
 export const appErrorSchema = z.object({ code: z.string(), message: z.string(), requestId: z.string().optional() });
-export const userSummarySchema = z.object({ id: z.uuid(), email: z.email(), displayName: z.string(), isPlatformAdmin: z.boolean() });
+export const userSummarySchema = z.object({ id: z.uuid(), email: z.email(), displayName: z.string(), isPlatformAdmin: z.boolean(),passwordChangeRequired:z.boolean().default(false) });
 export const authSessionSchema = z.object({
   user: userSummarySchema,
   workspaces: z.array(z.object({ id: z.uuid(), name: z.string(), role: roleSchema, demo:demoWorkspaceInfoSchema.optional() })),

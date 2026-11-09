@@ -1,6 +1,7 @@
 import {beforeAll,afterAll,describe,expect,it} from 'vitest';
-import {testServer,TestClient} from '../support/server';
-import {uiPreferencesSchema} from '@ofe/contracts/domain';
+import {testServer,TestClient,testRepository} from '../support/server';
+import {uiPreferencesSchema,featureDefinitions} from '@ofe/contracts/domain';
+import {ExperienceService} from '../../apps/server/src/experience';
 
 describe('private UX preferences and durable notification groups',()=>{
   let server:Awaited<ReturnType<typeof testServer>>,owner:TestClient,peer:TestClient;
@@ -28,5 +29,30 @@ describe('private UX preferences and durable notification groups',()=>{
     const updated=(await(await owner.request('/api/v1/notifications','PATCH',{id:records[0].id,action:'dismiss'})).json()).value;
     expect(updated[0].dismissed).toBe(true);
     expect((await(await owner.request('/api/v1/notifications')).json()).value[0].count).toBe(2);
+  });
+  it('versions feature adoption privately and preserves it when older clients omit the new controls',async()=>{
+    const before=(await(await owner.request('/api/v1/experience')).json()).value;
+    const response=await owner.request('/api/v1/experience','PUT',{settings:{enableAllFeatures:true},expectedVersion:before.version});
+    expect(response.status).toBe(200);
+    const enabled=(await response.json()).value;
+    expect(enabled.settings.enableAllFeatures).toBe(true);
+    expect(enabled.settings.experimentalFeatures).toEqual([]);
+    expect((await(await peer.request('/api/v1/experience')).json()).value.settings.enableAllFeatures).toBe(false);
+    expect((await owner.request('/api/v1/experience','PUT',{settings:{enableAllFeatures:false},expectedVersion:before.version})).status).toBe(409);
+    const legacy={...enabled.settings};delete legacy.enableAllFeatures;delete legacy.experimentalFeatures;
+    const saved=await owner.request('/api/v1/experience','PUT',{settings:legacy,expectedVersion:enabled.version});
+    expect(saved.status).toBe(200);
+    expect((await saved.json()).value.settings.enableAllFeatures).toBe(true);
+  });
+  it('requires explicit experimental consent at a server feature entrypoint even with enable-all',async()=>{
+    const original=featureDefinitions.accounts;
+    featureDefinitions.accounts={maturity:'experimental',enabledByDefault:true};
+    try{
+      const service=new ExperienceService(await testRepository(server,owner));
+      await expect(service.requireFeature('accounts')).rejects.toMatchObject({code:'OFE_FEATURE_DISABLED'});
+      const current=(await(await owner.request('/api/v1/experience')).json()).value;
+      expect((await owner.request('/api/v1/experience','PUT',{settings:{experimentalFeatures:['accounts']},expectedVersion:current.version})).status).toBe(200);
+      await expect(service.requireFeature('accounts')).resolves.toBeUndefined();
+    }finally{featureDefinitions.accounts=original;}
   });
 });

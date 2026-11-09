@@ -132,16 +132,16 @@ export async function createApplication(config: ServerConfig, database = new Dat
   const oidcCookie = `${config.secureCookies?'__Host-':''}${cookiePrefix}_oidc`;
   const cookieOptions = { httpOnly: true, secure: config.secureCookies, sameSite: 'lax' as const, path: '/' };
   const cookies = (request: Request) => parseCookie(request.headers.cookie ?? '');
-  const authenticated = (request: Request) => auth.authenticate(cookies(request)[sessionCookie]);
+  const authenticated = (request: Request,allowPasswordChange=false) => auth.authenticate(cookies(request)[sessionCookie],allowPasswordChange);
   function verifyOrigin(request: Request) {
     const origin = request.get('origin');
     const allowed = [config.publicOrigin, ...(config.NODE_ENV === 'development' ? ['http://127.0.0.1:5173'] : [])];
     if (!origin || !allowed.includes(origin)) throw new OperationError('OFE_ORIGIN', 'This request did not originate from the configured app.', 403);
     if (!request.is('application/json')) throw new OperationError('OFE_CONTENT_TYPE', 'Use an application/json request.', 415);
   }
-  async function mutationSession(request: Request) {
+  async function mutationSession(request: Request,allowPasswordChange=false) {
     verifyOrigin(request);
-    const session = await authenticated(request);
+    const session = await authenticated(request,allowPasswordChange);
     auth.validateCsrf(session, request.get('x-ofe-csrf'));
     return session;
   }
@@ -188,8 +188,19 @@ export async function createApplication(config: ServerConfig, database = new Dat
     await database.pool.query('SELECT 1');
     return json(response, { status: 'ready' });
   });
-  route('get', '/api/v1/auth/options', async (_request, response) => json(response, { password: true, oidc: oidc.enabled }));
-  route('get', '/api/v1/auth/session', async (request, response) => json(response, await auth.sessionData(await authenticated(request))));
+  route('get', '/api/v1/auth/options', async (_request, response) => json(response, { password: true, oidc: oidc.enabled,...await auth.loginOptions() }));
+  route('get', '/api/v1/auth/session', async (request, response) => json(response, await auth.sessionData(await authenticated(request,true))));
+  route('post','/api/v1/auth/password/changes',async(request,response)=>{
+    const session=await mutationSession(request,true),workspaceId=request.get('x-ofe-workspace');
+    if(workspaceId){
+      const membership=(await auth.sessionData(session)).workspaces.find(workspace=>workspace.id===workspaceId);
+      if(!membership)throw new OperationError('OFE_NOT_FOUND','Workspace not found.',404);
+      if(membership.demo)throw new OperationError('OFE_DEMO_PRIVATE','Change account passwords outside the demo workspace.',403);
+    }
+    const result=await auth.changePassword(session,request.body,request.ip??'unknown');
+    response.cookie(sessionCookie,result.token,{...cookieOptions,maxAge:7*86400_000});
+    return json(response,result.session);
+  });
   route('post','/api/v1/demo-workspaces',async(request,response)=>{
     const result=await new DemoWorkspaceService(auth).create(await mutationSession(request),request.body);
     return json(response,result.value,result.created?201:200);
@@ -204,7 +215,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
     return json(response, result.session);
   });
   route('post', '/api/v1/auth/logout', async (request, response) => {
-    const session = await mutationSession(request);
+    const session = await mutationSession(request,true);
     await auth.logout(session);
     response.clearCookie(sessionCookie, cookieOptions);
     return json(response, null);

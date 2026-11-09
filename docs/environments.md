@@ -32,8 +32,11 @@ npm run dev
 ```
 
 Open `http://127.0.0.1:5173`. The dev server connects to `ofe_development`, not
-the production database. Read the development bootstrap login locally from
-`.env.development.local`.
+the production database. A fresh development profile/database starts with
+`admin` / `admin`, restricted to loopback and requiring a password change before
+workspace access. Existing profiles/accounts keep their original login; read
+their bootstrap configuration locally from `.env.development.local`. Production
+continues to require a strong bootstrap password.
 
 `npm run server:dev` runs only the development backend. After building,
 `npm run desktop:dev` connects a thin desktop client to the Vite origin using a

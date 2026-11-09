@@ -1,6 +1,6 @@
 import {z} from 'zod';
 
-export const demoDatasetVersion=1;
+export const demoDatasetVersion=2;
 export const demoWorkspaceInfoSchema=z.object({
   datasetVersion:z.number().int().positive(),
   generation:z.number().int().positive(),

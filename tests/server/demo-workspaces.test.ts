@@ -14,10 +14,12 @@ describe('isolated synthetic demo workspaces',()=>{
     const response=await client.request('/api/v1/demo-workspaces','POST');
     expect(response.status).toBe(201);
     const created=(await response.json()).value;
-    expect(created.session.workspaces.find((workspace:{id:string})=>workspace.id===created.workspaceId).demo).toMatchObject({generation:1,datasetVersion:1});
+    expect(created.session.workspaces.find((workspace:{id:string})=>workspace.id===created.workspaceId).demo).toMatchObject({generation:1,datasetVersion:2});
     client.workspaceId=created.workspaceId;
     const state=(await(await client.request('/api/v1/state')).json()).value;
-    expect(state.demo).toMatchObject({generation:1,datasetVersion:1});
+    expect(state.demo).toMatchObject({generation:1,datasetVersion:2});
+    expect(state.experience.settings.enableAllFeatures).toBe(true);
+    expect(state.experience.settings.experimentalFeatures).toEqual([]);
     expect(state.workspace.accounts.map((account:{name:string})=>account.name)).toEqual(expect.arrayContaining(['ACME Inc','German Sandals GmbH','Fantastic Cola Inc']));
     expect(state.workspace.engagements.length).toBeGreaterThanOrEqual(6);
     expect(state.workspace.opportunities.length).toBeGreaterThanOrEqual(6);
@@ -39,7 +41,7 @@ describe('isolated synthetic demo workspaces',()=>{
     const before=(await(await client.request('/api/v1/state')).json()).value;
     const response=await client.request(`/api/v1/demo-workspaces/${created.workspaceId}/resets`,'POST',{expectedGeneration:1,confirm:true});
     expect(response.status).toBe(200);
-    expect((await response.json()).value).toMatchObject({workspaceId:created.workspaceId,demo:{generation:2,datasetVersion:1}});
+    expect((await response.json()).value).toMatchObject({workspaceId:created.workspaceId,demo:{generation:2,datasetVersion:2}});
     const after=(await(await client.request('/api/v1/state')).json()).value;
     expect(after.workspace.revision).toBeGreaterThan(before.workspace.revision);
     expect(after.workspace.accounts).toHaveLength(7);

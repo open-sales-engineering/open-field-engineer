@@ -1,12 +1,15 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {z} from 'zod';
-import {uiPreferencesSchema,notificationInputSchema,notificationSchema} from '@ofe/contracts/domain';
+import {uiPreferencesSchema,notificationInputSchema,notificationSchema,isViewEnabled,type FeatureDefinition} from '@ofe/contracts/domain';
 import type {WorkspaceRepository} from './repository.js';
 import {OperationError} from './errors.js';
 import type {PoolClient} from 'pg';
 
 export class ExperienceService{
   constructor(readonly repository:WorkspaceRepository){}
+  async requireFeature(id:FeatureDefinition['id']){
+    if(!isViewEnabled(id,(await this.get()).settings))throw new OperationError('OFE_FEATURE_DISABLED','Enable this feature explicitly in personal settings before using it.',403);
+  }
   async get(){
     return this.repository.transaction(async client=>{
       const row=(await client.query('SELECT body,version FROM user_experiences WHERE workspace_id=$1 AND user_id=$2',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows[0];
@@ -14,12 +17,13 @@ export class ExperienceService{
     });
   }
   async save(input:unknown){
-    const data=z.object({settings:uiPreferencesSchema,expectedVersion:z.number().int().nonnegative()}).strict().parse(input);
+    const data=z.object({settings:z.record(z.string(),z.unknown()),expectedVersion:z.number().int().nonnegative()}).strict().parse(input);
     await this.repository.transaction(async client=>{
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`${this.repository.principal.workspaceId}:${this.repository.principal.user.id}:experience`]);
-      const row=(await client.query('SELECT version FROM user_experiences WHERE workspace_id=$1 AND user_id=$2',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows[0];
+      const row=(await client.query('SELECT body,version FROM user_experiences WHERE workspace_id=$1 AND user_id=$2',[this.repository.principal.workspaceId,this.repository.principal.user.id])).rows[0];
       if((row?.version??0)!==data.expectedVersion)throw new OperationError('OFE_PREFERENCES_STALE','Your preferences changed in another client. Reload before saving.',409);
-      await client.query('INSERT INTO user_experiences(workspace_id,user_id,body) VALUES($1,$2,$3) ON CONFLICT(workspace_id,user_id) DO UPDATE SET body=excluded.body,version=user_experiences.version+1',[this.repository.principal.workspaceId,this.repository.principal.user.id,data.settings]);
+      const settings=uiPreferencesSchema.parse({...uiPreferencesSchema.parse(row?.body??{}),...data.settings});
+      await client.query('INSERT INTO user_experiences(workspace_id,user_id,body) VALUES($1,$2,$3) ON CONFLICT(workspace_id,user_id) DO UPDATE SET body=excluded.body,version=user_experiences.version+1',[this.repository.principal.workspaceId,this.repository.principal.user.id,settings]);
     });
     return this.get();
   }

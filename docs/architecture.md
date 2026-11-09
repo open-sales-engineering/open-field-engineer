@@ -86,6 +86,21 @@ idle expiry. Mutations check Origin, JSON content type and a session-bound
 HMAC CSRF token. OIDC has issuer/signature verification, state, nonce, PKCE,
 invitation admission and explicit linking to existing accounts.
 
+Fresh loopback development installs can use a well-known initial administrator
+login. Its persisted password-change restriction is checked before authenticated
+business routes, workspace principals and native authority. Only session setup,
+logout and the CSRF/current-password-verified change endpoint remain available.
+`POST /api/v1/auth/password/changes` accepts `currentPassword`, `newPassword` and
+`confirmPassword`, and returns the rotated authenticated session.
+Changing it transactionally updates the hash, clears the restriction, revokes
+older sessions and issues a new cookie/CSRF pair. Existing accounts and strong
+production bootstrap credentials are not rewritten.
+
+Feature adoption is an owner-private, revisioned preference. Explicit shared
+maturity metadata distinguishes graduated defaults from experimental consent.
+Enable-all never grants a role, credential, tool approval or live integration.
+See [feature adoption](feature-settings.md).
+
 Every repository transaction binds the authenticated user/workspace, rechecks
 active membership and refreshes the current role. Business tables use forced
 PostgreSQL row-level security. Shared customer/call/Vault/RFI/release/event data

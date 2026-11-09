@@ -6,6 +6,7 @@ import {AppLogo} from './AppLogo';
 export function Login({ onLogin }: { onLogin(session: AuthSession): void }) {
   const [invitation] = useState(() => new URLSearchParams(location.search).get('invite') ?? '');
   const [sso, setSso] = useState(false);
+  const [developmentLogin,setDevelopmentLogin]=useState(false),[initialPassword,setInitialPassword]=useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -13,7 +14,7 @@ export function Login({ onLogin }: { onLogin(session: AuthSession): void }) {
     let alive = true;
     void client.authOptions().then((result) => {
       if (!alive) return;
-      if (result.ok) setSso(result.value.oidc); else setError(result.error.message);
+      if (result.ok) {setSso(result.value.oidc);setDevelopmentLogin(result.value.developmentLogin);setInitialPassword(result.value.initialPasswordChangeRequired);} else setError(result.error.message);
     });
     return () => { alive = false; };
   }, [invitation]);
@@ -40,10 +41,11 @@ export function Login({ onLogin }: { onLogin(session: AuthSession): void }) {
       <div className="brand login-brand"><AppLogo decorative/><div><strong>Open Field Engineer</strong><span>Shared work. Private credentials.</span></div></div>
       <h1>{invitation ? 'Accept your invitation' : 'Sign in to your workspace'}</h1>
       <p className="help">Your server owns the database, integrations and long-running tasks. This client stores no provider keys.</p>
+      {initialPassword&&<p className="help" role="note">Initial development login: admin / admin. You must change the password before opening a workspace.</p>}
       <form className="form-stack" onSubmit={(event) => { void submit(event); }}>
         {error && <p className="form-error" role="alert">{error}</p>}
         {invitation ? <label>Your display name<input name="displayName" required maxLength={200} autoComplete="name" disabled={busy} /></label> :
-          <label>Email<input name="email" type="email" autoComplete="username" required disabled={busy} /></label>}
+          <label>{developmentLogin?'Email or admin':'Email'}<input name="email" type={developmentLogin?'text':'email'} autoComplete="username" required maxLength={254} disabled={busy} /></label>}
         <label>Password<input name="password" type="password" autoComplete={invitation ? 'new-password' : 'current-password'} required minLength={invitation ? 12 : 1} maxLength={1024} disabled={busy} /></label>
         <button className="button" type="submit" disabled={busy}>{busy ? 'Signing in...' : invitation ? 'Create invited account' : 'Sign in'}</button>
         {sso && <button className="button secondary" type="button" disabled={busy} onClick={() => { void loginSso(); }}>Continue with SSO</button>}

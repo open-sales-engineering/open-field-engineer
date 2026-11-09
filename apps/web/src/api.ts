@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type {
-  AppState, AuthSession, FieldClient, JobSummary, Result, RunEvent, RunRequest,
+  AppState, AuthSession, FieldClient, JobSummary, PasswordChangeInput, Result, RunEvent, RunRequest,
 } from '@ofe/contracts';
 import { appErrorSchema, appStateSchema, authSessionSchema, demoWorkspaceResultSchema, discoveredToolSchema, jobSummarySchema, runEventSchema } from '@ofe/contracts/runtime';
 import {forgetNativeSession} from './desktop';
@@ -71,7 +71,8 @@ export class HttpClient implements FieldClient {
     }
   }
   getSession() { return this.request('/auth/session', authSessionSchema); }
-  authOptions() { return this.request('/auth/options', z.object({ password: z.boolean(), oidc: z.boolean() })); }
+  authOptions() { return this.request('/auth/options', z.object({ password: z.boolean(), oidc: z.boolean(),developmentLogin:z.boolean().default(false),initialPasswordChangeRequired:z.boolean().default(false) })); }
+  changePassword(input:PasswordChangeInput){return this.request('/auth/password/changes',authSessionSchema,'POST',input);}
   login(email: string, password: string) { return this.request('/auth/login', authSessionSchema, 'POST', { email, password }); }
   acceptInvitation(token: string, displayName: string, password: string) { return this.request('/auth/invitations/accept', authSessionSchema, 'POST', { token, displayName, password }); }
   logout() { return this.request('/auth/logout', z.null(), 'POST'); }

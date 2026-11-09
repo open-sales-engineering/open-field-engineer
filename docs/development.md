@@ -144,8 +144,10 @@ new destinations, workflow definitions and new tables cannot be represented by
 an empty dataset or only a declared coverage label. Keep live execution and
 credential access unavailable in the demo.
 
-The prototype has one consolidated `001_initial.sql` baseline and one matching
-`.down.sql`, replacing the earlier 48-file history. Existing prototype databases
+The prototype has an immutable consolidated `001_initial.sql` baseline and its
+matching `.down.sql`, replacing the earlier 48-file history. The incremental
+`002_initial_password_change.sql` adds the first-login restriction without
+changing existing passwords or the baseline checksum. Older prototype databases
 are incompatible: do not modify their history or reset them before this PR is
 merged. Follow the [explicit post-merge reset](environments.md#prototype-baseline-reset).
 
@@ -156,10 +158,18 @@ Use `npm run db:migrate -- --down` only against a disposable or properly backed-
 installation. Rolling back the initial baseline removes the complete
 application schema and its data, not just one feature.
 
-Tests exercise the full initial schema, one-step rollback/reapply and refusal of
+The latest rollback removes only its incremental change. Password-restriction
+rollback refuses while an initial password change is outstanding. Rolling back
+the entire schema requires reversing each migration, not just the latest one.
+Tests exercise the full schema, incremental/full-chain rollback/reapply and refusal of
 incompatible or changed histories without data deletion. New source-backed
 records need tenant-safe foreign keys, including memory cleanup when their
 source is deleted. Do not disable RLS or weaken tests to make fixtures pass.
+
+Register feature maturity and defaults explicitly in the shared UI contract.
+Use the shared resolver and server-side `ExperienceService.requireFeature` for
+experimental entrypoints; hiding navigation alone is not enforcement.
+See [feature adoption rules](feature-settings.md#adding-or-graduating-a-feature).
 
 ## Provider/integration work
 

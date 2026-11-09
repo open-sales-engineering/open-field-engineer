@@ -1,24 +1,11 @@
-import {mkdtemp,rm} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join,resolve} from 'node:path';
-import {createServer,type ViteDevServer} from 'vite';
-import react from '@vitejs/plugin-react';
 import {test,expect} from './fixtures';
+import {testFrontend} from '../support/frontend';
 
 test('development Strict Mode reaches sign-in and returns there if the opening session expires',async({page,backend})=>{
   test.setTimeout(60_000);
-  const folder=await mkdtemp(join(tmpdir(),'ofe-session-startup-'));
-  let frontend:ViteDevServer|undefined;
+  const frontend=await testFrontend(backend.origin);
   try{
-    frontend=await createServer({
-      configFile:false,root:resolve('apps/web'),cacheDir:join(folder,'vite'),plugins:[react()],
-      define:{'process.env.NODE_ENV':JSON.stringify('development')},
-      server:{host:'127.0.0.1',port:0,strictPort:true,hmr:false,watch:null,proxy:{'/api':{target:backend.origin,headers:{Origin:backend.origin}}}},
-    });
-    await frontend.listen();
-    const address=frontend.httpServer?.address();
-    if(!address||typeof address==='string')throw new Error('The isolated development frontend did not bind.');
-    const origin=`http://127.0.0.1:${address.port}`;
+    const origin=frontend.origin;
     let probes=0;
     const styleViolations:string[]=[];
     page.on('console',message=>{if(message.type()==='error'&&/style/i.test(message.text())&&/Content Security Policy/i.test(message.text()))styleViolations.push(message.text());});
@@ -46,7 +33,6 @@ test('development Strict Mode reaches sign-in and returns there if the opening s
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     expect(styleViolations).toEqual([]);
   }finally{
-    await frontend?.close();
-    await rm(folder,{recursive:true,force:true});
+    await frontend.close();
   }
 });

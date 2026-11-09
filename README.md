@@ -30,11 +30,14 @@ npm run db:migrate
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`, read the generated bootstrap login **locally** from
-`.env.development.local`, then choose **Create demo workspace** for editable
-fictional data. Development never selects the production database/profile.
+Open `http://127.0.0.1:5173`. Fresh dev installs use `admin` / `admin` and require
+a password change before workspace access. Existing profiles/accounts keep their
+login. Choose **Create demo workspace** for editable fictional data.
+Development never selects the production database/profile.
 See [setup](docs/setup.md), [demo data](docs/demo-workspaces.md) and
 [troubleshooting](docs/troubleshooting.md).
+See [feature adoption settings](docs/feature-settings.md) for automatic graduated
+features and separate experimental opt-ins.
 Older prototype databases need the
 [explicit post-merge baseline reset](docs/environments.md#prototype-baseline-reset).
 
