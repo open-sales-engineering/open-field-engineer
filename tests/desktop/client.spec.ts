@@ -24,6 +24,20 @@ test('thin Electron shell connects to the same authenticated server as the brows
     }else{
       app=await _electron.launch({args:[...args,resolve('apps/desktop')],env});
       page=await app.firstWindow();
+      await app.evaluate(async({BrowserWindow},expected)=>{
+        const contents=BrowserWindow.getAllWindows()[0]?.webContents;
+        if(!contents)throw new Error('The isolated native window closed before startup.');
+        const ready=()=>contents.getURL()===`${expected}/`&&!contents.isLoadingMainFrame();
+        if(ready())return;
+        await new Promise<void>((resolve,reject)=>{
+          const finish=(error?:Error)=>{clearTimeout(timer);contents.off('did-finish-load',loaded);contents.off('did-fail-load',failed);contents.off('destroyed',closed);if(error)reject(error);else resolve();};
+          const loaded=()=>{const url=contents.getURL();if(!url||url==='about:blank')return;finish(url===`${expected}/`?undefined:new Error(`The native client loaded an unexpected initial document: ${url}`));};
+          const failed=(_event:Electron.Event,code:number)=>{if(code!==-3)finish(new Error(`Native initial navigation failed (${code}).`));};
+          const closed=()=>finish(new Error('The native client closed during initial navigation.'));
+          const timer=setTimeout(()=>finish(new Error('The native client did not finish its actual initial navigation.')),15_000);
+          contents.on('did-finish-load',loaded);contents.on('did-fail-load',failed);contents.once('destroyed',closed);if(ready())finish();
+        });
+      },backend.origin);
       expect(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().map(window=>({visible:window.isVisible(),focusable:window.isFocusable()})))).toEqual([{visible:false,focusable:false}]);
     }
     await page.getByLabel('Email',{exact:true}).fill('owner@example.test');
