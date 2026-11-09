@@ -45,6 +45,10 @@ Packaging inspects the actual native executable header, packed application
 identity/version and build source stamp. It creates a real ZIP, extracts it
 into an owned isolated directory, compares its complete tree and version, then
 cleans that validation copy. DMGs additionally pass `hdiutil verify`.
+Packager-owned Unix staging is permission-hardened before signing: group/other
+write and special permission bits are removed while executable/read bits remain.
+This keeps Linux vendor modes consistent with the safe extraction policy
+without weakening exact mode/tree checks or mutating a signed application.
 Production policy also enforces the pinned OS publisher/notarization checks.
 Full SemVer remains in the packed manifest, artifact names, runtime and TUF
 metadata. Independent OS numeric-version fields use the documented numeric core;

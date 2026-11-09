@@ -179,6 +179,10 @@ revisions and manual dispatch for an operator's later authorized validation.
 It provisions synthetic PostgreSQL, installs once, audits, runs checks/build
 once, verifies browser/desktop projects and packages the existing outputs.
 It does not use real service credentials.
+Native build/package validation runs before the expensive suites, so an archive
+failure cannot waste a complete database/browser run. Lint, strict types, the
+entire unit/PostgreSQL suite, client suite and final live-head gate all remain
+required; the same built outputs are reused rather than rebuilding.
 The verification runner is pinned to Ubuntu 24.04 rather than an automatically
 migrating `ubuntu-latest` image. Its 30-minute job ceiling covers the measured
 full PostgreSQL suite plus client/package checks on the private two-CPU runner;

@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {nativePackagePolicy} from './lib/native-package-policy.ts';
 import {readFreshBuild,captureBuildSource,buildInfoSchema,inspectNativeExecutable,nativeNumericVersion,withPackagingLease} from './lib/build-provenance.ts';
-import {createApplicationZip,recordPackageArtifact} from './lib/package-artifacts.ts';
+import {createApplicationZip,recordPackageArtifact,normalizePackagePermissions} from './lib/package-artifacts.ts';
 import {nativeArchiveLayout,updateTargetSchema} from '@ofe/contracts/domain';
 import {readApplicationVersion,readPackedApplicationJson,hashApplicationTree,extractApplicationArchive,discardExtractedApplication} from '../packages/platform/src/application-archive.ts';
 import {PlatformUpdateVerifier} from '../apps/desktop/src/update-platform.ts';
@@ -46,9 +46,11 @@ try{
     extraResource:[resolve('apps/desktop/dist/update-helper.cjs'),...(platform==='darwin'?[resolve('apps/desktop/assets/sunflower.icns')]:[])],
     ...(platform==='darwin'?{extendInfo:{CFBundleIconFile:'sunflower.icns',CFBundleShortVersionString:numericVersion,OFEAppVersion:build.version}}:{icon:resolve(`apps/desktop/assets/sunflower.${platform==='win32'?'ico':'png'}`)}),
     electronVersion,appVersion:build.version,buildVersion:platform==='win32'?`${numericVersion}.0`:numericVersion,asar:true,overwrite:false,prune:true,...(release.signed?release.signing:{}),
+    afterExtract:[async({buildPath})=>{await normalizePackagePermissions(buildPath);}],
     afterCopy:[async({buildPath})=>{
       await copyFile(resolve('LICENSE'),join(buildPath,'LICENSE'));
       if('policy'in release){const directory=join(buildPath,'assets','updates');await mkdir(directory,{recursive:true});await writeFile(join(directory,'policy.json'),JSON.stringify(release.policy));await writeFile(join(directory,'root.json'),release.rootBytes);}
+      await normalizePackagePermissions(buildPath);
     }],
     ignore:path=>path!==''&&(/^\/assets\/updates(?:\/|$)/.test(path)||!/^\/(?:dist(?:\/|$)|assets(?:\/|$)|node_modules(?:\/|$)|package\.json$|LICENSE$)/.test(path)),
   });

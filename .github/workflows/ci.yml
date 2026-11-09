@@ -71,8 +71,12 @@ jobs:
         run: npm audit --audit-level=low
       - name: Prepare isolated PostgreSQL runtime role
         run: npm run dev:config -- --from-environment && npm run db:migrate
-      - name: Lint, type check, test and build
-        run: npm run check
+      - name: Lint and type check
+        run: npm run lint && npm run typecheck
+      - name: Build once and validate the native package before expensive suites
+        run: npm run build && npm run package:built
+      - name: Unit and isolated PostgreSQL integration tests
+        run: npm test
       - name: Install desktop test libraries
         run: |
           npx playwright install --with-deps chromium
@@ -80,8 +84,6 @@ jobs:
           sudo apt-get install -y --no-install-recommends libgtk-3-0 libnss3 libasound2t64 xvfb
       - name: Verify isolated browser and desktop workflows
         run: xvfb-run -a npm run test:clients
-      - name: Package the built application
-        run: npm run package:built
       - name: Recheck live PR head before reporting current-revision success
         env:
           GH_TOKEN: ${{ github.token }}

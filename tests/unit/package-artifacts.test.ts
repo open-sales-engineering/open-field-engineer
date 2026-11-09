@@ -1,11 +1,11 @@
 import {afterEach,beforeEach,describe,expect,it} from 'vitest';
-import {mkdtemp,rm,writeFile,readFile} from 'node:fs/promises';
+import {mkdtemp,rm,writeFile,readFile,chmod,lstat} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {randomUUID} from 'node:crypto';
-import {createApplicationZip,recordPackageArtifact,classifyInstallerOwner} from '../../scripts/lib/package-artifacts';
+import {createApplicationZip,recordPackageArtifact,classifyInstallerOwner,normalizePackagePermissions} from '../../scripts/lib/package-artifacts';
 import {fixtureInstalledApplication} from '../support/application-archive';
-import {extractApplicationArchive,readApplicationVersion} from '../../packages/platform/src/application-archive';
+import {extractApplicationArchive,readApplicationVersion,hashApplicationTree} from '../../packages/platform/src/application-archive';
 import {nativeArchiveLayout} from '@ofe/contracts/domain';
 
 describe('owned native archives, provenance and conservative installer cleanup',()=>{
@@ -30,6 +30,15 @@ describe('owned native archives, provenance and conservative installer cleanup',
     const sidecar=await readFile(`${file}.provenance.json`,'utf8');
     await expect(recordPackageArtifact(file,{build,source,kind:'development',signing:{osSigned:false,notarized:false,tufBootstrap:false}})).rejects.toThrow();
     expect(await readFile(`${file}.provenance.json`,'utf8')).toBe(sidecar);
+  });
+  it.skipIf(process.platform==='win32')('hardens group-writable Linux vendor modes before signing so exact safe extraction preserves the tree',async()=>{
+    const installed=await fixtureInstalledApplication(base,'linux'),resources=join(installed.root,'resources'),executable=join(installed.root,installed.layout.executable);
+    await chmod(resources,0o775);await chmod(join(resources,'app.asar'),0o664);await chmod(executable,0o775);
+    await normalizePackagePermissions(installed.root);
+    expect((await lstat(resources)).mode&0o777).toBe(0o755);expect((await lstat(join(resources,'app.asar'))).mode&0o777).toBe(0o644);expect((await lstat(executable)).mode&0o777).toBe(0o755);
+    const file=join(base,'normalized-linux.zip');await createApplicationZip(installed.root,file,'linux');
+    const extracted=await extractApplicationArchive(file,base,nativeArchiveLayout('linux'));
+    expect((await hashApplicationTree(extracted.application)).sha256).toBe((await hashApplicationTree(installed.root)).sha256);
   });
   it.each([
     [{fresh:true,known:true,clean:true,inactive:true,ahead:0,sourceContained:true,exclusive:true},true],

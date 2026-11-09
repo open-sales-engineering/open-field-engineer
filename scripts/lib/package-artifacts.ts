@@ -1,6 +1,6 @@
 import {ZipFile} from 'yazl';
 import {pipeline} from 'node:stream/promises';
-import {open,lstat,readdir,readlink,unlink,link,realpath} from 'node:fs/promises';
+import {open,lstat,readdir,readlink,unlink,link,realpath,chmod} from 'node:fs/promises';
 import {join,resolve,dirname,basename} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -8,6 +8,19 @@ import {nativeArchiveLayout} from '@ofe/contracts/domain';
 import {hashApplicationTree,hashApplicationArchive,applicationArchiveLimits} from '../../packages/platform/src/application-archive.js';
 import {buildInfoSchema,type BuildInfo,captureBuildSource} from './build-provenance.ts';
 
+export async function normalizePackagePermissions(directory:string){
+  if(process.platform==='win32')return;
+  const root=await lstat(directory);if(root.isSymbolicLink()||!root.isDirectory())throw new Error('Permission normalization requires the packager-owned real staging root.');
+  let count=0;
+  async function visit(path:string){
+    const info=await lstat(path);
+    if(info.isSymbolicLink())return;
+    if(++count>applicationArchiveLimits.entries||info.uid!==process.getuid?.()||!info.isDirectory()&&(!info.isFile()||info.nlink!==1))throw new Error('Package staging contains an unsupported/unowned entry.');
+    await chmod(path,info.mode&0o755);
+    if(info.isDirectory())for(const name of await readdir(path))await visit(join(path,name));
+  }
+  await visit(directory);
+}
 export async function createApplicationZip(application:string,file:string,platform:'darwin'|'win32'|'linux'){
   const before=await hashApplicationTree(application),layout=nativeArchiveLayout(platform);
   const entries:{path:string;relative:string;mode:number;mtime:Date;kind:'file'|'directory'|'link';target?:string}[]=[];
