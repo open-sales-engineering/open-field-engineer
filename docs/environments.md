@@ -79,6 +79,12 @@ development database manager and does not read these checkout profiles.
 
 ## Existing installations
 
+The consolidated prototype baseline is **not an in-place upgrade** of the
+previous 48-migration history. Adopting configuration below preserves settings,
+but does not make an older schema compatible. See the
+[explicit post-merge reset](#prototype-baseline-reset). Do not reset a database
+while this PR is still under review.
+
 **No data is moved, renamed, deleted or copied by configuration generation.**
 Production's default database and conventional Compose volume/project names
 remain `ofe`, `ofe-postgres` and `open-field-engineer`.
@@ -103,6 +109,52 @@ and preserved, not silently overwritten.
 `npm run dev:config` always creates separate development configuration and never
 imports the legacy file. There is no automatic cloning of production customers,
 Career data, credentials, demo edits or files.
+
+## Prototype baseline reset
+
+The unused prototype now starts from one `001_initial.sql` migration and its
+matching complete rollback. It retains the full schema, RLS policies, functions,
+grants, company configuration and demo guards. Previous prototype histories have
+different checksums and are deliberately rejected for both migration and
+rollback; no automatic deletion, checksum rewrite or upgrade is attempted.
+
+**Only after this baseline PR is merged**, an operator may explicitly discard
+the old prototype database and initialize it again. Stop its application
+servers/workers first. Confirm the selected environment and exact database
+target, and preserve a coherent backup if anything needs keeping. Database
+recreation loses accounts, credentials, workspace/demo edits and job history;
+configuration generation by itself never does this.
+
+For the repository's **standard development Compose project only**, after that
+decision:
+
+```sh
+npm run dev:database
+docker compose --env-file .env.development.local \
+  -f compose.development.yaml -p open-field-engineer-development \
+  exec -T postgres psql -U ofe -d postgres --set ON_ERROR_STOP=1 \
+  --command 'DROP DATABASE ofe_development' \
+  --command 'CREATE DATABASE ofe_development OWNER ofe'
+npm run db:migrate
+npm run dev
+```
+
+`DROP DATABASE` refuses active connections; do not force-disconnect unknown
+clients. These commands do not remove a PostgreSQL volume or business-file
+volume and must not be copied against a production/custom database. Select the
+container runtime/context deliberately.
+
+A production or protected Linux installation requires its separately authorized
+operator process and exact target. Never give workspace HTTP/model tools reset
+authority. Keep encryption keys, retained files and backups consistent with the
+chosen reset plan; do not silently delete them. Archives from the earlier
+prototype retain their old schema identity and cannot bypass the operator's
+exact-schema restore checks.
+
+After recreation, bootstrap login creates a new installation and **Create demo
+workspace** generates fresh fictional examples. The previous database cannot be
+recovered merely by running the baseline's down migration. Future schema changes
+after this reset use new numbered migrations; applied checksums remain immutable.
 
 ## Safety checks
 

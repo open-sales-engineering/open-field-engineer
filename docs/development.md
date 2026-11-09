@@ -132,13 +132,20 @@ new destinations, workflow definitions and new tables cannot be represented by
 an empty dataset or only a declared coverage label. Keep live execution and
 credential access unavailable in the demo.
 
-Create a new numbered up migration and a matching `.down.sql`; do not edit an
-applied checksum. Preserve RLS and record ownership in every new table.
+The prototype has one consolidated `001_initial.sql` baseline and one matching
+`.down.sql`, replacing the earlier 48-file history. Existing prototype databases
+are incompatible: do not modify their history or reset them before this PR is
+merged. Follow the [explicit post-merge reset](environments.md#prototype-baseline-reset).
+
+Future changes use a new numbered up migration and matching `.down.sql`; do not
+edit an applied checksum. Preserve RLS and record ownership in every new table.
 The migration owner is privileged; the HTTP server role must remain restricted.
 Use `npm run db:migrate -- --down` only against a disposable or properly backed-up
-installation. Rollback may delete that module's data.
+installation. Rolling back the initial baseline removes the complete
+application schema and its data, not just one feature.
 
-Tests exercise the complete migration chain and reversal. New source-backed
+Tests exercise the full initial schema, one-step rollback/reapply and refusal of
+incompatible or changed histories without data deletion. New source-backed
 records need tenant-safe foreign keys, including memory cleanup when their
 source is deleted. Do not disable RLS or weaken tests to make fixtures pass.
 

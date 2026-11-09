@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/open-sales-engineering/open-field-engineer/security/policy
+    about: Do not include vulnerabilities, credentials, recovery keys or customer data in ordinary issues.

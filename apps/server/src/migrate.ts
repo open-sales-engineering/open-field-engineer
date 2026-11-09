@@ -4,6 +4,10 @@ import pg from 'pg';
 import { z } from 'zod';
 import { readConfig } from './config.js';
 
+export class MigrationHistoryError extends Error{
+  readonly code='OFE_MIGRATION_HISTORY';
+  constructor(){super('This database migration history/checksums are incompatible with this checkout. No application schema was changed. Older prototype databases require explicit recreation after the baseline PR is merged; see docs/environments.md#prototype-baseline-reset. Do not edit applied checksums or roll back the old schema with these files.');this.name='MigrationHistoryError';}
+}
 export async function migrate(connectionString: string, runtimePassword?: string, rollback = false,protection?:{installationId:string;fingerprint:string}): Promise<void> {
   const pool = new pg.Pool({ connectionString, max: 1, connectionTimeoutMillis: 5000 });
   let client:pg.PoolClient;
@@ -13,17 +17,23 @@ export async function migrate(connectionString: string, runtimePassword?: string
     if(!(await client.query('SELECT pg_try_advisory_lock(426117,9001) AS admitted')).rows[0]?.admitted)throw new Error('Stop this database application runtimes before trusted maintenance; their lifetime fences are still active.');
     const owner=await client.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user');
     if(!owner.rows[0]?.rolsuper&&!owner.rows[0]?.rolbypassrls)throw new Error('Use a trusted BYPASSRLS migration owner for the minimal background-worker routing functions. Never use that role for the HTTP server.');
+    await client.query('CREATE TABLE IF NOT EXISTS schema_migrations(version text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
+    const { createHash } = await import('node:crypto');
+    const directory = new URL('../migrations/', import.meta.url);
+    const files = (await readdir(directory)).filter((name) => /^\d+_.+\.sql$/.test(name) && !name.endsWith('.down.sql')).sort();
+    if(!files.length)throw new Error('The deployment is missing its versioned application schema. No empty migration success was substituted.');
+    const definitions=await Promise.all(files.map(async version=>{
+      const sql=await readFile(new URL(version,directory),'utf8');
+      return{version,sql,checksum:createHash('sha256').update(sql).digest('hex')};
+    }));
+    const appliedRows = await client.query('SELECT version, checksum FROM schema_migrations ORDER BY version');
+    const applied = z.array(z.object({ version: z.string(), checksum: z.string() })).parse(appliedRows.rows);
+    if(applied.some((migration,index)=>migration.version!==definitions[index]?.version||migration.checksum!==definitions[index]?.checksum))throw new MigrationHistoryError();
     if(runtimePassword){
       if(!/^[A-Za-z0-9_-]{32,}$/.test(runtimePassword))throw new Error('Runtime database passwords must be generated base64url/hex strings of at least 32 characters.');
       const role=await client.query("SELECT rolname FROM pg_roles WHERE rolname='ofe_app'");
       if(!role.rowCount)await client.query(`CREATE ROLE ofe_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '${runtimePassword}'`);
     }
-    await client.query('CREATE TABLE IF NOT EXISTS schema_migrations(version text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
-    const { createHash } = await import('node:crypto');
-    const directory = new URL('../migrations/', import.meta.url);
-    const files = (await readdir(directory)).filter((name) => /^\d+_.+\.sql$/.test(name) && !name.endsWith('.down.sql')).sort();
-    const appliedRows = await client.query('SELECT version, checksum FROM schema_migrations ORDER BY version');
-    const applied = z.array(z.object({ version: z.string(), checksum: z.string() })).parse(appliedRows.rows);
     if (rollback) {
       const last = applied.at(-1);
       if (!last) throw new Error('There is no migration to roll back.');
@@ -31,12 +41,9 @@ export async function migrate(connectionString: string, runtimePassword?: string
       await client.query('BEGIN');
       try { await client.query(sql); await client.query('DELETE FROM schema_migrations WHERE version=$1', [last.version]); await client.query('COMMIT'); }
       catch (error) { await client.query('ROLLBACK'); throw error; }
-    } else for (const file of files) {
-      const sql = await readFile(new URL(file, directory), 'utf8');
-      const checksum = createHash('sha256').update(sql).digest('hex');
+    } else for (const {version:file,sql,checksum} of definitions) {
       const existing = applied.find((item) => item.version === file);
       if (existing) {
-        if (existing.checksum !== checksum) throw new Error('An applied migration changed. Create a new migration instead.');
         continue;
       }
       await client.query('BEGIN');
@@ -71,8 +78,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     if(Boolean(config.OFE_PROTECTED_INSTALLATION_ID)!==Boolean(config.OFE_STORAGE_SIGNER_SHA256))throw new Error('Both protected installation identity fields are required.');
     await migrate(config.MIGRATION_DATABASE_URL ?? config.DATABASE_URL, config.OFE_RUNTIME_DB_PASSWORD, process.argv.includes('--down'),config.OFE_PROTECTED_INSTALLATION_ID&&config.OFE_STORAGE_SIGNER_SHA256?{installationId:config.OFE_PROTECTED_INSTALLATION_ID,fingerprint:config.OFE_STORAGE_SIGNER_SHA256}:undefined);
-  } catch {
-    console.error('[OFE_MIGRATION] Database migration failed. Verify the migration connection, runtime role and migration checksums.');
+  } catch(error) {
+    console.error(error instanceof MigrationHistoryError?`[${error.code}] ${error.message}`:'[OFE_MIGRATION] Database migration failed. Verify the migration connection, runtime role and migration checksums.');
     process.exitCode = 1;
   }
 }

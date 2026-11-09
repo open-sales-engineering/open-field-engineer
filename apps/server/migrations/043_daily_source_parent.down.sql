@@ -1,3 +1,0 @@
-DROP INDEX source_admission_parent;
-ALTER TABLE source_admission_batches DROP CONSTRAINT source_admission_daily_parent;
-ALTER TABLE source_admission_batches DROP COLUMN parent_job_id;

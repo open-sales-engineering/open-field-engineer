@@ -46,6 +46,8 @@ version-bump PR/merge policy; it is not permission to merge ordinary PRs.
 Use the existing PR template. Address feedback on the current revision, not an
 old CI run. Private CI uses strict readiness triggers and a
 [PR-aware manual path](docs/development.md#ci-and-publication-contract).
+Default review ownership is recorded in [CODEOWNERS](.github/CODEOWNERS);
+the file does not itself change branch protections or authorize merging.
 Do not toggle readiness or repository settings just to make checks pass.
 Use `--no-gpg-sign` for automated commits and never add agent/tool attribution.
 

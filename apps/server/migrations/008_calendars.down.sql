@@ -1,1 +1,0 @@
-DROP TABLE calendar_actions,calendar_events,calendar_connections;

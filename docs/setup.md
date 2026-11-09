@@ -26,6 +26,9 @@ persistent volume. Note Vault files use `.ofe-data-development`. Production uses
 the separate `.env.production.local` profile and `ofe` database; dev commands
 cannot silently use it. Tests create temporary databases, never clear dev data,
 and never load the production profile. See [environment isolation](environments.md).
+An existing database from the previous prototype migration history needs the
+[explicit baseline reset after merge](environments.md#prototype-baseline-reset);
+the migration command will not delete or silently upgrade it.
 
 ## Container deployment
 

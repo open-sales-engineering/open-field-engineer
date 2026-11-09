@@ -1,1 +1,0 @@
-DROP TABLE model_capability_snapshots;

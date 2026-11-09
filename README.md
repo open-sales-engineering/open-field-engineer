@@ -35,6 +35,8 @@ Open `http://127.0.0.1:5173`, read the generated bootstrap login **locally** fro
 fictional data. Development never selects the production database/profile.
 See [setup](docs/setup.md), [demo data](docs/demo-workspaces.md) and
 [troubleshooting](docs/troubleshooting.md).
+Older prototype databases need the
+[explicit post-merge baseline reset](docs/environments.md#prototype-baseline-reset).
 
 ## Why Open Field Engineer
 
