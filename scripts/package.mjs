@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {nativePackagePolicy} from './lib/native-package-policy.ts';
-import {readFreshBuild,captureBuildSource,buildInfoSchema,inspectNativeExecutable} from './lib/build-provenance.ts';
+import {readFreshBuild,captureBuildSource,buildInfoSchema,inspectNativeExecutable,nativeNumericVersion,withPackagingLease} from './lib/build-provenance.ts';
 import {createApplicationZip,recordPackageArtifact} from './lib/package-artifacts.ts';
 import {nativeArchiveLayout,updateTargetSchema} from '@ofe/contracts/domain';
 import {readApplicationVersion,readPackedApplicationJson,hashApplicationTree,extractApplicationArchive,discardExtractedApplication} from '../packages/platform/src/application-archive.ts';
@@ -25,7 +25,9 @@ for(let index=0;index<args.length;index++){
 }
 const platform=process.platform,arch=process.arch;
 if(!['darwin','win32','linux'].includes(platform)||!['arm64','x64'].includes(arch))throw new Error('This host is outside the existing native packaging platform/architecture contract.');
+async function main(){
 const {build,source}=await readFreshBuild(root),release=await nativePackagePolicy(process.env,platform,arch),runId=randomUUID();
+const numericVersion=nativeNumericVersion(build.version,platform);
 const output=override??resolve('release','builds',`${build.version}-${platform}-${arch}-${runId}`),kind=release.signed?'release-candidate':'development';
 if(args.includes('--dry-run')){
   console.log(JSON.stringify({version:build.version,source:build.commit,sourceDigest:build.digest,dirtyInputs:build.dirty,platform,arch,kind,output,signingEnforced:release.signed,publisherTrust:'policy'in release,actions:['package fresh client','inspect actual binary/embedded metadata','create and isolate-verify ZIP','create/verify macOS DMG if applicable','record exact-byte private provenance'],remoteSideEffects:false,install:false},null,2));
@@ -42,8 +44,8 @@ try{
     dir:'apps/desktop',out:join(output,'application'),name:'Open Field Engineer',executableName:'open-field-engineer',
     appBundleId:'org.opensalesengineering.fieldengineer',appCategoryType:'public.app-category.productivity',
     extraResource:[resolve('apps/desktop/dist/update-helper.cjs'),...(platform==='darwin'?[resolve('apps/desktop/assets/sunflower.icns')]:[])],
-    ...(platform==='darwin'?{extendInfo:{CFBundleIconFile:'sunflower.icns'}}:{icon:resolve(`apps/desktop/assets/sunflower.${platform==='win32'?'ico':'png'}`)}),
-    electronVersion,asar:true,overwrite:false,prune:true,...(release.signed?release.signing:{}),
+    ...(platform==='darwin'?{extendInfo:{CFBundleIconFile:'sunflower.icns',CFBundleShortVersionString:numericVersion,OFEAppVersion:build.version}}:{icon:resolve(`apps/desktop/assets/sunflower.${platform==='win32'?'ico':'png'}`)}),
+    electronVersion,appVersion:build.version,buildVersion:platform==='win32'?`${numericVersion}.0`:numericVersion,asar:true,overwrite:false,prune:true,...(release.signed?release.signing:{}),
     afterCopy:[async({buildPath})=>{
       await copyFile(resolve('LICENSE'),join(buildPath,'LICENSE'));
       if('policy'in release){const directory=join(buildPath,'assets','updates');await mkdir(directory,{recursive:true});await writeFile(join(directory,'policy.json'),JSON.stringify(release.policy));await writeFile(join(directory,'root.json'),release.rootBytes);}
@@ -82,7 +84,7 @@ try{
     if(release.signed){
       step='macOS disk image signing and notarization';
       execFileSync('/usr/bin/codesign',['--sign',process.env.OFE_MAC_SIGN_IDENTITY,'--timestamp',dmg],{stdio:['ignore','pipe','pipe']});
-      execFileSync('/usr/bin/xcrun',['notarytool','submit',dmg,'--keychain-profile',process.env.OFE_NOTARY_KEYCHAIN_PROFILE,'--wait'],{stdio:['ignore','pipe','pipe']});
+      execFileSync('/usr/bin/xcrun',['notarytool','submit',dmg,'--keychain-profile',process.env.OFE_NOTARY_KEYCHAIN_PROFILE,...(process.env.OFE_NOTARY_KEYCHAIN?['--keychain',process.env.OFE_NOTARY_KEYCHAIN]:[]),'--wait'],{stdio:['ignore','pipe','pipe']});
       execFileSync('/usr/bin/xcrun',['stapler','staple',dmg],{stdio:['ignore','pipe','pipe']});
       execFileSync('/usr/bin/codesign',['--verify','--strict',dmg],{stdio:['ignore','pipe','pipe']});
       execFileSync('/usr/sbin/spctl',['--assess','--type','open','--context','context:primary-signature',dmg],{stdio:['ignore','pipe','pipe']});
@@ -95,6 +97,7 @@ try{
   const manifestPath=join(output,'manifest.json');await writeFile(manifestPath,JSON.stringify(manifest,null,2)+'\n',{flag:'wx',mode:0o600});
   await writeFile(attempt,JSON.stringify({format:'open-field-engineer-package-attempt',schemaVersion:1,id:runId,state:'complete',manifest:manifestPath})+'\n',{mode:0o600});
   console.log(`Packaged ${build.version} ${platform}/${arch}: ${signing.osSigned?'publisher signed':'unsigned development/native TUF-only as applicable'}${signing.notarized?', notarized':''}. No app was installed or opened.`);
+  if(numericVersion!==build.version)console.log(`OS numeric version ${numericVersion}; full application SemVer ${build.version} remains in the packed manifest, artifact names and authenticated update metadata.`);
   for(const record of records)console.log(`${record.name}: ${record.bytes} bytes, SHA-256 ${record.sha256}`);
   console.log(`OFE_PACKAGE_MANIFEST=${manifestPath}`);
 }catch(error){
@@ -104,3 +107,5 @@ try{
   console.error(`[OFE_PACKAGE_FAILED] ${step} failed. This exact owned attempt was retained at ${output}; no complete installer manifest or prior-artifact overwrite occurred.`);
   throw error;
 }
+}
+if(args.includes('--dry-run'))await main();else await withPackagingLease(root,main);

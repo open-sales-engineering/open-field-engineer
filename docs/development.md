@@ -19,6 +19,7 @@ committed npm lockfile and a dedicated local PostgreSQL installation.
 | `npm run typecheck` | Strict app, test and shared-contract checks |
 | `npm test` | Unit and isolated PostgreSQL integration tests |
 | `npm run build` | Build contracts, web client, server/worker/migrator and thin desktop |
+| `npm run build -- --server-only` | Git-free container/server build; does not compile or mark a desktop installer ready |
 | `npm run check` | Lint, types, tests and one production build |
 | `npm run test:browser` | Browser Playwright projects against isolated servers |
 | `npm run test:desktop` | Only the thin Electron client project |
@@ -28,6 +29,8 @@ committed npm lockfile and a dedicated local PostgreSQL installation.
 | `npm run desktop:dev` | Open an isolated development client against Vite |
 | `npm run package` | Build and package the desktop client for the host OS |
 | `npm run package:built` | Package existing build outputs without rebuilding |
+| `npm run installers:clean` | Preview only provenance-scoped known local installers; unknown/active owners remain protected |
+| `script/release.sh --help` | Explain local preparation and explicitly authorized full release operations |
 | `npm run operator -- --config /srv/ofe-encrypted/operator.json` | Explicit root/Linux protected-storage console; never run against laptop storage |
 
 The browser and desktop tests require a preceding production build. They create
@@ -164,9 +167,9 @@ never force vulnerable downgrades or bypass installation errors.
 
 This repository is private. PR CI remains strict
 `pull_request.types: [ready_for_review]`; opening/pushing a draft does not run it.
-The current publishing request explicitly requires **no CI runs**: keep the
-existing PR draft, include `[skip ci]` in publishing commits, and never dispatch
-CI or toggle readiness as a test.
+Publishing commits include `[skip ci]`; ordinary PRs stay draft. A new readiness
+transition validates that event's revision only. Opening a PR already ready or
+pushing later commits does not emit `ready_for_review`.
 
 The preserved workflow also supports protected-branch pushes, merge-group
 revisions and manual dispatch for an operator's later authorized validation.
@@ -174,10 +177,19 @@ It provisions synthetic PostgreSQL, installs once, audits, runs checks/build
 once, verifies browser/desktop projects and packages the existing outputs.
 It does not use real service credentials.
 
-If that operator later enables validation, each new head needs a new readiness
-transition or an explicitly targeted manual run. Re-running an old run validates
-its old SHA, not a new head. No branch protection/ruleset changes are made by
-application code or these setup commands.
+For authorized current-head validation without changing draft state:
+
+```sh
+gh workflow run ci.yml --ref YOUR_BRANCH \
+  -f pr_number=YOUR_PR_NUMBER -f expected_head_sha=FULL_CURRENT_HEAD_SHA
+```
+
+The selected ref, immutable event SHA, checkout and live same-repository PR head
+must match, both before work and at the final gate. This produces checks on that
+exact revision. Re-running an old run or dispatching the default branch without
+these inputs is not validation of a new PR head. No protection/ruleset setting is
+changed. Only an explicitly invoked [full release](releases.md) uses the separate
+ready version-bump PR and approved green/no-CI merge policy.
 
 ## Desktop and server artifacts
 
@@ -193,6 +205,11 @@ sunflower assets, production client dependencies and MIT license under `release/
 server source, tests, `.env`, profiles, database files and customer exports.
 Its server URL comes from `OFE_SERVER_URL`, not a bundled server key.
 
+The [distribution guide](distribution.md) explains fresh build stamps, isolated
+archive validation, per-run non-overwriting ZIP/DMG outputs, private provenance,
+installation and conservative cleanup. The [release guide](releases.md) covers
+version transactions, recovery and gated production CI.
+
 Desktop artifacts are unsigned development builds by default. Explicit
 publisher release policy enables strict native signing/notarization and TUF
 bootstrap packaging; no credentials are included or invoked by ordinary
@@ -200,7 +217,10 @@ development packaging. See [signed updates](native-signed-updates.md).
 
 For the server, build the Compose image with `--no-cache` before starting the
 migration/API services. The image prunes development dependencies; the runtime
-uses the non-root Node user. Conventional deployments need their own coherent
+uses the non-root Node user. Its explicit server-only build does not need `.git`
+or a Git executable and never produces desktop provenance. Local release state,
+signing/configuration scratch, generated artifacts and logs are excluded from
+the Docker context. Conventional deployments need their own coherent
 PostgreSQL/file/key backups. The optional [Linux/LUKS operator
 profile](operator-storage-recovery.md) enforces protected mounts and real
 whole-state encrypted recovery in a separate process. Never give the HTTP

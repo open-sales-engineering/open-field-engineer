@@ -26,7 +26,7 @@ Browser React client             Thin sandboxed Electron client
 | `apps/web` | React presentation and authenticated HTTP/SSE client |
 | `apps/desktop` | Sandboxed shell, safe links and explicitly selected scoped native file handles |
 | `packages/contracts` | Zod-validated API/domain contracts and independent playbooks |
-| `packages/platform` | Bundled Node-only source-safe logging shared by server and native main |
+| `packages/platform` | Bundled Node-only source-safe logging and bounded native archive/installation primitives |
 | `tests` | Synthetic Node, PostgreSQL, browser and desktop fixtures |
 
 The web client never imports server services. Electron has a narrow typed native
@@ -55,7 +55,12 @@ Native distribution has a separate authenticated public update boundary:
 publisher-bootstrapped maintained TUF metadata, persisted trust/version state,
 exact artifact length/digest, pinned native signer/notarization and revalidated
 human confirmation. It has no customer/authentication/model/MCP authority.
-Installer handoff is not installation proof or an automatic replay/self-update.
+Manual installer handoff is not installation proof. Archive delivery instead
+preflights/extracts bounded authenticated bytes, journals same-volume staging and
+replacement, retains the old app and requires exact healthy startup or explicit
+recovery. The isolated helper has no server credentials, customer/model authority
+or permission to terminate other clients. Unsigned development trust is an
+explicit preview-only TUF exception, never a production OS-signature fallback.
 Release packaging fails closed on signing/notarization failure. See
 [native distribution](native-signed-updates.md).
 

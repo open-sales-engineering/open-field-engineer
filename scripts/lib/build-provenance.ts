@@ -1,10 +1,10 @@
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
-import {lstat,readFile,readlink,realpath,readdir,open} from 'node:fs/promises';
+import {lstat,readFile,readlink,realpath,readdir,open,mkdir,unlink} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {z} from 'zod';
-import {appVersionSchema as nativeVersionSchema} from '../../packages/contracts/src/version.ts';
+import {appVersionSchema as nativeVersionSchema,versionParts} from '../../packages/contracts/src/version.ts';
 
 export const buildInfoSchema=z.object({
   format:z.literal('open-field-engineer-build'),schemaVersion:z.literal(1),buildId:z.uuid(),
@@ -13,6 +13,33 @@ export const buildInfoSchema=z.object({
   createdAt:z.iso.datetime(),
 }).strict();
 export type BuildInfo=z.infer<typeof buildInfoSchema>;
+export function nativeNumericVersion(version:string,platform:'darwin'|'win32'|'linux'){
+  const parts=versionParts(version).core;
+  if(platform==='win32'&&parts.some(value=>value>65535n))throw new Error('Windows numeric file-version components must fit 0..65535. The full chosen SemVer was not truncated or replaced.');
+  return parts.map(value=>value.toString()).join('.');
+}
+export async function withPackagingLease<T>(directory:string,action:()=>Promise<T>){
+  const root=await realpath(directory),base=join(root,'.ofe-local');await mkdir(base,{recursive:true,mode:0o700});
+  const info=await lstat(base);if(info.isSymbolicLink()||!info.isDirectory()||process.platform!=='win32'&&(info.uid!==process.getuid?.()||(info.mode&0o077)!==0))throw new Error('Build/package coordination requires its private real repository-local directory.');
+  const path=join(base,'package-operation.lock');let handle;
+  try{handle=await open(path,'wx',0o600);}
+  catch(error){
+    if(!error||typeof error!=='object'||!('code'in error)||error.code!=='EEXIST')throw error;
+    const before=await lstat(path);
+    if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||before.size>8192||process.platform!=='win32'&&(before.uid!==process.getuid?.()||(before.mode&0o077)!==0))throw new Error('An unknown package-operation lock was preserved.',{cause:error});
+    const owner=z.object({pid:z.number().int().positive(),root:z.literal(root),startedAt:z.iso.datetime()}).strict().parse(JSON.parse(await readFile(path,'utf8')));
+    let dead=false;try{process.kill(owner.pid,0);}catch(error){dead=Boolean(error&&typeof error==='object'&&'code'in error&&error.code==='ESRCH');}
+    if(!dead)throw new Error('Another active/unverifiable build, packager or installer cleaner owns this checkout.',{cause:error});
+    const current=await lstat(path);if(current.dev!==before.dev||current.ino!==before.ino)throw new Error('The package-operation lock changed and was preserved.',{cause:error});
+    await unlink(path);handle=await open(path,'wx',0o600);
+  }
+  const identity=await handle.stat();let result:{ok:true;value:T}|{ok:false;error:unknown};
+  try{await handle.writeFile(JSON.stringify({pid:process.pid,root,startedAt:new Date(performance.timeOrigin).toISOString()}));await handle.sync();result={ok:true,value:await action()};}
+  catch(error){result={ok:false,error};}
+  try{await handle.close();const current=await lstat(path);if(current.dev!==identity.dev||current.ino!==identity.ino)throw new Error('The owned package-operation lock changed before release.');await unlink(path);}
+  catch(error){result={ok:false,error:result.ok?error:new AggregateError([result.error,error],'Package operation and lease cleanup failed.',{cause:error})};}
+  if(!result.ok)throw result.error;return result.value;
+}
 function git(directory:string,args:string[]){
   return execFileSync('git',['--no-pager',...args],{cwd:directory,encoding:'utf8',maxBuffer:16_777_216,stdio:['ignore','pipe','pipe']});
 }

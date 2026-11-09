@@ -8,12 +8,21 @@ on:
   merge_group:
     types: [checks_requested]
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Optional same-repository PR number; requires its exact head.
+        type: string
+        required: false
+      expected_head_sha:
+        description: Exact current PR head; dispatch this same branch/ref.
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ inputs.pr_number || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -21,6 +30,9 @@ jobs:
     name: Client/server verification
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
     services:
       postgres:
         image: postgres:18-alpine
@@ -47,6 +59,12 @@ jobs:
         with:
           node-version: '26'
           cache: npm
+      - name: Validate immutable event and live manual PR revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OFE_CI_PR_NUMBER: ${{ inputs.pr_number }}
+          OFE_CI_EXPECTED_HEAD: ${{ inputs.expected_head_sha }}
+        run: node scripts/ci-revision.ts
       - name: Install locked dependencies
         run: npm ci --no-fund
       - name: Audit dependencies
@@ -64,6 +82,12 @@ jobs:
         run: xvfb-run -a npm run test:clients
       - name: Package the built application
         run: npm run package:built
+      - name: Recheck live PR head before reporting current-revision success
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OFE_CI_PR_NUMBER: ${{ inputs.pr_number }}
+          OFE_CI_EXPECTED_HEAD: ${{ inputs.expected_head_sha }}
+        run: node scripts/ci-revision.ts
       - name: Upload failure evidence
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

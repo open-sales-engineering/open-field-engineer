@@ -14,3 +14,8 @@ playwright-report
 .ofe-data-development
 .ofe-data-production
 .ofe-client-development
+.ofe-local
+.impeccable
+artifacts
+coverage
+*.log

@@ -35,3 +35,15 @@ See [architecture](docs/architecture.md) and [development](docs/development.md).
   [demo development](docs/demo-workspaces.md#adding-or-changing-features).
 - Keep setup and usage documentation in `docs/`.
 - Keep this repository private and PRs draft. Publishing commits use `[skip ci]`.
+- Only a maintainer's explicitly invoked full release uses the separate ready
+  version-bump PR policy: exact-head green CI, or confirmed no CI runs and no
+  required checks, before a protected merge. This is not authorization to merge
+  an ordinary/audit PR. Never alter protections or force tags.
+- For native delivery, preserve independent TUF bootstrap, production OS checks,
+  bounded extraction, retained recovery copies and explicit restart consent.
+  Keep profiles, keys and server data out of installers.
+- Build/package/cleanup use fresh-source provenance and one producer lease.
+  Preserve ahead, dirty, active and unverified owners' installers.
+- Follow [contribution guidance](CONTRIBUTING.md), [distribution](docs/distribution.md)
+  and [release operations](docs/releases.md). Automated commits use
+  `--no-gpg-sign` and no agent/tool attribution. Never publish as a validation test.

@@ -2,7 +2,7 @@ import {afterEach,beforeEach,describe,expect,it} from 'vitest';
 import {mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {nativePackagePolicy} from '../../scripts/lib/native-package-policy';
+import {nativePackagePolicy,publicBootstrapSchema} from '../../scripts/lib/native-package-policy';
 import {updateFixture} from '../support/updates';
 
 describe('release packaging fails closed before any signing/notarization tool is invoked',()=>{
@@ -28,5 +28,12 @@ describe('release packaging fails closed before any signing/notarization tool is
     const result=await nativePackagePolicy({OFE_DEVELOPMENT_UPDATES:'1',OFE_UPDATE_POLICY_FILE:config},'darwin','arm64');
     expect(result.signed).toBe(false);expect(result).toHaveProperty('policy.unsignedDevelopment',true);expect(result).toHaveProperty('rootBytes',fixture.bootstrap);
     await expect(nativePackagePolicy({OFE_SIGNING_REQUIRED:'1',OFE_DEVELOPMENT_UPDATES:'1',OFE_UPDATE_POLICY_FILE:config},'darwin','arm64')).rejects.toThrow(/production|combine/i);
+  });
+  it('refuses private or unrecognized bootstrap fields rather than distributing original secret-bearing bytes',()=>{
+    const root=JSON.parse(fixture.bootstrap.toString());
+    expect(publicBootstrapSchema.safeParse(root).success).toBe(true);
+    expect(publicBootstrapSchema.safeParse({...root,privateKey:'Synthetic key material must not be bundled.'}).success).toBe(false);
+    const id=Object.keys(root.signed.keys)[0]!;root.signed.keys[id].keyval.private='Synthetic accidental private seed';
+    expect(publicBootstrapSchema.safeParse(root).success).toBe(false);
   });
 });

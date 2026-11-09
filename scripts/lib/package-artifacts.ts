@@ -1,6 +1,6 @@
 import {ZipFile} from 'yazl';
 import {pipeline} from 'node:stream/promises';
-import {open,lstat,readdir,readlink,unlink,link} from 'node:fs/promises';
+import {open,lstat,readdir,readlink,unlink,link,realpath} from 'node:fs/promises';
 import {join,resolve,dirname,basename} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -61,7 +61,7 @@ export async function recordPackageArtifact(file:string,input:{build:BuildInfo;s
   if(!info.isFile()||info.isSymbolicLink()||info.nlink!==1||info.size<1)throw new Error('A package artifact must remain a nonempty regular non-linked generated file.');
   const digest=await hashApplicationArchive(file),record=packageArtifactSchema.parse({
     format:'open-field-engineer-package-artifact',schemaVersion:1,kind:input.kind,development:input.kind==='development',
-    file:resolve(file),name:basename(file),bytes:digest.bytes,sha256:digest.sha256,build:input.build,
+    file:await realpath(file),name:basename(file),bytes:digest.bytes,sha256:digest.sha256,build:input.build,
     owner:{worktree:input.source.worktree,branch:input.source.branch,head:input.source.commit,dirty:input.source.dirty||input.build.dirty,...(input.sessionId?{sessionId:input.sessionId}:{})},
     signing:input.signing,createdAt:new Date().toISOString(),
   });

@@ -17,5 +17,6 @@ playwright-report/
 .ofe-data-development/
 .ofe-data-production/
 .ofe-client-development/
+.ofe-local/
 apps/*/dist/
 packages/*/dist/

@@ -1,6 +1,6 @@
 import { app, BrowserWindow, Menu,shell,dialog,ipcMain,protocol,powerMonitor,Tray } from 'electron';
 import {join} from 'node:path';
-import {desktopRequestSchema,custodyRequestSchema,recoveryRequestSchema,updateRequestSchema,updatePreferencesSchema,type OperationalScope,type DesktopPreferences} from '@ofe/contracts/domain';
+import {desktopRequestSchema,custodyRequestSchema,recoveryRequestSchema,updateRequestSchema,updatePreferencesSchema,APP_VERSION,type OperationalScope,type DesktopPreferences} from '@ofe/contracts/domain';
 import {OperationalLog,OperationalLogError} from '../../../packages/platform/src/operational-log.js';
 import {randomUUID} from 'node:crypto';
 import {NativeFiles,NativeError} from './native-files.js';
@@ -109,7 +109,7 @@ ipcMain.handle('ofe:desktop',async(event,input:unknown)=>{
       case 'resource-bind':value=await nativeFiles.bindResource(authority,request.fileId,request.resource);break;
       case 'resource-file':value=await nativeFiles.resourceFile(authority,request.resource);break;
       case 'document-export':value=await nativeFiles.exportDocument(authority,request.folderId,request.documentId,request.expectedVersion,request.keepBoth);break;
-      case 'diagnostics':if(!nativeLogs)throw new NativeError('OFE_LOG_UNAVAILABLE','Native operational logging has not initialized.');value={application:'Open Field Engineer',version:app.getVersion(),electron:process.versions.electron,chromium:process.versions.chrome,runtime:nativeLogs.runtime(),logs:await nativeLogs.read(authority.scope)};await authority.verify();break;
+      case 'diagnostics':if(!nativeLogs)throw new NativeError('OFE_LOG_UNAVAILABLE','Native operational logging has not initialized.');value={application:'Open Field Engineer',version:nativeUpdates?.status().currentVersion??APP_VERSION,electron:process.versions.electron,chromium:process.versions.chrome,runtime:nativeLogs.runtime(),logs:await nativeLogs.read(authority.scope)};await authority.verify();break;
       case 'preferences-get':if(!nativePreferences)throw new NativeError('OFE_NATIVE_PREFS_UNAVAILABLE','Native preferences are not ready.');value=await nativePreferences.get();break;
       case 'preferences-save':if(!nativePreferences)throw new NativeError('OFE_NATIVE_PREFS_UNAVAILABLE','Native preferences are not ready.');{const saved=await nativePreferences.save(request.input);preferences=saved.settings;value=saved;await authority.verify();}break;
     }

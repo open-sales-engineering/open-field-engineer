@@ -1,18 +1,18 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {z} from 'zod';
-import {updatePolicySchema} from '@ofe/contracts/domain';
+import {updatePolicySchema,appVersionSchema} from '@ofe/contracts/domain';
 import {NativeUpdates} from '../../apps/desktop/src/updates';
 import {PlatformUpdateVerifier} from '../../apps/desktop/src/update-platform';
 import {launchUpdateHelper} from '../../apps/desktop/src/update-runner';
 import {ApplicationInstallation} from '../../packages/platform/src/application-installation';
 
-const config=z.object({application:z.string(),executable:z.string(),profile:z.string(),origin:z.url(),bootstrap:z.string(),policy:updatePolicySchema,result:z.string()}).strict().parse(JSON.parse(await readFile(process.argv[2]!,'utf8')));
+const config=z.object({application:z.string(),executable:z.string(),currentVersion:appVersionSchema,profile:z.string(),origin:z.url(),bootstrap:z.string(),policy:updatePolicySchema,result:z.string()}).strict().parse(JSON.parse(await readFile(process.argv[2]!,'utf8')));
 if(process.platform!=='darwin'||process.arch!=='arm64')throw new Error('The owned full packaged update fixture currently verifies macOS arm64 only.');
 const directory=join(config.profile,'updates'),verifier=new PlatformUpdateVerifier('darwin',config.executable,true);
-const installation=new ApplicationInstallation({directory:join(directory,'application'),application:config.application,platform:'darwin',version:'0.2.0',verify:(path,policy,signal)=>verifier.verifyApplication(path,policy,signal),ensureUnused:(path,pids,signal)=>verifier.ensureUnused(path,pids,signal)});
+const installation=new ApplicationInstallation({directory:join(directory,'application'),application:config.application,platform:'darwin',version:config.currentVersion,verify:(path,policy,signal)=>verifier.verifyApplication(path,policy,signal),ensureUnused:(path,pids,signal)=>verifier.ensureUnused(path,pids,signal)});
 const client=new NativeUpdates(directory,config.policy,Buffer.from(config.bootstrap,'base64'),{
-  version:'0.2.0',platform:'darwin',arch:'arm64',packaged:true,
+  version:config.currentVersion,platform:'darwin',arch:'arm64',packaged:true,
   verifyCurrent:(policy,signal)=>verifier.verifyCurrent(policy,signal),verify:(file,policy,signal)=>verifier.verify(file,policy,signal),
   confirm:async()=>true,open:async()=>{throw new Error('A native installer must never be opened by the archive fixture.');},
   installation,restartContext:()=>({profile:config.profile,origin:config.origin,parentPid:process.pid,parentStartedAt:new Date(performance.timeOrigin).toISOString(),ownedPids:[process.pid],automation:true,authorizationExpiresAt:new Date(Date.now()+120_000).toISOString()}),

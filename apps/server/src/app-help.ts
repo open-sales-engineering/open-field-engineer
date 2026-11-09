@@ -5,7 +5,7 @@ import {boundedText} from './context.js';
 import {OperationError} from './errors.js';
 import {APP_VERSION} from '@ofe/contracts/domain';
 
-const documents=['setup','workflows','company-configuration','integrations','architecture','privacy','career-memory','customer-data','calendar-workflows','personal-workspace','native-account-actions','native-mailboxes','portable-workflows-memory','writing-research','semantic-source-planning','model-capabilities','native-files','operations-diagnostics','native-protection-recovery','native-signed-updates'] as const;
+const documents=['setup','workflows','company-configuration','integrations','architecture','privacy','career-memory','customer-data','calendar-workflows','personal-workspace','native-account-actions','native-mailboxes','portable-workflows-memory','writing-research','semantic-source-planning','model-capabilities','native-files','operations-diagnostics','native-protection-recovery','native-signed-updates','distribution','troubleshooting'] as const;
 export const safeTables=['accounts','entries','workspace_company_configurations','workspace_catalog','workspace_documents','customer_followups','customer_feedback','rfi_documents','rfi_questions','rfi_sources','product_releases','field_events','career_records','memory_entries','internal_reminders','task_schedules','calendar_events','demo_records','call_source_links','writing_proposals'] as const;
 export class AppHelpService{
   constructor(readonly repository:WorkspaceRepository){}

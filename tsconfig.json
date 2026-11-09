@@ -23,5 +23,5 @@
     },
     "types": ["node", "vite/client"]
   },
-  "include": ["apps", "packages", "tests", "*.ts"]
+  "include": ["apps", "packages", "scripts", "tests", "*.ts"]
 }

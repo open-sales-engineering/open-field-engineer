@@ -6,10 +6,10 @@ import type {UpdatePolicy,UpdateArchive} from '@ofe/contracts/domain';
 import type {Metadata,Root} from '@tufjs/models';
 
 export function updateRoles():UpdateRoles{const keys=()=>[updateSigner(generateKeyPairSync('ed25519').privateKey)];return{root:keys(),targets:keys(),snapshot:keys(),timestamp:keys()};}
-export async function updateFixture(options:{artifact?:Buffer;archive?:UpdateArchive;unsignedDevelopment?:boolean;tls?:{key:Buffer;cert:Buffer}}={}){
+export async function updateFixture(options:{artifact?:Buffer;archive?:UpdateArchive;version?:string;unsignedDevelopment?:boolean;tls?:{key:Buffer;cert:Buffer}}={}){
   const keys=updateRoles(),future=(days:number)=>new Date(Date.now()+days*86400_000).toISOString();
   const root=createNativeUpdateRoot(keys,future(365)),path=options.archive?'native/darwin-arm64.zip':'native/darwin-arm64.dmg',artifact=options.artifact??Buffer.from('Synthetic native installer bytes; never executable.');
-  const custom={appVersion:options.archive?'0.3.0':'0.2.1',channel:options.unsignedDevelopment?'preview' as const:'stable' as const,platform:'darwin' as const,arch:'arm64' as const,appId:'org.opensalesengineering.fieldengineer' as const,...(options.archive?{archive:options.archive}:{})};
+  const custom={appVersion:options.version??(options.archive?'0.3.0':'0.2.1'),channel:options.unsignedDevelopment?'preview' as const:'stable' as const,platform:'darwin' as const,arch:'arm64' as const,appId:'org.opensalesengineering.fieldengineer' as const,...(options.archive?{archive:options.archive}:{})};
   let repo=createNativeUpdateRepository({root,keys,targets:[nativeUpdateTarget(path,artifact,custom)],versions:{targets:1,snapshot:1,timestamp:1},expires:{targets:future(7),snapshot:future(2),timestamp:future(1)}});
   const roots=new Map<number,Buffer>([[1,Buffer.from(JSON.stringify(root.toJSON()))]]),overrides=new Map<string,{status:number;body:Buffer}>();
   const requests:{path:string;headers:Record<string,string|string[]|undefined>}[]=[];
