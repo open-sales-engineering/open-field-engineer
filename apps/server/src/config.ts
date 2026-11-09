@@ -5,6 +5,8 @@ import { z } from 'zod';
 const configSchema = z.object({
   DATABASE_URL: z.string().min(1),
   MIGRATION_DATABASE_URL: z.string().min(1).optional(),
+  OFE_ENVIRONMENT:z.enum(['development','production']).optional(),
+  OFE_DATABASE_NAME:z.string().min(1).max(200).optional(),
   OFE_MASTER_KEY: z.string().refine((value) => Buffer.from(value, 'base64').length === 32, 'Set OFE_MASTER_KEY to a base64-encoded random 32-byte key.'),
   OFE_PUBLIC_URL: z.url().default('http://127.0.0.1:4310'),
   OFE_HOST: z.string().default('127.0.0.1'),
@@ -44,6 +46,14 @@ export function readConfig(environment: NodeJS.ProcessEnv = process.env,administ
   const parsed = configSchema.safeParse(normalized);
   if (!parsed.success) throw new Error(`Server configuration is invalid: ${parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')}`);
   const config = parsed.data;
+  if(config.OFE_ENVIRONMENT&&config.NODE_ENV!=='test'&&config.OFE_ENVIRONMENT!==config.NODE_ENV)throw new Error('Server environment and database profile do not match.');
+  if(config.OFE_DATABASE_NAME){
+    for(const connection of[config.DATABASE_URL,config.MIGRATION_DATABASE_URL].filter((value):value is string=>Boolean(value))){
+      const url=URL.parse(connection);
+      if(!url||!['postgres:','postgresql:'].includes(url.protocol)||decodeURIComponent(url.pathname.slice(1))!==config.OFE_DATABASE_NAME)throw new Error('The database connection does not match the selected environment database name.');
+    }
+    if(config.NODE_ENV==='development'&&config.OFE_DATABASE_NAME!=='ofe_development'||config.NODE_ENV==='production'&&config.OFE_DATABASE_NAME==='ofe_development')throw new Error('Development and production database targets must remain separate.');
+  }
   const publicUrl = new URL(config.OFE_PUBLIC_URL);
   if (publicUrl.username || publicUrl.password || publicUrl.search || publicUrl.hash ||
     (publicUrl.protocol !== 'https:' && !(publicUrl.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(publicUrl.hostname)))) {

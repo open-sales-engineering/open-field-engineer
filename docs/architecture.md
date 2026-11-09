@@ -67,6 +67,14 @@ in Settings; a separate reset returns to following the system.
 
 ## Identity and isolation
 
+Development and production are separate deployment/data boundaries:
+`.env.development.local` selects `ofe_development`, independent credentials and
+storage, while production retains its own `ofe` target/profile. Explicit launch
+commands validate the environment/database pairing and never inherit another
+profile's database settings. Dev uses distinct ports and authentication cookies.
+Migration credentials are kept out of HTTP/desktop processes; tests use isolated
+databases through dev/test configuration only. See [environments](environments.md).
+
 Opaque session tokens are HttpOnly cookies; HTTPS uses a `__Host-` cookie.
 Only hashes are persisted. Sessions have seven-day absolute and twelve-hour
 idle expiry. Mutations check Origin, JSON content type and a session-bound

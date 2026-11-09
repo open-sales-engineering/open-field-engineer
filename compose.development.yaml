@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ofe_development
+      POSTGRES_USER: ofe
+      POSTGRES_PASSWORD: ${OFE_DATABASE_PASSWORD:?Run npm run dev:config first}
+    ports:
+      - "127.0.0.1:${OFE_DATABASE_PORT:-55433}:5432"
+    volumes:
+      - ofe-development-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ofe -d ofe_development"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  ofe-development-postgres:

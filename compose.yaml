@@ -2,15 +2,15 @@ services:
   postgres:
     image: postgres:18-alpine
     environment:
-      POSTGRES_DB: ofe
+      POSTGRES_DB: ${OFE_DATABASE_NAME:-ofe}
       POSTGRES_USER: ofe
-      POSTGRES_PASSWORD: ${OFE_DATABASE_PASSWORD:?Run npm run dev:config first}
+      POSTGRES_PASSWORD: ${OFE_DATABASE_PASSWORD:?Run npm run prod:config first}
     ports:
       - "127.0.0.1:${OFE_DATABASE_PORT:-55432}:5432"
     volumes:
       - ofe-postgres:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ofe -d ofe"]
+      test: ["CMD-SHELL", "pg_isready -U ofe -d \"$${POSTGRES_DB}\""]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -25,10 +25,12 @@ services:
     command: ["node", "apps/server/dist/migrate.js"]
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgres://ofe_app:${OFE_RUNTIME_DB_PASSWORD}@postgres:5432/ofe
-      MIGRATION_DATABASE_URL: postgres://ofe:${OFE_DATABASE_PASSWORD}@postgres:5432/ofe
-      OFE_RUNTIME_DB_PASSWORD: ${OFE_RUNTIME_DB_PASSWORD:?Run npm run dev:config first}
-      OFE_MASTER_KEY: ${OFE_MASTER_KEY:?Run npm run dev:config first}
+      OFE_ENVIRONMENT: ${OFE_ENVIRONMENT:?Run npm run prod:config first}
+      OFE_DATABASE_NAME: ${OFE_DATABASE_NAME:-ofe}
+      DATABASE_URL: postgres://ofe_app:${OFE_RUNTIME_DB_PASSWORD}@postgres:5432/${OFE_DATABASE_NAME:-ofe}
+      MIGRATION_DATABASE_URL: postgres://ofe:${OFE_DATABASE_PASSWORD}@postgres:5432/${OFE_DATABASE_NAME:-ofe}
+      OFE_RUNTIME_DB_PASSWORD: ${OFE_RUNTIME_DB_PASSWORD:?Run npm run prod:config first}
+      OFE_MASTER_KEY: ${OFE_MASTER_KEY:?Run npm run prod:config first}
   server:
     image: open-field-engineer-server:local
     depends_on:
@@ -36,11 +38,13 @@ services:
         condition: service_completed_successfully
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgres://ofe_app:${OFE_RUNTIME_DB_PASSWORD}@postgres:5432/ofe
+      OFE_ENVIRONMENT: ${OFE_ENVIRONMENT:?Run npm run prod:config first}
+      OFE_DATABASE_NAME: ${OFE_DATABASE_NAME:-ofe}
+      DATABASE_URL: postgres://ofe_app:${OFE_RUNTIME_DB_PASSWORD}@postgres:5432/${OFE_DATABASE_NAME:-ofe}
       OFE_PUBLIC_URL: ${OFE_PUBLIC_URL:-http://127.0.0.1:4310}
       OFE_HOST: 0.0.0.0
       OFE_TRUST_PROXY: ${OFE_TRUST_PROXY:-0}
-      OFE_MASTER_KEY: ${OFE_MASTER_KEY:?Run npm run dev:config first}
+      OFE_MASTER_KEY: ${OFE_MASTER_KEY:?Run npm run prod:config first}
       OFE_BOOTSTRAP_EMAIL: ${OFE_BOOTSTRAP_EMAIL}
       OFE_BOOTSTRAP_PASSWORD: ${OFE_BOOTSTRAP_PASSWORD}
       OFE_DATA_DIR: /data

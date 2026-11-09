@@ -24,6 +24,10 @@ See [architecture](docs/architecture.md) and [development](docs/development.md).
 - The Linux root operator is a separate local process. Never give its Docker/database authority to workspace HTTP or model tools; protected runtimes require fresh pinned storage receipts.
 - Run `npm run check` and the relevant browser/desktop tests before submitting code.
 - Tests use isolated PostgreSQL databases, temporary folders and synthetic fixtures.
+- Development commands use `.env.development.local` / `ofe_development`;
+  production uses its separate profile and database. Never fall back across
+  environments, copy production data into dev, or pass migration credentials
+  into HTTP/desktop processes. See [environment isolation](docs/environments.md).
 - Every new or changed data-bearing feature must ship coherent fictional demo
   fixtures and scenario tests. Update the exhaustive view/workflow/table coverage
   in `apps/server/src/demo-data*.ts`, bump `demoDatasetVersion` when fixtures

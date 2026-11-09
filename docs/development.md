@@ -8,9 +8,12 @@ committed npm lockfile and a dedicated local PostgreSQL installation.
 | Command | Purpose |
 | --- | --- |
 | `npm ci` | Restore locked workspaces and apply the tooling compatibility patch |
-| `npm run dev:config` | Generate/preserve private local database, encryption and bootstrap credentials |
-| `npm run dev:database` | Start the development PostgreSQL Compose service |
-| `npm run db:migrate` | Apply ordered/checksummed SQL migrations and runtime grants |
+| `npm run dev:config` | Generate/preserve `.env.development.local`, independent of production |
+| `npm run dev:database` | Start the isolated `ofe_development` PostgreSQL Compose service |
+| `npm run dev:database:stop` | Stop only development PostgreSQL, preserving its volume |
+| `npm run db:migrate` | Apply migrations/runtime grants to development only |
+| `npm run prod:config` | Generate a separate private production profile; legacy adoption is explicit |
+| `npm run db:migrate:prod` | Explicit production migration, never the dev default |
 | `npm run dev` | Run Vite and Express with shared-contract rebuild |
 | `npm run lint` | TypeScript/React/accessibility lint, zero warnings |
 | `npm run typecheck` | Strict app, test and shared-contract checks |
@@ -20,8 +23,9 @@ committed npm lockfile and a dedicated local PostgreSQL installation.
 | `npm run test:browser` | Browser Playwright projects against isolated servers |
 | `npm run test:desktop` | Only the thin Electron client project |
 | `npm run test:clients` | Both Playwright client projects with two workers |
-| `npm start` | Run the built Express server |
-| `npm run desktop` | Open the built thin Electron client |
+| `npm start` | Run the built Express server with the production profile only |
+| `npm run desktop` | Open the thin Electron client against the production URL |
+| `npm run desktop:dev` | Open an isolated development client against Vite |
 | `npm run package` | Build and package the desktop client for the host OS |
 | `npm run package:built` | Package existing build outputs without rebuilding |
 | `npm run operator -- --config /srv/ofe-encrypted/operator.json` | Explicit root/Linux protected-storage console; never run against laptop storage |
@@ -32,6 +36,10 @@ HTTP model/MCP/identity fixtures. They never use real provider keys, customer
 records, existing desktop profiles or live customer systems. PostgreSQL fixture
 creation is refused off loopback. Temporary database names are generated and
 only those exact databases are removed.
+
+Dev and production use independent databases, configuration, keys, storage and
+ports. Launchers reject cross-environment profiles and tests never load production.
+See [environment isolation](environments.md), including the safe legacy upgrade.
 
 The production web build caches shared validated contracts/Zod separately from
 the application UI. Feature panels and Markdown remain lazy boundaries; chunk

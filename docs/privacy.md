@@ -10,6 +10,10 @@ field work and derived business metrics, not telemetry.
 ## Server and client data
 
 Business records, credentials, jobs and schedules live on the configured server.
+Development uses its separate `ofe_development` database and private environment
+profile, never production's data, keys or storage. Configuration generation does
+not copy existing production data; legacy production adoption is explicit.
+See [development/production isolation](environments.md).
 The conventional development deployment does not encrypt PostgreSQL/Markdown
 as a whole. The optional [Linux/LUKS operator
 profile](operator-storage-recovery.md) verifies real encrypted storage before

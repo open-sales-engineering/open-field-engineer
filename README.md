@@ -26,9 +26,11 @@ npm run dev
 ```
 
 Open `http://127.0.0.1:5173`. Read the generated bootstrap login locally from
-the private `.env.local` file. See setup for container deployment and desktop use.
+the private `.env.development.local` file. Development never uses the production
+profile. See setup for production deployment and desktop use.
 
 - [Setup and provider keys](docs/setup.md)
+- [Separate development and production databases](docs/environments.md)
 - [Fictional demo workspace and reset](docs/demo-workspaces.md)
 - [Using the workbench](docs/workflows.md)
 - [Company context, call topics and product pricing](docs/company-configuration.md)

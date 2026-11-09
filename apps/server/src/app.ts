@@ -118,9 +118,10 @@ export async function createApplication(config: ServerConfig, database = new Dat
   app.use('/api/v1/rfi/imports',express.json({limit:'12mb',strict:true}));
   app.use('/api/v1/customers/imports',express.json({limit:'12mb',strict:true}));
   app.use(express.json({ limit: '1mb', strict: true }));
-  const sessionCookie = config.secureCookies ? '__Host-ofe_session' : 'ofe_session';
-  const oauthCookie = config.secureCookies ? '__Host-ofe_oauth' : 'ofe_oauth';
-  const oidcCookie = config.secureCookies ? '__Host-ofe_oidc' : 'ofe_oidc';
+  const cookiePrefix=config.NODE_ENV==='development'?'ofe_dev':'ofe';
+  const sessionCookie = `${config.secureCookies?'__Host-':''}${cookiePrefix}_session`;
+  const oauthCookie = `${config.secureCookies?'__Host-':''}${cookiePrefix}_oauth`;
+  const oidcCookie = `${config.secureCookies?'__Host-':''}${cookiePrefix}_oidc`;
   const cookieOptions = { httpOnly: true, secure: config.secureCookies, sameSite: 'lax' as const, path: '/' };
   const cookies = (request: Request) => parseCookie(request.headers.cookie ?? '');
   const authenticated = (request: Request) => auth.authenticate(cookies(request)[sessionCookie]);

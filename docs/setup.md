@@ -13,17 +13,19 @@ npm run dev
 ```
 
 Open `http://127.0.0.1:5173`. The dev command runs Vite and Express separately;
-Vite proxies `/api` to the backend on port 4310. Its public OAuth origin is
+Vite proxies `/api` to the development backend on port 4311. Its public OAuth origin is
 5173, so development callbacks must use that port.
 
-`dev:config` creates `.env.local` with mode 0600, random database passwords, a
+`dev:config` creates `.env.development.local` with mode 0600, random database passwords, a
 32-byte encryption key and a bootstrap administrator password. Read those values
 locally; do not paste them into issues, prompts or commits. Existing generated
 credentials are preserved. The default bootstrap email is `admin@example.test`.
 
-The database binds to loopback port 55432. PostgreSQL uses a dedicated persistent
-volume; Note Vault files use `.ofe-data` in development. Normal tests create
-separate temporary databases and never clear the development database.
+The `ofe_development` database binds to loopback port 55433 and uses its own
+persistent volume. Note Vault files use `.ofe-data-development`. Production uses
+the separate `.env.production.local` profile and `ofe` database; dev commands
+cannot silently use it. Tests create temporary databases, never clear dev data,
+and never load the production profile. See [environment isolation](environments.md).
 
 ## Container deployment
 
@@ -31,11 +33,12 @@ For an enforced encrypted-storage/full-recovery installation, use the separate
 [Linux/LUKS operator profile](operator-storage-recovery.md). The conventional
 development Compose setup below does not prove whole-volume encryption.
 
-Generate configuration as above, then:
+Generate separate production configuration, then:
 
 ```sh
-docker compose --env-file .env.local -p open-field-engineer build --no-cache
-docker compose --env-file .env.local -p open-field-engineer up -d
+npm run prod:config
+npm run prod:build
+npm run prod:up
 ```
 
 The one-shot migration service waits for PostgreSQL, provisions the restricted
@@ -49,6 +52,10 @@ origin. Set `OFE_TRUST_PROXY=1` only behind a single trusted reverse proxy.
 Configure its forwarded headers and preserve SSE streaming without buffering.
 Run `node apps/server/dist/index.js` for a built deployment or `npm start`
 from a development checkout after building.
+`npm start` selects `.env.production.local`, never development. Use
+`npm run server:dev` / `npm run dev` for development. Existing production
+installations can explicitly adopt their legacy config without moving data;
+see [existing installations](environments.md#existing-installations).
 
 Keep migration credentials out of the HTTP server environment. The runtime
 database role must be neither a superuser nor `BYPASSRLS`; startup rejects such
