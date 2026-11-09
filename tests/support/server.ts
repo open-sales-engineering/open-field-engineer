@@ -10,6 +10,7 @@ import { createApplication } from '../../apps/server/src/app';
 import { readConfig } from '../../apps/server/src/config';
 import {WorkspaceRepository} from '../../apps/server/src/repository';
 import {userSummary} from '../../apps/server/src/auth';
+import {dropTestDatabase} from './database';
 
 export async function testServer(overrides: Record<string, string> = {}) {
   const migration = process.env.MIGRATION_DATABASE_URL;
@@ -48,17 +49,15 @@ export async function testServer(overrides: Record<string, string> = {}) {
         server.closeAllConnections();
         await new Promise<void>((resolve) => server.close(() => resolve()));
         await application?.close();
-        await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
-        await admin.end();
-        await rm(folder, { recursive: true, force: true });
+        try{await dropTestDatabase(admin,name);}
+        finally{await admin.end();await rm(folder,{recursive:true,force:true});}
       },
     };
   } catch (error) {
     server.closeAllConnections(); server.close();
     await application?.close();
-    await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-    await admin.end();
-    await rm(folder, { recursive: true, force: true });
+    try{await dropTestDatabase(admin,name);}
+    finally{await admin.end();await rm(folder,{recursive:true,force:true});}
     throw error;
   }
 }

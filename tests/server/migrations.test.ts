@@ -2,6 +2,7 @@ import {describe,expect,it} from 'vitest';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
 import {migrate} from '../../apps/server/src/migrate';
+import {dropTestDatabase} from '../support/database';
 
 describe('ordered reversible PostgreSQL migrations',()=>{
   it('upgrades topic metadata without changing existing call labels, identities or timestamps',async()=>{
@@ -34,7 +35,7 @@ describe('ordered reversible PostgreSQL migrations',()=>{
         expect((await client.query('SELECT body,updated_at FROM entries WHERE workspace_id=$1 AND id=$2',[workspaceId,callId])).rows[0]).toEqual(before);
         await migrate(url.toString(),process.env.OFE_RUNTIME_DB_PASSWORD);
       }finally{await client.end();}
-    }finally{await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);await admin.end();}
+    }finally{try{await dropTestDatabase(admin,name);}finally{await admin.end();}}
   },30_000);
   it('applies, rolls back and reapplies the complete schema in an isolated database',async()=>{
     const connection=process.env.MIGRATION_DATABASE_URL;if(!connection)throw new Error('Configure the isolated local migration database.');
@@ -52,6 +53,6 @@ describe('ordered reversible PostgreSQL migrations',()=>{
       try{expect((await empty.query("SELECT to_regclass('public.users') AS name")).rows[0]?.name).toBeNull();}
       finally{await empty.end();}
       await migrate(url.toString(),process.env.OFE_RUNTIME_DB_PASSWORD);
-    }finally{await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);await admin.end();}
+    }finally{try{await dropTestDatabase(admin,name);}finally{await admin.end();}}
   },30_000);
 });
