@@ -40,4 +40,11 @@ describe('confirmed native startup/tray preferences without arbitrary commands',
     expect(()=>nativeLogConfiguration(base,settings,{OFE_CLIENT_LOG_DIR:''})).toThrow(/invalid/);
     expect(()=>nativeLogConfiguration(base,settings,{OFE_CLIENT_LOG_MAX_BYTES:'0'})).toThrow(/invalid/);
   });
+  it('persists opt-in authenticated startup checks/downloads without allowing an automatic-install preference',async()=>{
+    await preferences.save({expectedVersion:0,settings:{tray:false,closeToTray:false,launchAtLogin:false,updates:{checkAtStartup:true,downloadAutomatically:true}},confirmed:true});
+    expect((await new NativePreferences(base,platform).get()).settings.updates).toEqual({checkAtStartup:true,downloadAutomatically:true});
+    expect(()=>preferences.save({expectedVersion:1,settings:{tray:false,closeToTray:false,launchAtLogin:false,updates:{checkAtStartup:false,downloadAutomatically:true}},confirmed:true})).toThrow();
+    expect(()=>preferences.save({expectedVersion:1,settings:{tray:false,closeToTray:false,launchAtLogin:false,updates:{checkAtStartup:true,downloadAutomatically:true,installAutomatically:true}},confirmed:true})).toThrow();
+    expect(platform.setLaunch).not.toHaveBeenCalled();expect((await preferences.get()).version).toBe(1);
+  });
 });

@@ -14,6 +14,7 @@ import {apiToolMetadata,apiTools} from './api-tools.js';
 import {withApiAlternative} from './api-routing.js';
 import {requireWrite} from './database.js';
 import {sameConfigurationTarget} from './repository.js';
+import {APP_VERSION} from '@ofe/contracts/domain';
 
 export interface ToolSession {
   tools: ExposedTool[];
@@ -39,7 +40,7 @@ async function connectMcp(config: ConnectorConfig, credentials: CredentialResolv
   await credentials.assertTarget(config);
   const key = config.authMode === 'oauth' ? undefined : await credentials.providerKey(config);
   const origin = new URL(config.url).origin;
-  const client = new Client({ name: 'open-field-engineer', version: '0.2.0' }, { capabilities: {} });
+  const client = new Client({ name: 'open-field-engineer', version: APP_VERSION }, { capabilities: {} });
   const transport = new StreamableHTTPClientTransport(new URL(config.url), {
     ...(config.authMode === 'oauth' ? { authProvider: new McpOAuthProvider(config, credentials.repository) } : {}),
     requestInit: { headers: key ? { Authorization: `Bearer ${key}` } : {}, redirect: 'error' },

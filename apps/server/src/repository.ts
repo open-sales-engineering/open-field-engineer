@@ -14,7 +14,7 @@ import { OperationError } from './errors.js';
 import type { ServerConfig } from './config.js';
 import {CatalogService,resolveCallTopic} from './catalog.js';
 import {CompanyService} from './company.js';
-import {catalogRecordSchema,uiPreferencesSchema} from '@ofe/contracts/domain';
+import {catalogRecordSchema,uiPreferencesSchema,APP_VERSION} from '@ofe/contracts/domain';
 import {join} from 'node:path';
 
 const configRowSchema = z.object({
@@ -318,7 +318,7 @@ export class WorkspaceRepository {
         connectors: rows.rows.filter((row) => row.kind === 'connector').map((row) => {
           const value = connectorConfigSchema.parse(row.body); return { ...value, hasKey: hasKey(value) };
         }),
-        secureStorage: true, version: '0.2.0',
+        secureStorage: true, version: APP_VERSION,
         jobs: [], workspaceId: this.principal.workspaceId, workspaceName: this.principal.workspaceName,
         demo:this.principal.demo,
         role: this.principal.role, user: this.principal.user,

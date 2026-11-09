@@ -3,6 +3,7 @@ import {z} from 'zod';
 import type {WorkspaceRepository} from './repository.js';
 import {boundedText} from './context.js';
 import {OperationError} from './errors.js';
+import {APP_VERSION} from '@ofe/contracts/domain';
 
 const documents=['setup','workflows','company-configuration','integrations','architecture','privacy','career-memory','customer-data','calendar-workflows','personal-workspace','native-account-actions','native-mailboxes','portable-workflows-memory','writing-research','semantic-source-planning','model-capabilities','native-files','operations-diagnostics','native-protection-recovery','native-signed-updates'] as const;
 export const safeTables=['accounts','entries','workspace_company_configurations','workspace_catalog','workspace_documents','customer_followups','customer_feedback','rfi_documents','rfi_questions','rfi_sources','product_releases','field_events','career_records','memory_entries','internal_reminders','task_schedules','calendar_events','demo_records','call_source_links','writing_proposals'] as const;
@@ -18,7 +19,7 @@ export class AppHelpService{
       const score=terms.filter(term=>`${name} ${content}`.toLowerCase().includes(term)).length;
       if(!terms.length||score)results.push({name,score,excerpt:boundedText(content,5000)});
     }
-    return{documents:results.sort((a,b)=>b.score-a.score).slice(0,5),coverage:'Committed application usage docs only. No customer, Career or integration-source data was retrieved.',bugReport:{title:'Open Field Engineer problem',body:`## Environment\nApp: Open Field Engineer 0.2.0\nServer Node: ${process.version}\nServer platform: ${process.platform}/${process.arch}\nArchitecture: authenticated Express/PostgreSQL with browser/thin desktop clients\n\n## Problem\nDescribe the problem without customer data or credentials.\n\n## Reproduction\n1. Describe the action.\n2. Expected behavior.\n3. Actual behavior.\n\n## Error evidence\nInclude the safe error code and request ID, not source response bodies or tokens.`}};
+    return{documents:results.sort((a,b)=>b.score-a.score).slice(0,5),coverage:'Committed application usage docs only. No customer, Career or integration-source data was retrieved.',bugReport:{title:'Open Field Engineer problem',body:`## Environment\nApp: Open Field Engineer ${APP_VERSION}\nServer Node: ${process.version}\nServer platform: ${process.platform}/${process.arch}\nArchitecture: authenticated Express/PostgreSQL with browser/thin desktop clients\n\n## Problem\nDescribe the problem without customer data or credentials.\n\n## Reproduction\n1. Describe the action.\n2. Expected behavior.\n3. Actual behavior.\n\n## Error evidence\nInclude the safe error code and request ID, not source response bodies or tokens.`}};
   }
   async schema(input:unknown){
     const data=z.object({table:z.enum(safeTables).optional(),offset:z.coerce.number().int().min(0).max(1000).default(0),limit:z.coerce.number().int().min(1).max(100).default(50)}).strict().parse(input);

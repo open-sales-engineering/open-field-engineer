@@ -62,17 +62,37 @@ button('connect').addEventListener('click',()=>{const profile=current();if(!prof
 button('signin').addEventListener('click',()=>{if(api)void run(async()=>{const result=await api.connect();if(!result.ok)message(result.error.message,true);});});
 button('lock').addEventListener('click',()=>{if(api){records=[];text('record-content').textContent='';text('snapshot-panel').hidden=true;void api.lock().then(result=>{if(!result.ok)message(result.error.message,true);});}});
 function updateControls(){
-  const preview=updateState?.preview,configured=updateState?.configured===true,verified=updateState?.stage==='verified';
-  button('update-check').disabled=busy||!configured;button('update-download').disabled=busy||!preview||updateState?.stage!=='available';button('update-install').disabled=busy||!verified||!input('update-confirm').checked;input('update-confirm').disabled=busy||!verified;button('update-cancel').disabled=!busy;
+  const preview=updateState?.preview,configured=updateState?.configured===true,verified=updateState?.stage==='verified',active=busy||Boolean(updateState&&['checking','downloading','extracting','staging','restarting'].includes(updateState.stage));
+  const recoverable=updateState?.installation&&!['accepted','rolled-back'].includes(updateState.installation.state)&&typeof api?.updates.recover==='function';
+  button('update-check').disabled=active||!configured;button('update-download').disabled=active||!preview||updateState?.stage!=='available';button('update-install').disabled=active||!verified||!input('update-confirm').checked;input('update-confirm').disabled=active||!verified;button('update-cancel').disabled=!active||updateState?.stage==='restarting';
+  text('update-recovery-panel').hidden=!recoverable;input('update-recover-confirm').disabled=active;button('update-recover').disabled=active||!recoverable||!input('update-recover-confirm').checked;
 }
 function updateInfo(value:UpdateState){
-  updateState=value;input('update-confirm').checked=false;text('update-status').textContent=`${value.stage}: ${value.message}`;
-  text('update-preview').textContent=value.preview?`Exact release ${value.preview.version}; ${value.preview.bytes} bytes; SHA-256 ${value.preview.sha256}. ${value.trust?.client??''}; TUF root ${value.trust?.rootVersion??'not refreshed'}.`:'';updateControls();
+  if(updateState?.preview?.id!==value.preview?.id||updateState?.preview?.sha256!==value.preview?.sha256)input('update-confirm').checked=false;
+  if(updateState?.installation?.id!==value.installation?.id||updateState?.installation?.state!==value.installation?.state)input('update-recover-confirm').checked=false;
+  updateState=value;const status=`${value.stage}: ${value.message}`;if(text('update-status').textContent!==status)text('update-status').textContent=status;
+  const archive=value.preview?.delivery==='archive';button('update-download').textContent=archive?'Download and verify exact app archive':'Download and verify exact installer';button('update-install').textContent=archive?'Replace verified client and restart':'Request exact verified installer';
+  text('update-confirm-label').textContent=archive?'Confirm this exact release/digest and additional native dialog; replace only this client, retain its verified previous copy and restart without changing profiles or jobs':'Confirm this exact release/digest and additional native dialog; open the OS installer for manual completion without automatic self-replacement';
+  text('update-preview').textContent=value.preview?`Exact release ${value.preview.version}; ${value.preview.bytes} bytes; SHA-256 ${value.preview.sha256}. ${value.trust?.client??''}; TUF root ${value.trust?.rootVersion??'not refreshed'}.`:'';
+  text('update-installation').textContent=value.installation?`Attempt ${value.installation.id}: ${value.installation.state}; previous ${value.installation.previousVersion}; attempted ${value.installation.version}; healthy restart ${value.installation.restartConfirmed?'confirmed':'not confirmed'}.`:'';
+  text('update-progress-panel').hidden=!value.progress;
+  const progress=document.getElementById('update-progress');
+  if(progress instanceof HTMLProgressElement&&value.progress){progress.max=value.progress.total;progress.value=value.progress.completed;text('update-progress-detail').textContent=`${value.progress.phase}: ${value.progress.completed}/${value.progress.total} ${value.progress.unit}. A completed phase is not proof of installation.`;}
+  updateControls();
 }
 button('update-check').addEventListener('click',()=>{if(api)void run(async()=>{const result=await api.updates.check();if(result.ok)updateInfo(result.value);else message(result.error.message,true);});});
 button('update-download').addEventListener('click',()=>{const preview=updateState?.preview;if(api&&preview)void run(async()=>{const result=await api.updates.download(preview.id);if(result.ok)updateInfo(result.value);else message(result.error.message,true);});});
 input('update-confirm').addEventListener('change',updateControls);
 button('update-install').addEventListener('click',()=>{const preview=updateState?.preview;if(api&&preview&&input('update-confirm').checked)void run(async()=>{const result=await api.updates.install(preview.id,preview.sha256);if(result.ok)updateInfo(result.value);else message(result.error.message,true);});});
 button('update-cancel').addEventListener('click',()=>{if(api)void api.updates.cancel().then(result=>{if(!result.ok)message(result.error.message,true);});});
+input('update-recover-confirm').addEventListener('change',updateControls);
+button('update-recover').addEventListener('click',()=>{const installation=updateState?.installation;if(api&&installation&&input('update-recover-confirm').checked)void run(async()=>{const result=await api.updates.recover(installation.id);if(result.ok)updateInfo(result.value);else message(result.error.message,true);});});
 void load();
-if(api)void api.updates.status().then(result=>{if(result.ok)updateInfo(result.value);else message(result.error.message,true);});
+let updateReading=false;
+async function refreshUpdateStatus(){
+  if(!api||updateReading)return;updateReading=true;
+  try{const result=await api.updates.status();if(result.ok)updateInfo(result.value);else message(result.error.message,true);}
+  catch{console.error('[OFE_UPDATE_STATUS] Protected native update status could not be collected.');message('Native installation status is unavailable. Preserve the journal and inspect local diagnostics.',true);}
+  finally{updateReading=false;}
+}
+void refreshUpdateStatus();const updateTimer=setInterval(()=>{void refreshUpdateStatus();},1000);window.addEventListener('beforeunload',()=>clearInterval(updateTimer),{once:true});

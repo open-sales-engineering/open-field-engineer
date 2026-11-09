@@ -30,6 +30,7 @@ export * from './diagnostics.js';
 export * from './custody.js';
 export * from './desktop-preferences.js';
 export * from './updates.js';
+export * from './version.js';
 export * from './operator.js';
 import {callNoteTemplateSchema,defaultCallNoteTemplate} from './notes.js';
 

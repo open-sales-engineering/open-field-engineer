@@ -14,6 +14,7 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "paths": {
       "@ofe/contracts": ["./packages/contracts/src/index.ts"],
       "@ofe/contracts/playbooks": ["./packages/contracts/src/playbooks.ts"],

@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import {loadEnvironment} from './scripts/environment';
+import {loadEnvironment} from './scripts/environment.ts';
 
 export default defineConfig(async({command})=>{
   const environment=command==='serve'?await loadEnvironment('development'):{OFE_PORT:'4311'};

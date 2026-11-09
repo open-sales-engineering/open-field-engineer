@@ -1,7 +1,8 @@
 import {spawn} from 'node:child_process';
 import {extname,win32} from 'node:path';
+import {lstat} from 'node:fs/promises';
 import {z} from 'zod';
-import type {UpdatePolicy} from '@ofe/contracts/domain';
+import {updatePolicySchema,type UpdatePolicy} from '@ofe/contracts/domain';
 import {NativeError} from './native-files.js';
 
 export interface VerificationCommand{(executable:string,args:string[],signal:AbortSignal,extraEnvironment?:Record<string,string>):Promise<{code:number;stdout:string;stderr:string}>;}
@@ -16,7 +17,10 @@ export const verificationCommand:VerificationCommand=(executable,args,signal,ext
 export class PlatformUpdateVerifier{
   constructor(readonly platform:string,readonly executable:string,readonly packaged:boolean,readonly run:VerificationCommand=verificationCommand){}
   async verifyCurrent(policy:UpdatePolicy,signal:AbortSignal){
+    policy=updatePolicySchema.parse(policy);
     if(!this.packaged)throw new NativeError('OFE_UPDATE_DEVELOPMENT','Unsigned development clients cannot authorize installer actions.');
+    if(policy.platform!==this.platform)throw new NativeError('OFE_UPDATE_PLATFORM','The publisher policy differs from this running platform.');
+    if(policy.unsignedDevelopment&&policy.signer.kind==='tuf'&&policy.channel==='preview'&&policy.delivery==='archive')return;
     const requestSignal=AbortSignal.any([signal,AbortSignal.timeout(60_000)]);
     if(this.platform==='darwin'&&policy.signer.kind==='apple'){
       const marker='.app/',index=this.executable.lastIndexOf(marker);
@@ -28,6 +32,45 @@ export class PlatformUpdateVerifier{
     if(this.platform==='win32'&&policy.signer.kind==='authenticode'){await this.windows(this.executable,policy.signer.certificateThumbprint,requestSignal);return;}
     if(this.platform==='linux'&&policy.signer.kind==='tuf')return;
     throw new NativeError('OFE_UPDATE_PLATFORM','No authenticated running-application policy matches this platform.');
+  }
+  async verifyApplication(application:string,policy:UpdatePolicy,signal:AbortSignal){
+    await this.verifyCurrent(policy,signal);
+    if(policy.delivery!=='archive')throw new NativeError('OFE_UPDATE_INSTALLER','Extracted application verification requires the exact authenticated archive delivery policy.');
+    if(policy.unsignedDevelopment||this.platform==='linux'&&policy.signer.kind==='tuf')return;
+    const requestSignal=AbortSignal.any([signal,AbortSignal.timeout(60_000)]);
+    if(this.platform==='darwin'&&policy.signer.kind==='apple'){
+      const details=await this.apple(application,policy.signer.teamId,requestSignal);
+      if(!details.includes(`Identifier=${policy.appId}\n`))throw new NativeError('OFE_UPDATE_APP_SIGNATURE','The extracted application identifier differs from the pinned publisher policy.');
+      const assessed=await this.run('/usr/sbin/spctl',['--assess','--type','execute','--verbose=2',application],requestSignal);
+      if(assessed.code!==0)throw new NativeError('OFE_UPDATE_NOTARIZATION','The operating system did not accept the extracted signed/notarized application. No protection was disabled.');
+      return;
+    }
+    if(this.platform==='win32'&&policy.signer.kind==='authenticode'){await this.windows(win32.join(application,'open-field-engineer.exe'),policy.signer.certificateThumbprint,requestSignal);return;}
+    throw new NativeError('OFE_UPDATE_PLATFORM','No approved extracted-application signature policy matches this platform.');
+  }
+  async ensureUnused(application:string,allowedPids:number[],signal:AbortSignal){
+    try{const info=await lstat(application);if(info.isSymbolicLink()||!info.isDirectory())throw new NativeError('OFE_UPDATE_STORAGE','The fixed application root changed before process coordination.');}
+    catch(error){if(error&&typeof error==='object'&&'code'in error&&error.code==='ENOENT')return;throw error;}
+    let pids:number[];
+    const requestSignal=AbortSignal.any([signal,AbortSignal.timeout(60_000)]);
+    if(this.platform==='win32'){
+      const executable=win32.join(process.env.SystemRoot??'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
+      const result=await this.run(executable,['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; $ids=@(Get-Process | Where-Object { $_.Path -and $_.Path -ieq $env:OFE_VERIFY_APPLICATION } | ForEach-Object { $_.Id }); ConvertTo-Json -InputObject $ids -Compress"],requestSignal,{OFE_VERIFY_APPLICATION:win32.join(application,'open-field-engineer.exe')});
+      if(result.code!==0||result.stderr.trim())throw new NativeError('OFE_UPDATE_PROCESS_CHECK','The fixed application-process check failed. Close other profiles and inspect OS permissions; no process was terminated.');
+      let raw:unknown;try{raw=JSON.parse(result.stdout);}catch{throw new NativeError('OFE_UPDATE_PROCESS_CHECK','The application-process checker returned invalid output. No replacement was attempted.');}
+      const parsed=z.array(z.number().int().positive()).max(256).safeParse(raw);
+      if(!parsed.success)throw new NativeError('OFE_UPDATE_PROCESS_CHECK','The bounded application-process list is invalid.');
+      pids=parsed.data;
+    }else{
+      const executable=this.platform==='darwin'?'/usr/sbin/lsof':'/usr/bin/lsof';
+      const result=await this.run(executable,['-n','-P','-F','p','+D',application],requestSignal);
+      if(![0,1].includes(result.code)||result.stderr.trim())throw new NativeError('OFE_UPDATE_PROCESS_CHECK','The fixed application-file process check failed. Install the supported lsof tool or close other profiles; no process or protection was changed.');
+      pids=result.stdout.split(/\r?\n/).filter(line=>Boolean(line)&&!/^f(?:cwd|rtd|txt|mem|DEL|NOFD|[0-9]+)$/.test(line)).map(line=>{
+        const parsed=/^p([1-9]\d*)$/.exec(line);if(!parsed||!Number.isSafeInteger(Number(parsed[1])))throw new NativeError('OFE_UPDATE_PROCESS_CHECK','The application holder list contains unverified output.');
+        return Number(parsed[1]);
+      });
+    }
+    if(pids.some(pid=>!allowedPids.includes(pid)))throw new NativeError('OFE_UPDATE_BUSY','Another process or client profile still uses this application. Close it before updating; it was not terminated.');
   }
   async verify(file:string,policy:UpdatePolicy,signal:AbortSignal){
     await this.verifyCurrent(policy,signal);const requestSignal=AbortSignal.any([signal,AbortSignal.timeout(60_000)]);

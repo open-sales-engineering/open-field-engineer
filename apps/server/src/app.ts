@@ -36,7 +36,7 @@ import {RfiService} from './rfi.js';
 import {MemoryService} from './memory.js';
 import {CustomizationService} from './customization.js';
 import {EventService} from './events.js';
-import {memoryPurposeSchema} from '@ofe/contracts/domain';
+import {memoryPurposeSchema,APP_VERSION} from '@ofe/contracts/domain';
 import {TicketService} from './tickets.js';
 import {DemoService} from './demos.js';
 import {DiscoveryService} from './discovery.js';
@@ -240,7 +240,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   });
   route('get','/api/v1/operations',async(request,response)=>{
     const repo=await repository(request);const ownJobs=await jobs.list(repo);
-    return json(response,{application:'Open Field Engineer',version:'0.2.0',architecture:'client/server',generatedAt:new Date().toISOString(),node:process.version,credentialStorage:'Server AES-256-GCM',database:'PostgreSQL / row-level workspace isolation',jobs:ownJobs.reduce<Record<string,number>>((counts,job)=>({...counts,[job.status]:(counts[job.status]??0)+1}),{}),runtime:logs.runtime(),logging:logs.health(),storage:storage.status(),recovery:['Use a request ID to correlate only your own scoped operational metadata.','Inspect durable task outcomes before retrying an external action.','Reconcile only expired/interrupted work; recovery never replays running effects.','Whole-state encrypted backup/restore belongs to the separately authenticated local operator console, never ordinary workspace HTTP.','Ask the trusted operator to repair private log/data storage or database admission if unavailable.'],coverage:'Counts cover this user most recent 100 tasks. No credentials, source text, customer records, environment values or endpoint configuration are included.'});
+    return json(response,{application:'Open Field Engineer',version:APP_VERSION,architecture:'client/server',generatedAt:new Date().toISOString(),node:process.version,credentialStorage:'Server AES-256-GCM',database:'PostgreSQL / row-level workspace isolation',jobs:ownJobs.reduce<Record<string,number>>((counts,job)=>({...counts,[job.status]:(counts[job.status]??0)+1}),{}),runtime:logs.runtime(),logging:logs.health(),storage:storage.status(),recovery:['Use a request ID to correlate only your own scoped operational metadata.','Inspect durable task outcomes before retrying an external action.','Reconcile only expired/interrupted work; recovery never replays running effects.','Whole-state encrypted backup/restore belongs to the separately authenticated local operator console, never ordinary workspace HTTP.','Ask the trusted operator to repair private log/data storage or database admission if unavailable.'],coverage:'Counts cover this user most recent 100 tasks. No credentials, source text, customer records, environment values or endpoint configuration are included.'});
   });
   route('get','/api/v1/offline-snapshot',async(request,response)=>{
     const input=z.object({accountId:z.uuid().optional(),documentIds:z.string().max(800).optional()}).strict().parse(request.query);

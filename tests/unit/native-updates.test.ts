@@ -7,6 +7,9 @@ import {NativeUpdates,compareNativeVersions,type UpdateDependencies} from '../..
 import {NativeError} from '../../apps/desktop/src/native-files';
 import {updateFixture,updateRoles} from '../support/updates';
 import {createNativeUpdateRoot} from '../../scripts/lib/native-update-metadata';
+import {ApplicationInstallation} from '../../packages/platform/src/application-installation';
+import {readApplicationVersion} from '../../packages/platform/src/application-archive';
+import {fixtureApplicationArchive,fixtureInstalledApplication,fixtureZip} from '../support/application-archive';
 
 describe('authenticated native update trust, exact bytes and non-replayable installer admission',()=>{
   let base:string,repo:Awaited<ReturnType<typeof updateFixture>>,client:NativeUpdates,deps:UpdateDependencies;
@@ -48,6 +51,11 @@ describe('authenticated native update trust, exact bytes and non-replayable inst
     const next=new NativeUpdates(join(base,'unauthenticated'),repo.policy,repo.bootstrap,{...deps,verifyCurrent:async()=>{throw new NativeError('OFE_UPDATE_APP_SIGNATURE','Synthetic running app identity rejected.');}});
     await expect(next.check()).rejects.toMatchObject({code:'OFE_UPDATE_APP_SIGNATURE'});expect(repo.requests).toEqual([]);expect(open).not.toHaveBeenCalled();
   });
+  it.each([['EACCES','OFE_UPDATE_PERMISSIONS'],['EROFS','OFE_UPDATE_PERMISSIONS'],['ENOSPC','OFE_UPDATE_SPACE'],['EIO','OFE_UPDATE_STORAGE']])('reports actionable %s filesystem failures without presenting them as signature failures',async(code,expected)=>{
+    const next=new NativeUpdates(join(base,'storage-failure'),repo.policy,repo.bootstrap,{...deps,verifyCurrent:async()=>{throw Object.assign(new Error('Synthetic filesystem failure'),{code});}});
+    await expect(next.check()).rejects.toMatchObject({code:expected});
+    expect(next.status().message).not.toContain('signature verification failed');expect(repo.requests).toEqual([]);
+  });
   it('rejects mixed snapshot bytes and cancellation without opening an installer',async()=>{
     repo.overrides.set('/metadata/1.snapshot.json',{status:200,body:Buffer.from(JSON.stringify({...repo.repo.snapshot.toJSON(),signatures:[]}))});await expect(client.check()).rejects.toMatchObject({code:'OFE_UPDATE_VERIFY'});repo.overrides.clear();repo.setDelay(5000);
     const pending=client.check();await expect.poll(()=>repo.requests.length).toBeGreaterThan(1);client.cancel();await expect(pending).rejects.toMatchObject({code:'OFE_UPDATE_CANCELLED'});expect(open).not.toHaveBeenCalled();
@@ -66,5 +74,28 @@ describe('authenticated native update trust, exact bytes and non-replayable inst
     expect(compareNativeVersions('1.0.0','1.0.0-rc.1')).toBeGreaterThan(0);expect(compareNativeVersions('1.0.0-rc.2','1.0.0-rc.10')).toBeLessThan(0);
     expect(compareNativeVersions('1.0.0-rc-hotfix.2','1.0.0-rc-hotfix.10')).toBeLessThan(0);expect(compareNativeVersions('1.0.0+build-2','1.0.0+build-10')).toBe(0);
     expect(compareNativeVersions('1.0.0-rc.999999999999999999999','1.0.0-rc.1000000000000000000000')).toBeLessThan(0);expect(()=>compareNativeVersions('1.0.0-rc.01','1.0.0-rc.1')).toThrow();
+  });
+  it('authenticates real unsigned preview archive bytes, verifies embedded code and stages only after exact confirmation',async()=>{
+    const installed=await fixtureInstalledApplication(join(base,'installed')),archive=await fixtureApplicationArchive(join(base,'release'));
+    await repo.close();repo=await updateFixture({artifact:archive.bytes,archive:archive.layout,unsignedDevelopment:true});
+    const verifyApplication=vi.fn().mockResolvedValue(undefined),launchInstallation=vi.fn().mockResolvedValue(undefined);
+    const installation=new ApplicationInstallation({directory:join(base,'installation'),application:installed.root,platform:'darwin',version:'0.2.0',verify:verifyApplication,ensureUnused:async()=>{}});
+    client=new NativeUpdates(join(base,'updates'),repo.policy,repo.bootstrap,{...deps,installation,launchInstallation,restartContext:()=>({profile:join(base,'client-profile'),origin:'http://127.0.0.1:4310',parentPid:process.pid,parentStartedAt:new Date().toISOString(),ownedPids:[process.pid]})});
+    const available=await client.check();await client.download(available.preview!.id);
+    expect(client.status().stage).toBe('verified');expect((await installation.status())?.state).toBe('prepared');
+    expect(await readApplicationVersion(installed.root,'darwin')).toBe('0.2.0');expect(open).not.toHaveBeenCalled();expect(confirm).not.toHaveBeenCalled();
+    expect((await client.install(available.preview!.id,available.preview!.sha256)).stage).toBe('restarting');
+    expect((await installation.status())?.state).toBe('staged');expect(launchInstallation).toHaveBeenCalledOnce();expect(confirm).toHaveBeenCalledOnce();
+    expect(repo.requests.every(request=>!request.headers.cookie&&!request.headers.authorization)).toBe(true);
+    await expect(client.install(available.preview!.id,available.preview!.sha256)).rejects.toMatchObject({code:'OFE_UPDATE_STALE'});
+  });
+  it('rejects a TUF-authorized malicious archive without staging or invoking the OS',async()=>{
+    const installed=await fixtureInstalledApplication(join(base,'installed')),archive=await fixtureApplicationArchive(join(base,'release'));
+    const malicious=await fixtureZip([{path:'xx/escape',unsafeName:'../escape',content:'Synthetic malicious target'}]);
+    await repo.close();repo=await updateFixture({artifact:malicious,archive:archive.layout,unsignedDevelopment:true});
+    const installation=new ApplicationInstallation({directory:join(base,'installation'),application:installed.root,platform:'darwin',version:'0.2.0',verify:async()=>{},ensureUnused:async()=>{}});
+    client=new NativeUpdates(join(base,'updates'),repo.policy,repo.bootstrap,{...deps,installation});
+    const available=await client.check();await expect(client.download(available.preview!.id)).rejects.toMatchObject({code:'OFE_UPDATE_ARCHIVE'});
+    expect(await readApplicationVersion(installed.root,'darwin')).toBe('0.2.0');expect(open).not.toHaveBeenCalled();
   });
 });

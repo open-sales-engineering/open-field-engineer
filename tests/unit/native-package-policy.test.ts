@@ -21,4 +21,12 @@ describe('release packaging fails closed before any signing/notarization tool is
     const result=await nativePackagePolicy({OFE_SIGNING_REQUIRED:'1',OFE_UPDATE_POLICY_FILE:config,OFE_MAC_SIGN_IDENTITY:'Developer ID Application: Synthetic Publisher (ABCDE12345)',OFE_NOTARY_KEYCHAIN_PROFILE:'synthetic-existing-profile'},'darwin','arm64');
     expect(result.signed).toBe(true);if(result.signed){expect(result.signing.osxSign).toMatchObject({continueOnError:false,identityValidation:true,strictVerify:true});expect(result.signing.osxNotarize).toEqual({keychainProfile:'synthetic-existing-profile'});expect(result.policy).not.toHaveProperty('bootstrapRootFile');}
   });
+  it('requires a separate explicit development-only opt-in for independently bootstrapped unsigned preview archives',async()=>{
+    const root=join(base,'root.json');
+    await writeFile(config,JSON.stringify({policy:{...fixture.policy,targetPath:'native/darwin-arm64.zip',metadataUrl:'https://updates.example.test/metadata',targetsUrl:'https://updates.example.test/targets',channel:'preview',delivery:'archive',unsignedDevelopment:true,signer:{kind:'tuf'}},bootstrapRootFile:root}));
+    await expect(nativePackagePolicy({OFE_UPDATE_POLICY_FILE:config},'darwin','arm64')).rejects.toThrow(/No unsigned fallback/);
+    const result=await nativePackagePolicy({OFE_DEVELOPMENT_UPDATES:'1',OFE_UPDATE_POLICY_FILE:config},'darwin','arm64');
+    expect(result.signed).toBe(false);expect(result).toHaveProperty('policy.unsignedDevelopment',true);expect(result).toHaveProperty('rootBytes',fixture.bootstrap);
+    await expect(nativePackagePolicy({OFE_SIGNING_REQUIRED:'1',OFE_DEVELOPMENT_UPDATES:'1',OFE_UPDATE_POLICY_FILE:config},'darwin','arm64')).rejects.toThrow(/production|combine/i);
+  });
 });
