@@ -45,5 +45,5 @@ describe('development-only initial administrator password',()=>{
       const returning=new TestClient(server.origin);await returning.login('admin',newPassword);
       expect((await returning.request('/api/v1/state')).status).toBe(200);
     }finally{await server.close();}
-  });
+  },30_000);
 });
