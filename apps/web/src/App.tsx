@@ -54,38 +54,45 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [workspaceNotice,setWorkspaceNotice]=useState<Notice>();
+  const sessionRequest=useRef(0);
   useEffect(() => {
-    let mounted = true;
+    let mounted=true;
+    const request=++sessionRequest.current;
+    const expired = () => { sessionRequest.current++;client.clear();setError('');setInitial(undefined);setSession(undefined);setReady(true); };
     void client.getSession().then(async (authenticated) => {
-      if (!mounted) return;
+      if (!mounted||request!==sessionRequest.current) return;
       if (!authenticated.ok) {
-        if (authenticated.error.code !== 'OFE_AUTH_REQUIRED') setError(authenticated.error.message);
+        if (authenticated.error.code === 'OFE_AUTH_REQUIRED') { expired();return; }
+        setError(authenticated.error.message);
         setReady(true); return;
       }
       const membership = authenticated.value.workspaces.find((item) => item.id === localStorage.getItem('ofe.workspaceId')) ?? authenticated.value.workspaces[0];
       if (!membership) { setError('This account has no workspace membership. Ask an administrator for an invitation.'); setReady(true); return; }
       client.configure(authenticated.value, membership.id);
       const result = await client.load();
-      if (!mounted) return;
+      if (!mounted||request!==sessionRequest.current) return;
       setSession(authenticated.value);
-      if (result.ok) setInitial(result.value); else setError(result.error.message);
+      if (result.ok) { setInitial(result.value);setError(''); } else setError(result.error.message);
       setReady(true);
     });
-    const expired = () => { client.clear(); setInitial(undefined); setSession(undefined); setReady(true); };
     window.addEventListener('ofe:auth-required', expired);
-    return () => { mounted = false; window.removeEventListener('ofe:auth-required', expired); };
+    return () => { mounted=false;window.removeEventListener('ofe:auth-required', expired); };
   }, []);
   async function signedIn(value: AuthSession, workspaceId?: string,warning?:string) {
+    const request=++sessionRequest.current;
     const workspace = value.workspaces.find((item) => item.id === workspaceId) ?? value.workspaces[0];
     if (!workspace) { setError('This account has no workspace membership.'); return; }
     setInitial(undefined);setSession(value);
     client.configure(value, workspace.id);
     const result = await client.load();
+    if(request!==sessionRequest.current)return;
     if (result.ok) { setSession(value); setInitial(result.value); setError('');setWorkspaceNotice(warning?{message:warning,error:true}:undefined); }
     else setError(result.error.message);
   }
   async function signOut() {
+    const request=++sessionRequest.current;
     const result = await client.logout();
+    if(request!==sessionRequest.current)return;
     if (!result.ok) { setError(result.error.message); return; }
     client.clear(); setInitial(undefined); setSession(undefined);
   }

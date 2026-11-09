@@ -16,7 +16,7 @@ export class HttpClient implements FieldClient {
   configure(session: AuthSession, workspaceId: string) {
     const previousDemo=this.session?.workspaces.find(workspace=>workspace.id===this.workspaceId)?.demo;
     const nextDemo=session.workspaces.find(workspace=>workspace.id===workspaceId)?.demo;
-    const changed = this.workspaceId !== workspaceId || this.session?.user.id !== session.user.id || previousDemo?.generation!==nextDemo?.generation;
+    const changed = this.workspaceId !== workspaceId || this.session?.user.id !== session.user.id || this.session?.csrfToken!==session.csrfToken || previousDemo?.generation!==nextDemo?.generation;
     this.session = session;
     this.workspaceId = workspaceId;
     if (changed) {
@@ -55,7 +55,9 @@ export class HttpClient implements FieldClient {
       if (!response.ok) {
         const error = z.object({ ok: z.literal(false), error: appErrorSchema }).safeParse(value);
         if (error.success) {
-          if (response.status === 401 && error.data.error.code === 'OFE_AUTH_REQUIRED') window.dispatchEvent(new Event('ofe:auth-required'));
+          if (response.status === 401 && error.data.error.code === 'OFE_AUTH_REQUIRED') {
+            if(this.session)window.dispatchEvent(new Event('ofe:auth-required'));
+          }
           else if(!path.startsWith('/notifications'))window.dispatchEvent(new CustomEvent('ofe:client-error',{detail:error.data.error}));
           return error.data;
         }

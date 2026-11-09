@@ -76,6 +76,12 @@ probe waits for the actual app frame URL and completed initial navigation before
 attaching, not a fixed sleep; Electron can advertise its target before its first
 frame URL is committed. The exact spawned process is closed after each run.
 
+Client lifecycle coverage also boots an isolated development Vite frontend.
+This exercises React Strict Mode's overlapping session probes and expiration
+while a workspace opens, not just production bundles. Anonymous probes must
+reach sign-in without expiring an absent session; account, workspace and session
+changes must still reject stale responses.
+
 ## Functionality report and UI gallery
 
 The [coverage report](functionality-coverage.md) separates full, partial, missing
