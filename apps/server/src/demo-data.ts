@@ -153,7 +153,7 @@ export async function seedDemoWorkspace(client:PoolClient,workspaceId:string,use
     const demo=demoInputSchema.parse({id:randomUUID(),expectedVersion:0,name:`${account.name} portable export walkthrough`,environment:'Fictional sandbox',status:(['ready','draft','archived']as const)[index%3],url:`https://${companies[index]![3]}.example.test/demo`,notes:'Recorded fictional environment. Nothing is provisioned or contacted.',customer:{type:'existing',id:account.id},callId:call.id});
     await add('demo_records',{id:demo.id,account_id:account.id,call_id:call.id,name:demo.name,environment:demo.environment,status:demo.status,url:demo.url,notes:demo.notes,create_input:demo,created_by:userId});
   }
-  await add('user_experiences',{user_id:userId,body:uiPreferencesSchema.parse({onboarding:{step:3,completed:true},tour:{step:4,completed:true}})});
+  await add('user_experiences',{user_id:userId,body:uiPreferencesSchema.parse({enableAllFeatures:true,onboarding:{step:3,completed:true},tour:{step:4,completed:true}})});
   await add('audit_events',{user_id:userId,action:'demo.created',metadata:{synthetic:true}});
   const context:DemoSeedContext={client,workspaceId,userId,now,stamp,today,revision,accounts,calls,topics,add,owned:(table,row)=>add(table,{user_id:userId,...row})};
   const workflows=await seedDemoWorkflows(context);

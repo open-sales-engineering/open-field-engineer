@@ -32,6 +32,7 @@ export class NativeSessionGate{
   }
   private async identity(input:DesktopScope){
     const scope=desktopScopeSchema.parse(input),session=await this.get('/auth/session',authSessionSchema);
+    if(session.user.passwordChangeRequired){this.forget();throw new NativeError('OFE_NATIVE_PASSWORD_CHANGE','Change your initial password before using native files or offline data.');}
     if(session.user.id!==scope.userId||!session.workspaces.some(workspace=>workspace.id===scope.workspaceId))throw new NativeError('OFE_NATIVE_SCOPE','The current signed-in user/workspace differs from this local file permission.');
     const sessionKey=hash(`${this.origin}:${session.user.id}:${session.csrfToken}`);
     if(this.sessionKey&&this.sessionKey!==sessionKey){this.epoch++;this.changed();}this.sessionKey=sessionKey;

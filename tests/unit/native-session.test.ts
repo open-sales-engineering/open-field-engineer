@@ -29,4 +29,10 @@ describe('native bridge trusted frame and actual authenticated owner boundaries'
     const scope={userId:randomUUID(),workspaceId:randomUUID()},http=vi.fn<typeof fetch>().mockResolvedValue(Response.json({private:'synthetic-private-error-body'},{status:401}));
     await expect(new NativeSessionGate('https://app.example.test',http,()=>{}).authority(scope)).rejects.toMatchObject({code:'OFE_NATIVE_AUTH'});
   });
+  it('refuses native authority until an initial password has been changed',async()=>{
+    const scope={userId:randomUUID(),workspaceId:randomUUID()},changed=vi.fn();
+    const http=vi.fn<typeof fetch>().mockResolvedValue(Response.json({ok:true,value:{user:{id:scope.userId,email:'synthetic-initial@example.test',displayName:'Synthetic initial owner',isPlatformAdmin:true,passwordChangeRequired:true},workspaces:[{id:scope.workspaceId,name:'Synthetic workspace',role:'owner'}],csrfToken:'synthetic-initial-session'}}));
+    await expect(new NativeSessionGate('https://app.example.test',http,changed).authority(scope)).rejects.toMatchObject({code:'OFE_NATIVE_PASSWORD_CHANGE'});
+    expect(changed).toHaveBeenCalledOnce();
+  });
 });

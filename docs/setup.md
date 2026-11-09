@@ -17,9 +17,19 @@ Vite proxies `/api` to the development backend on port 4311. Its public OAuth or
 5173, so development callbacks must use that port.
 
 `dev:config` creates `.env.development.local` with mode 0600, random database passwords, a
-32-byte encryption key and a bootstrap administrator password. Read those values
-locally; do not paste them into issues, prompts or commits. Existing generated
-credentials are preserved. The default bootstrap email is `admin@example.test`.
+32-byte encryption key and the initial **development-only** login `admin` / `admin`.
+The bootstrap email remains `admin@example.test`; `admin` is its development
+login alias. Before workspace access, the server requires the current password
+and a different new password of at least 12 characters, then rotates the session
+and revokes older sessions. Closing/reloading the page cannot bypass this step.
+Native file/offline authority is unavailable until it is complete.
+
+The well-known login is accepted only with development configuration on a
+loopback server/public origin, never in production or test mode. Do not expose
+the development server publicly. Production profiles retain strong random
+bootstrap passwords. Database passwords and encryption keys remain random in
+both environments; read them locally, never paste them into issues or prompts.
+Existing generated profiles and account passwords are preserved, not reset.
 
 The `ofe_development` database binds to loopback port 55433 and uses its own
 persistent volume. Note Vault files use `.ofe-data-development`. Production uses
@@ -71,9 +81,29 @@ only routing identifiers or a deletion count, not business content.
 
 An empty installation requires `OFE_BOOTSTRAP_EMAIL` and
 `OFE_BOOTSTRAP_PASSWORD`. Bootstrap runs once and does not reset existing users.
-Remove bootstrap values from a long-lived server after initial provisioning.
+Remove bootstrap values from a long-lived production server after provisioning.
+For fresh development, retain the generated profile to keep the `admin` alias;
+its bootstrap password is not the current password after a successful change.
+Restarting or rerunning configuration never resets an existing account.
 Owners/admins invite members by email with a single-use, 72-hour invitation.
-Existing users sign in before accepting another workspace invitation.
+Existing users open the invitation link and choose **Sign in with an existing
+account**, then confirm the signed-in email and choose **Accept invitation**.
+If already signed in, the confirmation appears directly. **Use a different
+account** signs out while retaining the pending invitation for that page;
+**Cancel invitation** leaves existing memberships unchanged. A required initial
+password change happens before accepting, including for accounts that currently
+have no workspace membership.
+
+Acceptance opens the invited workspace, even when the account belongs to other
+workspaces already. Email-bound, expired or reused links cannot grant access,
+and an existing membership's role is not silently replaced. New users can still
+choose **Create invited account**. Registered SSO users can choose **Accept
+invitation with SSO**; the invitation stays in server-owned OAuth state and is
+consumed only with a matching verified identity.
+
+Invitation tokens are removed from the URL, held only in page memory and never
+saved to browser storage. If you reload before accepting, reopen the original
+invitation link. Completed membership and workspace selection survive reload.
 
 For a populated fictional walkthrough, choose **Create demo workspace** after
 sign-in. It creates a separate owner-private, editable workspace with no copied
@@ -91,6 +121,11 @@ your own company, create call topics and add products/services with plans.
 Configuration starts empty and needs no source-code or prompt edits. See
 [company configuration](company-configuration.md) for license, metered and hybrid
 examples, unknown-price semantics and historical-topic behavior.
+
+**Settings > Features, navigation, shortcuts and setup** includes
+**Enable all features by default**. Save personal preferences to adopt current
+and future graduated features automatically. Experiments remain separate
+explicit opt-ins. See [feature adoption](feature-settings.md).
 
 For SSO, configure:
 

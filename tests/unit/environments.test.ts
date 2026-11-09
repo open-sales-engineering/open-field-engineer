@@ -20,6 +20,7 @@ describe('separate development and production profiles',()=>{
     const development=parseEnv(await readFile(join(directory,'.env.development.local'),'utf8'));
     expect(development.NODE_ENV).toBe('development');
     expect(development.OFE_ENVIRONMENT).toBe('development');
+    expect(development.OFE_BOOTSTRAP_PASSWORD).toBe('admin');
     expect(new URL(development.DATABASE_URL!).pathname).toBe('/ofe_development');
     expect(new URL(development.MIGRATION_DATABASE_URL!).pathname).toBe('/ofe_development');
     expect(development.OFE_DATA_DIR).toBe('.ofe-data-development');
@@ -36,6 +37,18 @@ describe('separate development and production profiles',()=>{
     expect(production.OFE_RUNTIME_DB_PASSWORD).not.toBe(development.OFE_RUNTIME_DB_PASSWORD);
     expect(()=>assertEnvironmentSeparation(development,production)).not.toThrow();
     expect(()=>readConfig({...development,NODE_ENV:'production'})).toThrow(/environment/i);
+  });
+  it('limits the well-known initial password to new loopback development installs',async()=>{
+    directory=await mkdtemp(join(tmpdir(),'ofe-environments-'));
+    const development=await generateEnvironment('development',{directory}),production=await generateEnvironment('production',{directory});
+    expect(readConfig(development).developmentBootstrap).toBe(true);
+    expect(production.OFE_BOOTSTRAP_PASSWORD!.length).toBeGreaterThanOrEqual(12);
+    expect(()=>readConfig({...production,OFE_BOOTSTRAP_PASSWORD:'admin'})).toThrow(/development-only/);
+    expect(()=>readConfig({...development,OFE_HOST:'0.0.0.0'})).toThrow(/loopback/);
+    expect(()=>readConfig({...development,OFE_PUBLIC_URL:'https://synthetic.example.test'})).toThrow(/loopback/);
+    const original=await readFile(join(directory,'.env.development.local'),'utf8');
+    await generateEnvironment('development',{directory});
+    expect(await readFile(join(directory,'.env.development.local'),'utf8')).toBe(original);
   });
 
   it('selects the requested profile instead of inherited database URLs and legacy configuration',async()=>{

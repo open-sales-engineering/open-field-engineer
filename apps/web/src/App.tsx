@@ -5,6 +5,8 @@ import type { Account,AppState, AuthSession, ConnectorSave, FieldClient, Entity,
 import {jobSummarySchema} from '@ofe/contracts/runtime';
 import { client } from './api';
 import { Login } from './components/Login';
+import {InitialPasswordChange} from './components/InitialPasswordChange';
+import {WorkspaceInvitation} from './components/WorkspaceInvitation';
 import type {ActiveAssistantRun} from './components/Assistant';
 import { Modal } from './components/Modal';
 import type {RecordDraft} from './components/RecordEditor';
@@ -14,7 +16,7 @@ import {SidebarNavigation} from './components/SidebarNavigation';
 import {AppLogo} from './components/AppLogo';
 import {DemoWorkspaceControls} from './components/DemoWorkspaceControls';
 import {ExperienceControls} from './components/ExperienceControls';
-import {uiExperienceSchema,notificationSchema,notificationInputSchema,shortcutActions,careerIntent} from '@ofe/contracts/domain';
+import {uiExperienceSchema,notificationSchema,notificationInputSchema,shortcutActions,careerIntent,isViewEnabled} from '@ofe/contracts/domain';
 import {appErrorSchema} from '@ofe/contracts/runtime';
 import {z} from 'zod';
 const initialPage=():Page=>navigation.find((item)=>item.id===new URL(location.href).searchParams.get('view'))?.id??'overview';
@@ -47,6 +49,11 @@ type Confirmation =
   | { kind: 'record'; entity: Entity; id: string; label: string }
   | { kind: 'provider' | 'connector'; id: string; label: string };
 interface Notice { message: string; error: boolean }
+function workspaceHint(){
+  const url=new URL(location.href),hint=url.searchParams.get('workspace')??localStorage.getItem('ofe.workspaceId');
+  if(url.searchParams.has('workspace')){url.searchParams.delete('workspace');history.replaceState(history.state,'',`${url.pathname}${url.search}${url.hash}`);}
+  return hint;
+}
 
 export function App() {
   const [initial, setInitial] = useState<AppState>();
@@ -54,44 +61,80 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [workspaceNotice,setWorkspaceNotice]=useState<Notice>();
+  const [invitation,setInvitation]=useState(()=>new URL(location.href).searchParams.get('invite')??undefined);
+  const [invitationSignIn,setInvitationSignIn]=useState(false);
+  const sessionRequest=useRef(0);
+  useEffect(()=>{
+    if(invitation===undefined)return;
+    const url=new URL(location.href);url.searchParams.delete('invite');
+    history.replaceState(history.state,'',`${url.pathname}${url.search}${url.hash}`);
+  },[invitation]);
   useEffect(() => {
-    let mounted = true;
+    let mounted=true;
+    const request=++sessionRequest.current;
+    const expired = () => { sessionRequest.current++;client.clear();setError('');setInitial(undefined);setSession(undefined);setReady(true); };
     void client.getSession().then(async (authenticated) => {
-      if (!mounted) return;
+      if (!mounted||request!==sessionRequest.current) return;
       if (!authenticated.ok) {
-        if (authenticated.error.code !== 'OFE_AUTH_REQUIRED') setError(authenticated.error.message);
+        if (authenticated.error.code === 'OFE_AUTH_REQUIRED') { expired();return; }
+        setError(authenticated.error.message);
         setReady(true); return;
       }
-      const membership = authenticated.value.workspaces.find((item) => item.id === localStorage.getItem('ofe.workspaceId')) ?? authenticated.value.workspaces[0];
+      if(invitation!==undefined||authenticated.value.user.passwordChangeRequired){
+        client.configure(authenticated.value);setSession(authenticated.value);setInitial(undefined);setError('');setReady(true);return;
+      }
+      const selected=workspaceHint();
+      const membership = authenticated.value.workspaces.find((item) => item.id === selected) ?? authenticated.value.workspaces[0];
       if (!membership) { setError('This account has no workspace membership. Ask an administrator for an invitation.'); setReady(true); return; }
       client.configure(authenticated.value, membership.id);
       const result = await client.load();
-      if (!mounted) return;
+      if (!mounted||request!==sessionRequest.current) return;
       setSession(authenticated.value);
-      if (result.ok) setInitial(result.value); else setError(result.error.message);
+      if (result.ok) { setInitial(result.value);setError(''); } else setError(result.error.message);
       setReady(true);
     });
-    const expired = () => { client.clear(); setInitial(undefined); setSession(undefined); setReady(true); };
     window.addEventListener('ofe:auth-required', expired);
-    return () => { mounted = false; window.removeEventListener('ofe:auth-required', expired); };
-  }, []);
+    return () => { mounted=false;window.removeEventListener('ofe:auth-required', expired); };
+  }, [invitation]);
   async function signedIn(value: AuthSession, workspaceId?: string,warning?:string) {
-    const workspace = value.workspaces.find((item) => item.id === workspaceId) ?? value.workspaces[0];
+    const request=++sessionRequest.current;
+    if(invitation!==undefined||value.user.passwordChangeRequired){
+      client.configure(value);setInitial(undefined);setSession(value);setError('');setReady(true);return;
+    }
+    const selected=workspaceId??workspaceHint();
+    const workspace = value.workspaces.find((item) => item.id === selected) ?? value.workspaces[0];
     if (!workspace) { setError('This account has no workspace membership.'); return; }
     setInitial(undefined);setSession(value);
     client.configure(value, workspace.id);
     const result = await client.load();
+    if(request!==sessionRequest.current)return;
     if (result.ok) { setSession(value); setInitial(result.value); setError('');setWorkspaceNotice(warning?{message:warning,error:true}:undefined); }
     else setError(result.error.message);
   }
   async function signOut() {
+    const request=++sessionRequest.current;
     const result = await client.logout();
+    if(request!==sessionRequest.current)return;
     if (!result.ok) { setError(result.error.message); return; }
     client.clear(); setInitial(undefined); setSession(undefined);
+    if(invitation!==undefined)setInvitationSignIn(true);
+  }
+  function invitationFinished(value?:AuthSession,workspaceId?:string){
+    sessionRequest.current++;
+    if(value){
+      const selected=workspaceId??workspaceHint(),membership=value.workspaces.find(workspace=>workspace.id===selected)??value.workspaces[0];
+      client.configure(value,membership?.id);setSession(value);
+    }else{client.clear();setSession(undefined);}
+    setInitial(undefined);setError('');setWorkspaceNotice(undefined);setReady(false);setInvitation(undefined);
+  }
+  function invitationSignedOut(){
+    sessionRequest.current++;client.clear();setInitial(undefined);setSession(undefined);setError('');setReady(true);setInvitationSignIn(true);
   }
   if (error) return <div className="startup-screen"><h1>Could not open the workspace</h1><p role="alert">{error}</p><button type="button" className="button" onClick={() => window.location.reload()}>Retry</button></div>;
   if (!ready) return <div className="startup-screen" role="status"><AppLogo/><p>Connecting to your server...</p></div>;
-  if (!session) return <Login onLogin={(value) => { void signedIn(value); }} />;
+  if (!session) return <Login onLogin={(value) => { void signedIn(value); }} invitation={invitation} preferSignIn={invitationSignIn} onInvitationAccepted={value=>invitationFinished(value,value.workspaces[0]?.id)} onCancelInvitation={()=>invitationFinished()}/>;
+  if(session.user.passwordChangeRequired)return <InitialPasswordChange onChanged={signedIn} onSignOut={()=>{void signOut();}}/>;
+  if(invitation!==undefined)return <WorkspaceInvitation token={invitation} session={session} onAccepted={invitationFinished} onSignedOut={invitationSignedOut} onCanceled={invitationFinished}/>;
   if (!initial) return <div className="startup-screen" role="status">Opening the selected workspace...</div>;
   return <Workbench key={`${session.user.id}:${initial.workspaceId}:${initial.demo?.generation??0}`} api={client} initial={initial} session={session} initialNotice={workspaceNotice}
     signOut={() => { void signOut(); }} switchWorkspace={(id) => { void signedIn(session, id); }} demoOpened={signedIn} />;
@@ -102,7 +145,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
   demoOpened(session:AuthSession,workspaceId:string,warning?:string):Promise<void>;initialNotice?:Notice;
 }) {
   const [state, setState] = useState(initial);
-  const [page, setPage] = useState<Page>(initialPage);
+  const [requestedPage, setPage] = useState<Page>(initialPage);
   const [accountId, setAccountId] = useState<string|undefined>(()=>initial.workspace.accounts.find((row)=>row.id===new URL(location.href).searchParams.get('account'))?.id);
   const [demoCallId,setDemoCallId]=useState<string|undefined>(()=>initial.workspace.engagements.find(call=>call.id===new URL(location.href).searchParams.get('call'))?.id);
   const [providerId, setProviderId] = useState('');
@@ -125,6 +168,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
   const [approvalError, setApprovalError] = useState('');
   const [notice, setNotice] = useState<Notice|undefined>(initialNotice);
   const [experience,setExperience]=useState(()=>initial.experience??uiExperienceSchema.parse({settings:{},version:0}));
+  const page=isViewEnabled(requestedPage,experience.settings)?requestedPage:'overview';
   const [setupOpen,setSetupOpen]=useState(false),[tourOpen,setTourOpen]=useState(false),[notificationsOpen,setNotificationsOpen]=useState(false);
   const [notificationCount,setNotificationCount]=useState(0),[countdown,setCountdown]=useState(0);
   const [helpOpen,setHelpOpen]=useState(false);
@@ -368,7 +412,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
     <a href="#main-content" className="skip-link">Skip to main content</a>
     <aside className="sidebar">
       <div className="brand"><AppLogo decorative/><div><strong>Open Field Engineer</strong><span>Pre-sales / post-sales</span></div></div>
-      <SidebarNavigation page={page} onNavigate={setPage} preferences={experience.settings.navigation}/>
+      <SidebarNavigation page={page} onNavigate={setPage} preferences={experience.settings.navigation} featurePreferences={experience.settings}/>
       <div className="sidebar-bottom"><div className="local-status"><HardDrive size={17} aria-hidden="true" /><span>{state.workspaceName}</span></div><p>{session.user.displayName} / {state.role}</p><p>{active ? 'Server task continues while you navigate.' : 'Provider keys and records stay on your server.'}</p><button className="button secondary small" type="button" onClick={signOut}>Sign out</button><small>Open Field Engineer {state.version}</small></div>
     </aside>
     <div className="workspace-shell">

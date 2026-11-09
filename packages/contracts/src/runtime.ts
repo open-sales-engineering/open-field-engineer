@@ -8,12 +8,13 @@ import {companyConfigurationStateSchema,emptyCompanyConfiguration} from './compa
 import {demoWorkspaceInfoSchema} from './demo.js';
 
 export const appErrorSchema = z.object({ code: z.string(), message: z.string(), requestId: z.string().optional() });
-export const userSummarySchema = z.object({ id: z.uuid(), email: z.email(), displayName: z.string(), isPlatformAdmin: z.boolean() });
+export const userSummarySchema = z.object({ id: z.uuid(), email: z.email(), displayName: z.string(), isPlatformAdmin: z.boolean(),passwordChangeRequired:z.boolean().default(false) });
 export const authSessionSchema = z.object({
   user: userSummarySchema,
   workspaces: z.array(z.object({ id: z.uuid(), name: z.string(), role: roleSchema, demo:demoWorkspaceInfoSchema.optional() })),
   csrfToken: z.string(),
 });
+export const invitationJoinResultSchema=authSessionSchema.extend({joinedWorkspaceId:z.uuid()}).refine(value=>value.workspaces.some(workspace=>workspace.id===value.joinedWorkspaceId),'The joined workspace must belong to this session.');
 export const demoWorkspaceResultSchema=z.object({
   workspaceId:z.uuid(),demo:demoWorkspaceInfoSchema,session:authSessionSchema,
   warning:z.string().optional(),

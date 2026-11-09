@@ -71,7 +71,7 @@ export async function generateEnvironment(environment:Environment,options:{direc
     DATABASE_URL:`postgres://ofe_app:${runtimePassword}@127.0.0.1:${profile.databasePort}/${profile.database}`,
     MIGRATION_DATABASE_URL:`postgres://ofe:${databasePassword}@127.0.0.1:${profile.databasePort}/${profile.database}`,
     OFE_MASTER_KEY:randomBytes(32).toString('base64'),OFE_PUBLIC_URL:profile.publicUrl,OFE_PORT:String(profile.serverPort),
-    OFE_BOOTSTRAP_EMAIL:'admin@example.test',OFE_BOOTSTRAP_PASSWORD:randomBytes(24).toString('base64url'),OFE_DATA_DIR:profile.dataDirectory,
+    OFE_BOOTSTRAP_EMAIL:'admin@example.test',OFE_BOOTSTRAP_PASSWORD:environment==='development'?'admin':randomBytes(24).toString('base64url'),OFE_DATA_DIR:profile.dataDirectory,
   };
   if(imported){
     for(const [key,value]of Object.entries(imported))if(value!==undefined&&(['DATABASE_URL','MIGRATION_DATABASE_URL'].includes(key)||key.startsWith('OFE_')))values[key]=value;

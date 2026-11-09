@@ -104,9 +104,17 @@ export async function createApplication(config: ServerConfig, database = new Dat
   const inFlight=new Set<Promise<unknown>>();
   const closeStreams=new Set<()=>void>();
   const operationalScopes=new WeakMap<Request,OperationalContext>();
+  const refuseDraining=(response:Response)=>{
+    if(response.destroyed||response.writableEnded)return;
+    const requestId=String(response.getHeader('X-Request-Id')??randomUUID());
+    response.status(503).set({'Cache-Control':'no-store','X-Request-Id':requestId}).json({ok:false,error:{code:'OFE_SERVER_DRAINING',message:'The server is draining for trusted maintenance. Retry after it restarts.',requestId}});
+  };
   app.disable('x-powered-by');
   if (config.OFE_TRUST_PROXY === '1') app.set('trust proxy', 1);
-  app.use((_request,_response,next)=>{if(draining){next(new OperationError('OFE_SERVER_DRAINING','The server is draining for trusted maintenance. New work is refused.',503));return;}void database.assertAdmission().then(()=>next(),next);});
+  app.use((_request,response,next)=>{
+    if(draining){refuseDraining(response);return;}
+    void database.assertAdmission().then(()=>{if(draining)refuseDraining(response);else next();},error=>{if(draining)refuseDraining(response);else next(error);});
+  });
   app.use(helmet({
     contentSecurityPolicy: { directives: {
       defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'"],
@@ -132,16 +140,16 @@ export async function createApplication(config: ServerConfig, database = new Dat
   const oidcCookie = `${config.secureCookies?'__Host-':''}${cookiePrefix}_oidc`;
   const cookieOptions = { httpOnly: true, secure: config.secureCookies, sameSite: 'lax' as const, path: '/' };
   const cookies = (request: Request) => parseCookie(request.headers.cookie ?? '');
-  const authenticated = (request: Request) => auth.authenticate(cookies(request)[sessionCookie]);
+  const authenticated = (request: Request,allowPasswordChange=false) => auth.authenticate(cookies(request)[sessionCookie],allowPasswordChange);
   function verifyOrigin(request: Request) {
     const origin = request.get('origin');
     const allowed = [config.publicOrigin, ...(config.NODE_ENV === 'development' ? ['http://127.0.0.1:5173'] : [])];
     if (!origin || !allowed.includes(origin)) throw new OperationError('OFE_ORIGIN', 'This request did not originate from the configured app.', 403);
     if (!request.is('application/json')) throw new OperationError('OFE_CONTENT_TYPE', 'Use an application/json request.', 415);
   }
-  async function mutationSession(request: Request) {
+  async function mutationSession(request: Request,allowPasswordChange=false) {
     verifyOrigin(request);
-    const session = await authenticated(request);
+    const session = await authenticated(request,allowPasswordChange);
     auth.validateCsrf(session, request.get('x-ofe-csrf'));
     return session;
   }
@@ -188,8 +196,19 @@ export async function createApplication(config: ServerConfig, database = new Dat
     await database.pool.query('SELECT 1');
     return json(response, { status: 'ready' });
   });
-  route('get', '/api/v1/auth/options', async (_request, response) => json(response, { password: true, oidc: oidc.enabled }));
-  route('get', '/api/v1/auth/session', async (request, response) => json(response, await auth.sessionData(await authenticated(request))));
+  route('get', '/api/v1/auth/options', async (_request, response) => json(response, { password: true, oidc: oidc.enabled,...await auth.loginOptions() }));
+  route('get', '/api/v1/auth/session', async (request, response) => json(response, await auth.sessionData(await authenticated(request,true))));
+  route('post','/api/v1/auth/password/changes',async(request,response)=>{
+    const session=await mutationSession(request,true),workspaceId=request.get('x-ofe-workspace');
+    if(workspaceId){
+      const membership=(await auth.sessionData(session)).workspaces.find(workspace=>workspace.id===workspaceId);
+      if(!membership)throw new OperationError('OFE_NOT_FOUND','Workspace not found.',404);
+      if(membership.demo)throw new OperationError('OFE_DEMO_PRIVATE','Change account passwords outside the demo workspace.',403);
+    }
+    const result=await auth.changePassword(session,request.body,request.ip??'unknown');
+    response.cookie(sessionCookie,result.token,{...cookieOptions,maxAge:7*86400_000});
+    return json(response,result.session);
+  });
   route('post','/api/v1/demo-workspaces',async(request,response)=>{
     const result=await new DemoWorkspaceService(auth).create(await mutationSession(request),request.body);
     return json(response,result.value,result.created?201:200);
@@ -204,7 +223,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
     return json(response, result.session);
   });
   route('post', '/api/v1/auth/logout', async (request, response) => {
-    const session = await mutationSession(request);
+    const session = await mutationSession(request,true);
     await auth.logout(session);
     response.clearCookie(sessionCookie, cookieOptions);
     return json(response, null);
@@ -236,7 +255,9 @@ export async function createApplication(config: ServerConfig, database = new Dat
     const result = await oidc.callback(new URL(request.originalUrl, config.publicOrigin), cookies(request)[oidcCookie], session);
     response.clearCookie(oidcCookie, cookieOptions);
     response.cookie(sessionCookie, result.token, { ...cookieOptions, maxAge: 7 * 86400_000 });
-    return response.redirect(303, `${config.publicOrigin}/`);
+    const destination=new URL('/',config.publicOrigin);
+    if(result.joinedWorkspaceId)destination.searchParams.set('workspace',result.joinedWorkspaceId);
+    return response.redirect(303,destination.toString());
   });
 
   route('get', '/api/v1/state', async (request, response) => {
@@ -696,6 +717,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
   });
   route('get', '/api/v1/events', async (request, response) => {
     const repo = await repository(request);
+    if(draining||response.destroyed||response.writableEnded){refuseDraining(response);return;}
     let lastId = z.coerce.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).parse(request.get('last-event-id') ?? request.query.after ?? 0);
     response.status(200).set({ 'Content-Type': 'text/event-stream', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     response.flushHeaders();

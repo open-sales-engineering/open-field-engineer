@@ -92,6 +92,11 @@ stream uses the equivalent `demoGeneration` query parameter and a dedicated
 
 ## Adding or changing features
 
+Dataset version 2 includes the owner-private **Enable all features by default**
+preference, with graduated features enabled and no experimental opt-ins.
+Reset an older demo explicitly to load the new example without overwriting
+regular-workspace preferences or changing an account password.
+
 **Demo fixtures are part of every data-bearing feature, not optional follow-up
 work.** New fields, states and nested editors need meaningful linked fictional
 examples and behavioral assertions, even when the feature reuses an existing

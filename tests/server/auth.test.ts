@@ -104,4 +104,14 @@ describe('shared server authentication and tenant boundaries', () => {
     expect((await client.request('/api/v1/auth/logout','POST')).status).toBe(200);
     expect((await client.request('/api/v1/auth/session')).status).toBe(401);
   });
+  it('identifies an accepted existing membership without changing its role',async()=>{
+    const invitation=(await(await owner.request('/api/v1/invitations','POST',{email:'owner@example.test',role:'viewer'})).json()).value;
+    const token=new URL(invitation.url).searchParams.get('invite');
+    const joined=await owner.request('/api/v1/auth/invitations/join','POST',{token});
+    expect(joined.status).toBe(200);
+    const result=(await joined.json()).value;
+    expect(result.joinedWorkspaceId).toBe(owner.workspaceId);
+    expect(result.workspaces.find((workspace:{id:string})=>workspace.id===owner.workspaceId).role).toBe('owner');
+    expect((await owner.request('/api/v1/auth/invitations/join','POST',{token})).status).toBe(400);
+  });
 });

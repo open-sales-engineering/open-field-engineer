@@ -41,6 +41,7 @@ or [using the workbench](workflows.md). Return to the [project README](../README
 - [Portable skills and private legacy-memory review](portable-workflows-memory.md)
 - [Calendar corrections and reviewed imports](calendar-workflows.md)
 - [Personal navigation, shortcuts and notifications](personal-workspace.md)
+- [Graduated features and explicit experimental opt-ins](feature-settings.md)
 - [Reviewed writing, Chat purposes and app help](writing-research.md)
 - [Semantic Chat source planning](semantic-source-planning.md)
 - [Model capabilities and consented probes](model-capabilities.md)

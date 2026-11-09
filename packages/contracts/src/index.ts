@@ -402,6 +402,7 @@ export interface UserSummary {
   displayName: string;
   email: string;
   isPlatformAdmin: boolean;
+  passwordChangeRequired?: boolean;
 }
 export interface WorkspaceMembership {
   id: string;
@@ -414,10 +415,20 @@ export interface AuthSession {
   workspaces: WorkspaceMembership[];
   csrfToken: string;
 }
+export interface InvitationJoinResult extends AuthSession{joinedWorkspaceId:string}
 export const loginSchema = z.object({
-  email: z.email().max(254),
+  email: z.union([z.email().max(254),z.literal('admin')]),
   password: z.string().min(1).max(1024),
 }).strict();
+export const passwordChangeSchema=z.object({
+  currentPassword:z.string().min(1).max(1024),
+  newPassword:z.string().min(12).max(1024),
+  confirmPassword:z.string().min(12).max(1024),
+}).strict().superRefine((value,context)=>{
+  if(value.newPassword!==value.confirmPassword)context.addIssue({code:'custom',path:['confirmPassword'],message:'The new passwords must match.'});
+  if(value.newPassword===value.currentPassword)context.addIssue({code:'custom',path:['newPassword'],message:'Choose a different password.'});
+});
+export type PasswordChangeInput=z.input<typeof passwordChangeSchema>;
 export const inviteSchema = z.object({
   email: z.email().max(254),
   role: roleSchema.exclude(['owner']),

@@ -1,23 +1,29 @@
-import {afterEach,describe,expect,it,vi} from 'vitest';
+import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {randomUUID} from 'node:crypto';
 import {appStateSchema} from '@ofe/contracts/runtime';
 import {testServer,TestClient,testRepository} from '../support/server';
 
 describe('isolated synthetic demo workspaces',()=>{
-  let server:Awaited<ReturnType<typeof testServer>>|undefined;
-  afterEach(async()=>{vi.restoreAllMocks();await server?.close();server=undefined;});
+  let server:Awaited<ReturnType<typeof testServer>>,active=false;
+  beforeEach(async()=>{
+    active=false;
+    server=await testServer({OFE_OIDC_ISSUER:'http://127.0.0.1:1',OFE_OIDC_CLIENT_ID:'synthetic-demo-client'});
+    active=true;
+  },30_000);
+  afterEach(async()=>{vi.restoreAllMocks();if(active){active=false;await server.close();}});
 
   it('creates a populated personal demo without changing the real workspace',async()=>{
-    server=await testServer();
     const client=new TestClient(server.origin);await client.login();
     const realWorkspace=client.workspaceId;
     const response=await client.request('/api/v1/demo-workspaces','POST');
     expect(response.status).toBe(201);
     const created=(await response.json()).value;
-    expect(created.session.workspaces.find((workspace:{id:string})=>workspace.id===created.workspaceId).demo).toMatchObject({generation:1,datasetVersion:1});
+    expect(created.session.workspaces.find((workspace:{id:string})=>workspace.id===created.workspaceId).demo).toMatchObject({generation:1,datasetVersion:2});
     client.workspaceId=created.workspaceId;
     const state=(await(await client.request('/api/v1/state')).json()).value;
-    expect(state.demo).toMatchObject({generation:1,datasetVersion:1});
+    expect(state.demo).toMatchObject({generation:1,datasetVersion:2});
+    expect(state.experience.settings.enableAllFeatures).toBe(true);
+    expect(state.experience.settings.experimentalFeatures).toEqual([]);
     expect(state.workspace.accounts.map((account:{name:string})=>account.name)).toEqual(expect.arrayContaining(['ACME Inc','German Sandals GmbH','Fantastic Cola Inc']));
     expect(state.workspace.engagements.length).toBeGreaterThanOrEqual(6);
     expect(state.workspace.opportunities.length).toBeGreaterThanOrEqual(6);
@@ -29,7 +35,6 @@ describe('isolated synthetic demo workspaces',()=>{
   });
 
   it('resets only the demo, preserves its identity and rejects stale reset confirmations',async()=>{
-    server=await testServer();
     const client=new TestClient(server.origin);await client.login();
     const realWorkspace=client.workspaceId;
     await client.request('/api/v1/workspace/mutations','POST',{type:'save-account',name:'Synthetic real-workspace fixture',industry:'Testing',website:'',notes:'Must survive a demo reset.'});
@@ -39,7 +44,7 @@ describe('isolated synthetic demo workspaces',()=>{
     const before=(await(await client.request('/api/v1/state')).json()).value;
     const response=await client.request(`/api/v1/demo-workspaces/${created.workspaceId}/resets`,'POST',{expectedGeneration:1,confirm:true});
     expect(response.status).toBe(200);
-    expect((await response.json()).value).toMatchObject({workspaceId:created.workspaceId,demo:{generation:2,datasetVersion:1}});
+    expect((await response.json()).value).toMatchObject({workspaceId:created.workspaceId,demo:{generation:2,datasetVersion:2}});
     const after=(await(await client.request('/api/v1/state')).json()).value;
     expect(after.workspace.revision).toBeGreaterThan(before.workspace.revision);
     expect(after.workspace.accounts).toHaveLength(7);
@@ -52,7 +57,6 @@ describe('isolated synthetic demo workspaces',()=>{
   });
 
   it('preserves membership through reset and fences old-generation clients without expiring their session',async()=>{
-    server=await testServer();
     const client=new TestClient(server.origin);await client.login();
     const created=(await(await client.request('/api/v1/demo-workspaces','POST')).json()).value;
     client.workspaceId=created.workspaceId;
@@ -67,7 +71,6 @@ describe('isolated synthetic demo workspaces',()=>{
   });
 
   it('rejects incomplete demo metadata and runnable jobs or schedules at the database boundary',async()=>{
-    server=await testServer();
     const client=new TestClient(server.origin);await client.login();
     const created=(await(await client.request('/api/v1/demo-workspaces','POST')).json()).value;
     client.workspaceId=created.workspaceId;
@@ -78,7 +81,6 @@ describe('isolated synthetic demo workspaces',()=>{
   });
 
   it('blocks live boundaries, stores no demo credentials and preserves the original private provider',async()=>{
-    server=await testServer({OFE_OIDC_ISSUER:'http://127.0.0.1:1',OFE_OIDC_CLIENT_ID:'synthetic-demo-client'});
     const client=new TestClient(server.origin);await client.login();
     const realWorkspace=client.workspaceId,realProvider=randomUUID();
     expect((await client.request(`/api/v1/providers/${realProvider}`,'PUT',{config:{id:realProvider,label:'Synthetic real-workspace provider',kind:'compatible',baseUrl:'https://model.example.test/v1',model:'fixture-model',keyMode:'stored'},apiKey:'synthetic-fixture-key-never-real'})).status).toBe(200);
@@ -121,7 +123,6 @@ describe('isolated synthetic demo workspaces',()=>{
   });
 
   it('reuses concurrent creation and gives each member an isolated demo without elevating regular permissions',async()=>{
-    server=await testServer();
     const owner=new TestClient(server.origin);await owner.login();
     const regular=owner.workspaceId;
     const responses=await Promise.all([owner.request('/api/v1/demo-workspaces','POST'),owner.request('/api/v1/demo-workspaces','POST')]);

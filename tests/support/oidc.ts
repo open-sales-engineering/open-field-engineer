@@ -5,7 +5,7 @@ export async function identityFixture(){
   const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
   const kid='synthetic-key';
   const jwk={...publicKey.export({format:'jwk'}),kid,use:'sig',alg:'RS256'};
-  const grants=new Map<string,{nonce:string;challenge:string;email:string;badNonce:boolean}>();
+  const grants=new Map<string,{nonce:string;challenge:string;email:string;subject:string;badNonce:boolean}>();
   let origin='';
   let invalidNonce=false;
   const server=createServer((request,response)=>{
@@ -25,7 +25,7 @@ export async function identityFixture(){
         }
         const now=Math.floor(Date.now()/1000);
         const header=Buffer.from(JSON.stringify({alg:'RS256',kid})).toString('base64url');
-        const payload=Buffer.from(JSON.stringify({iss:origin,aud:'synthetic-client',sub:`synthetic-subject:${grant.email}`,iat:now,exp:now+300,nonce:grant.badNonce?'invalid-synthetic-nonce':grant.nonce,email:grant.email,email_verified:true,name:'Synthetic SSO member'})).toString('base64url');
+        const payload=Buffer.from(JSON.stringify({iss:origin,aud:'synthetic-client',sub:grant.subject,iat:now,exp:now+300,nonce:grant.badNonce?'invalid-synthetic-nonce':grant.nonce,email:grant.email,email_verified:true,name:'Synthetic SSO member'})).toString('base64url');
         const signature=sign('RSA-SHA256',Buffer.from(`${header}.${payload}`),privateKey).toString('base64url');
         response.end(JSON.stringify({access_token:'synthetic-identity-access',token_type:'Bearer',expires_in:300,id_token:`${header}.${payload}.${signature}`}));return;
       }
@@ -37,11 +37,11 @@ export async function identityFixture(){
   origin=`http://127.0.0.1:${address.port}`;
   return{
     origin,
-    callback(authorizationUrl:string,email='owner@example.test'){
+    callback(authorizationUrl:string,email='owner@example.test',subject=`synthetic-subject:${email}`){
       const url=new URL(authorizationUrl);
       const nonce=url.searchParams.get('nonce');const challenge=url.searchParams.get('code_challenge');const callback=url.searchParams.get('redirect_uri');
       if(!nonce||!challenge||!callback||url.searchParams.get('code_challenge_method')!=='S256')throw new Error('OIDC did not request nonce and S256 PKCE');
-      const code=randomUUID();grants.set(code,{nonce,challenge,email,badNonce:invalidNonce});
+      const code=randomUUID();grants.set(code,{nonce,challenge,email,subject,badNonce:invalidNonce});
       const target=new URL(callback);target.searchParams.set('code',code);target.searchParams.set('state',url.searchParams.get('state')??'');
       return`${target.pathname}${target.search}`;
     },

@@ -43,6 +43,13 @@ See [architecture](docs/architecture.md) and [development](docs/development.md).
   version-bump PR policy: exact-head green CI, or confirmed no CI runs and no
   required checks, before a protected merge. This is not authorization to merge
   an ordinary/audit PR. Never alter protections or force tags.
+- Register feature maturity/defaults explicitly; enable-all never opts into
+  experiments. Use the shared resolver and server-side guard for experimental
+  entrypoints. Preserve roles and exact execution approvals. See
+  [feature adoption](docs/feature-settings.md).
+- The easy initial administrator login is loopback development only. Enforce
+  its password change on the server and native gate, not just in the UI;
+  never reset existing accounts or weaken production bootstrap validation.
 - For native delivery, preserve independent TUF bootstrap, production OS checks,
   bounded extraction, retained recovery copies and explicit restart consent.
   Keep profiles, keys and server data out of installers.

@@ -76,6 +76,28 @@ probe waits for the actual app frame URL and completed initial navigation before
 attaching, not a fixed sleep; Electron can advertise its target before its first
 frame URL is committed. The exact spawned process is closed after each run.
 
+Client lifecycle coverage also boots an isolated development Vite frontend.
+This exercises React Strict Mode's overlapping session probes and expiration
+while a workspace opens, not just production bundles. Anonymous probes must
+reach sign-in without expiring an absent session; account, workspace and session
+changes must still reject stale responses.
+
+Invitation browser coverage exercises signed-out and signed-in existing
+accounts, wrong-account recovery, single-use failures, accounts without current
+memberships, required password changes and unchanged account creation. SSO tests
+verify registered-account acceptance and role preservation with synthetic
+issuer/state/PKCE fixtures. Authentication fixtures remain separate from demo
+workspaces; never seed shared accounts or real invitation links into demo data.
+The invitation teardown also covers late asynchronous HTTP admission during
+shutdown: it must return a correlated, uncached 503 instead of starting another
+event stream or attempting diagnostics after the runtime log writer closes.
+
+The HTML entry links the global stylesheet directly. This lets development
+styles load from the same origin under the existing strict Content Security
+Policy, rather than relying on Vite's inline CSS injection. Do not add
+`unsafe-inline` to make styles work; the dev browser regression checks applied
+styles, token typography and stylesheet policy violations.
+
 ## Functionality report and UI gallery
 
 The [coverage report](functionality-coverage.md) separates full, partial, missing
@@ -132,8 +154,10 @@ new destinations, workflow definitions and new tables cannot be represented by
 an empty dataset or only a declared coverage label. Keep live execution and
 credential access unavailable in the demo.
 
-The prototype has one consolidated `001_initial.sql` baseline and one matching
-`.down.sql`, replacing the earlier 48-file history. Existing prototype databases
+The prototype has an immutable consolidated `001_initial.sql` baseline and its
+matching `.down.sql`, replacing the earlier 48-file history. The incremental
+`002_initial_password_change.sql` adds the first-login restriction without
+changing existing passwords or the baseline checksum. Older prototype databases
 are incompatible: do not modify their history or reset them before this PR is
 merged. Follow the [explicit post-merge reset](environments.md#prototype-baseline-reset).
 
@@ -144,10 +168,18 @@ Use `npm run db:migrate -- --down` only against a disposable or properly backed-
 installation. Rolling back the initial baseline removes the complete
 application schema and its data, not just one feature.
 
-Tests exercise the full initial schema, one-step rollback/reapply and refusal of
+The latest rollback removes only its incremental change. Password-restriction
+rollback refuses while an initial password change is outstanding. Rolling back
+the entire schema requires reversing each migration, not just the latest one.
+Tests exercise the full schema, incremental/full-chain rollback/reapply and refusal of
 incompatible or changed histories without data deletion. New source-backed
 records need tenant-safe foreign keys, including memory cleanup when their
 source is deleted. Do not disable RLS or weaken tests to make fixtures pass.
+
+Register feature maturity and defaults explicitly in the shared UI contract.
+Use the shared resolver and server-side `ExperienceService.requireFeature` for
+experimental entrypoints; hiding navigation alone is not enforcement.
+See [feature adoption rules](feature-settings.md#adding-or-graduating-a-feature).
 
 ## Provider/integration work
 

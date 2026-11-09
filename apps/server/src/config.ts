@@ -23,7 +23,7 @@ const configSchema = z.object({
   OFE_PROTECTED_INSTALLATION_ID:z.uuid().optional(),
   OFE_STORAGE_SIGNER_SHA256:z.string().regex(/^[a-f0-9]{64}$/).optional(),
   OFE_BOOTSTRAP_EMAIL: z.email().optional(),
-  OFE_BOOTSTRAP_PASSWORD: z.string().min(12).optional(),
+  OFE_BOOTSTRAP_PASSWORD: z.string().min(1).max(1024).optional(),
   OFE_RUNTIME_DB_PASSWORD: z.string().regex(/^[A-Za-z0-9_-]{32,}$/).optional(),
   OFE_TRUST_PROXY: z.enum(['0', '1']).default('0'),
   OFE_OIDC_ISSUER: z.url().optional(),
@@ -53,6 +53,10 @@ export function readConfig(environment: NodeJS.ProcessEnv = process.env,administ
   if (!parsed.success) throw new Error(`Server configuration is invalid: ${parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')}`);
   const config = parsed.data;
   if(config.OFE_ENVIRONMENT&&config.NODE_ENV!=='test'&&config.OFE_ENVIRONMENT!==config.NODE_ENV)throw new Error('Server environment and database profile do not match.');
+  const developmentBootstrap=config.NODE_ENV==='development'&&config.OFE_BOOTSTRAP_PASSWORD==='admin';
+  if(developmentBootstrap&&!config.OFE_BOOTSTRAP_EMAIL)throw new Error('Development bootstrap requires the administrator email.');
+  if(config.OFE_BOOTSTRAP_PASSWORD&&config.OFE_BOOTSTRAP_PASSWORD.length<12&&!developmentBootstrap)throw new Error('Bootstrap passwords require at least 12 characters; the initial admin password is development-only.');
+  if(developmentBootstrap&&!['127.0.0.1','localhost','::1'].includes(config.OFE_HOST))throw new Error('The development bootstrap login requires a loopback-only server.');
   if(config.OFE_DATABASE_NAME){
     for(const connection of[config.DATABASE_URL,config.MIGRATION_DATABASE_URL].filter((value):value is string=>Boolean(value))){
       const url=URL.parse(connection);
@@ -61,6 +65,7 @@ export function readConfig(environment: NodeJS.ProcessEnv = process.env,administ
     if(config.NODE_ENV==='development'&&config.OFE_DATABASE_NAME!=='ofe_development'||config.NODE_ENV==='production'&&config.OFE_DATABASE_NAME==='ofe_development')throw new Error('Development and production database targets must remain separate.');
   }
   const publicUrl = new URL(config.OFE_PUBLIC_URL);
+  if(developmentBootstrap&&!['127.0.0.1','localhost','[::1]'].includes(publicUrl.hostname))throw new Error('The development bootstrap login requires a loopback public origin.');
   if (publicUrl.username || publicUrl.password || publicUrl.search || publicUrl.hash ||
     (publicUrl.protocol !== 'https:' && !(publicUrl.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(publicUrl.hostname)))) {
     throw new Error('OFE_PUBLIC_URL must use HTTPS, or HTTP on loopback, without credentials or query parameters.');
@@ -74,6 +79,7 @@ export function readConfig(environment: NodeJS.ProcessEnv = process.env,administ
   }
   return {
     ...config,
+    developmentBootstrap,
     publicOrigin: publicUrl.origin,
     dataDirectory: resolve(config.OFE_DATA_DIR),
     logDirectory:operationalLogDirectory(resolve(config.OFE_DATA_DIR),config.OFE_LOG_DIR),
