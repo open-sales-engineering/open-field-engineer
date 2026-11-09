@@ -203,10 +203,22 @@ See [native mailbox setup and source policies](native-mailboxes.md).
 
 ## Desktop client
 
-Build first, then run `npm run desktop` with `OFE_SERVER_URL` set to your server.
-During web development use `OFE_SERVER_URL=http://127.0.0.1:5173`. A packaged
-client defaults to `http://127.0.0.1:4310`; remote servers require HTTPS.
-`OFE_CLIENT_PROFILE_DIR` can isolate a test client's Chromium profile.
+Build first, then run `npm run desktop` for the production profile or
+`npm run desktop:dev` for the isolated development profile and Vite endpoint.
+Named launchers take their URL from the selected private environment file's
+`OFE_PUBLIC_URL`, ignoring inherited other-profile configuration. A directly
+launched packaged client accepts `OFE_SERVER_URL` and otherwise defaults to
+`http://127.0.0.1:4310`; remote servers require HTTPS.
+`OFE_CLIENT_PROFILE_DIR` isolates a client's Chromium/configuration profile.
+
+Native logging defaults to that writable profile's `logs/app.log`, never the
+installed bundle. Settings configures its directory, byte cap and retention for
+the next launch. Server logs use the selected environment's data base. See
+[logging configuration and diagnostics](operations-diagnostics.md) for private
+directory requirements, exact `OFE_LOG_*` / `OFE_CLIENT_LOG_*` overrides, UTC
+rotation and 30-day retention. Do not mount logs on a read-only or disposable
+container filesystem; keep the existing writable data volume or explicitly
+configure a persistent private log volume.
 
 The desktop shell has no business-data IPC, database, provider keys or backend.
 It uses the same cookie login and API as the browser. Closing it does not stop

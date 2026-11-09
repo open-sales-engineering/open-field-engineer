@@ -82,7 +82,7 @@ explicit recovery error; no empty successful profile replaces it.
 
 ## Tray and launch-at-login
 
-**Native tray and startup** stores versioned device preferences. A working
+**Native tray, startup and logging** stores versioned device preferences. A working
 tray/menu-bar entry can show the app, lock the local profile or quit. Close-to-tray
 requires an actual tray instance and never hides an unreachable window during
 quit or failed tray creation. One native process owns a profile at a time.
@@ -93,6 +93,11 @@ items. Only the current app executable and fixed original-server/profile
 arguments are registered, never a renderer command. The OS result is read back;
 failed verification rolls back, and unverifiable rollback is reported as an
 uncertain outcome instead of a checkbox success.
+
+The same confirmed preferences configure native log location, byte cap and
+inactive retention. Logging settings take effect on the next launch, never by
+changing a signed app bundle or abandoning an open writer. See the exact
+[logging defaults, overrides and failure policy](operations-diagnostics.md).
 
 ## Reproducible evidence
 

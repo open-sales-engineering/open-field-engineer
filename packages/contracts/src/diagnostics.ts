@@ -10,9 +10,18 @@ export const operationalRecordSchema=z.object({
   requestId:z.uuid().optional(),jobId:z.uuid().optional(),scope:operationalScopeSchema.optional(),
 }).strict();
 export const publicOperationalRecordSchema=operationalRecordSchema.omit({scope:true}).strip();
+export const operationalLogDirectorySchema=z.string().min(1).max(1024).refine(value=>value.trim().length>0&&!Array.from(value).some(character=>character.charCodeAt(0)<32||character.charCodeAt(0)===127),'Use a nonempty log directory without control characters.');
+export const operationalLogOptionsSchema=z.object({
+  maxBytes:z.number().int().min(256).max(5_242_880).default(1_048_576),
+  retentionDays:z.number().int().min(1).max(365).default(30),
+  maxQueuedRecords:z.number().int().min(1).max(1024).default(256),
+  files:z.number().int().min(2).max(10).optional(),
+}).strict();
 export const logHealthSchema=z.object({
   state:z.enum(['ready','degraded']),failures:z.number().int().nonnegative(),lastFailureAt:z.iso.datetime().optional(),
   files:z.number().int().positive(),maxBytes:z.number().int().positive(),
+  retentionDays:z.number().int().positive().optional(),rotationTimezone:z.literal('UTC').optional(),
+  maxQueuedRecords:z.number().int().positive().optional(),fileLimit:z.number().int().positive().optional(),
 }).strict();
 export const operationalExportSchema=z.object({
   generatedAt:z.iso.datetime(),runtimeId:z.uuid(),health:logHealthSchema,

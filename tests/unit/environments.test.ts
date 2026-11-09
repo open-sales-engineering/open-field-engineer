@@ -68,6 +68,13 @@ describe('separate development and production profiles',()=>{
     expect(desktop.environment.DATABASE_URL).toBeUndefined();
     expect(desktop.environment.OFE_MASTER_KEY).toBeUndefined();
   });
+  it('forwards only selected-profile desktop log overrides, never inherited cross-profile settings',async()=>{
+    directory=await mkdtemp(join(tmpdir(),'ofe-environments-'));await generateEnvironment('development',{directory});
+    await writeFile(join(directory,'.env.development.local'),'\nOFE_CLIENT_LOG_DIR=diagnostics\nOFE_CLIENT_LOG_MAX_BYTES=4096\nOFE_CLIENT_LOG_RETENTION_DAYS=7\n',{flag:'a'});
+    const desktop=await environmentCommand('development','desktop',[],directory,{...process.env,OFE_CLIENT_LOG_DIR:'/synthetic-wrong-profile',OFE_CLIENT_LOG_RETENTION_DAYS:'365'});
+    expect(desktop.environment.OFE_CLIENT_LOG_DIR).toBe('diagnostics');expect(desktop.environment.OFE_CLIENT_LOG_MAX_BYTES).toBe('4096');expect(desktop.environment.OFE_CLIENT_LOG_RETENTION_DAYS).toBe('7');
+    expect(desktop.environment.DATABASE_URL).toBeUndefined();expect(desktop.environment.OFE_MASTER_KEY).toBeUndefined();
+  });
 
   it('does not fall back to development for production and explicitly preserves adopted legacy data targets and keys',async()=>{
     directory=await mkdtemp(join(tmpdir(),'ofe-environments-'));

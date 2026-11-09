@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {NativeFiles,NativeError} from './native-files.js';
 import {NativeSessionGate,assertNativeSender} from './native-session.js';
 import {DeviceCustody} from './custody.js';
-import {NativePreferences} from './preferences.js';
+import {NativePreferences,nativeLogConfiguration} from './preferences.js';
 import {readFile} from 'node:fs/promises';
 import {NativeUpdates} from './updates.js';
 import {PlatformUpdateVerifier} from './update-platform.js';
@@ -209,11 +209,17 @@ void app.whenReady().then(async()=>{
     return new Response(data,{headers:{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}});
   });
   let recovery=false;
-  try{nativeLogs=new OperationalLog(join(app.getPath('userData'),'logs'),'desktop');await nativeLogs.initialize();await nativeLogs.record({event:'runtime.started',level:'info',category:'Runtime',code:'OFE_RUNTIME_START'});}catch{console.error('[OFE_LOG_STORAGE] Native logging requires storage recovery.');recovery=true;}
   deviceCustody=new DeviceCustody(join(app.getPath('userData'),'profiles'));try{await deviceCustody.initialize();recovery ||= (await deviceCustody.profiles()).length>0;}catch{console.error('[OFE_CUSTODY_STORAGE] Encrypted profiles were preserved; protected recovery is required.');recovery=true;}
   const loginArgs=[`--ofe-server-url=${target.origin}`,`--ofe-profile-dir=${app.getPath('userData')}`];
   nativePreferences=new NativePreferences(app.getPath('userData'),{launchSupported:app.isPackaged&&['darwin','win32'].includes(process.platform),launchStatus:()=>app.getLoginItemSettings({path:process.execPath,args:loginArgs}).openAtLogin,setLaunch:enabled=>app.setLoginItemSettings({openAtLogin:enabled,path:process.execPath,args:loginArgs}),setTray});
-  try{preferences=(await nativePreferences.get()).settings;}catch{console.error('[OFE_NATIVE_PREFS_STORAGE] Native preferences were preserved; protected recovery is required.');recovery=true;}
+  try{
+    preferences=(await nativePreferences.get()).settings;
+    const logging=nativeLogConfiguration(app.getPath('userData'),preferences);
+    nativeLogs=new OperationalLog(logging.directory,'desktop',logging.options);await nativeLogs.initialize();
+    await nativeLogs.record({event:'runtime.started',level:'info',category:'Runtime',code:'OFE_RUNTIME_START'});
+  }catch(error){
+    console.error(error instanceof OperationalLogError?`[${error.code}] Native logging requires configuration/storage recovery; the explicit path was not redirected.`:'[OFE_NATIVE_PREFS_STORAGE] Native preferences were preserved; protected recovery is required.');recovery=true;
+  }
   try{
     const base=join(app.getAppPath(),'assets','updates');let policy:unknown,bootstrap:Buffer|undefined;
     try{policy=JSON.parse(await readFile(join(base,'policy.json'),'utf8'));bootstrap=await readFile(join(base,'root.json'));}catch(error){if(policy!==undefined||!error||typeof error!=='object'||!('code'in error)||error.code!=='ENOENT')throw error;}
@@ -230,5 +236,5 @@ app.on('window-all-closed', () => {if(!tray)app.quit();});
 let quitting=false;
 app.on('before-quit',event=>{
   if(quitting)return;event.preventDefault();quitting=true;deviceCustody?.lock();nativeGate?.forget();
-  void(async()=>{try{if(nativeLogs){await nativeLogs.record({event:'runtime.stopped',level:'info',category:'Runtime',code:'OFE_RUNTIME_STOP'});await nativeLogs.flush();}}catch{console.error('[OFE_LOG_STORAGE] Native shutdown logs could not be persisted.');}finally{app.quit();}})();
+  void(async()=>{try{if(nativeLogs)await nativeLogs.record({event:'runtime.stopped',level:'info',category:'Runtime',code:'OFE_RUNTIME_STOP'});}catch{console.error('[OFE_LOG_STORAGE] Native shutdown logs could not be persisted.');}finally{try{await nativeLogs?.close();}catch{console.error('[OFE_LOG_STORAGE] Native log-writer shutdown could not be verified.');}app.quit();}})();
 });

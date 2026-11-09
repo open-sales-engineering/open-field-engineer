@@ -3,7 +3,8 @@ import {constants} from 'node:fs';
 import {lstat,open,rename,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {z} from 'zod';
-import {desktopPreferencesSchema,desktopPreferencesInputSchema,desktopPreferencesStateSchema,type DesktopPreferences} from '@ofe/contracts/domain';
+import {desktopPreferencesSchema,desktopPreferencesInputSchema,desktopPreferencesStateSchema,operationalLogOptionsSchema,type DesktopPreferences} from '@ofe/contracts/domain';
+import {operationalLogDirectory,OperationalLogError} from '../../../packages/platform/src/operational-log.js';
 import {NativeError} from './native-files.js';
 
 const disk=z.object({version:z.number().int().positive(),settings:desktopPreferencesSchema}).strict();
@@ -14,6 +15,18 @@ export interface PreferencePlatform{
   setTray(enabled:boolean):void;
 }
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+export function nativeLogConfiguration(base:string,settings:DesktopPreferences,environment:NodeJS.ProcessEnv=process.env){
+  const logging=settings.logging;
+  const number=(name:string,fallback:number|undefined)=>environment[name]===undefined?fallback:Number(environment[name]);
+  const options=operationalLogOptionsSchema.safeParse({
+    maxBytes:number('OFE_CLIENT_LOG_MAX_BYTES',logging?.maxBytes),
+    retentionDays:number('OFE_CLIENT_LOG_RETENTION_DAYS',logging?.retentionDays),
+    maxQueuedRecords:number('OFE_CLIENT_LOG_MAX_QUEUED_RECORDS',undefined),
+    ...(environment.OFE_CLIENT_LOG_FILE_LIMIT!==undefined?{files:number('OFE_CLIENT_LOG_FILE_LIMIT',undefined)}:{}),
+  });
+  if(!options.success)throw new OperationalLogError('OFE_LOG_CONFIG','Native log size, retention, queue or file-limit configuration is invalid. No default-directory fallback was used.');
+  return{directory:operationalLogDirectory(base,environment.OFE_CLIENT_LOG_DIR??logging?.directory),options:options.data};
+}
 export class NativePreferences{
   private tail:Promise<void>=Promise.resolve();
   constructor(readonly directory:string,readonly platform:PreferencePlatform){}
@@ -41,7 +54,8 @@ export class NativePreferences{
       const previousLaunch=this.platform.launchSupported?this.platform.launchStatus():false,updated={version:before.version+1,settings:parsed.settings},temporary=join(this.directory,`.native-prefs-${randomUUID()}.tmp`);
       let launchChanged=false,trayChanged=false;
       try{
-        const handle=await open(temporary,'wx',0o600);try{await handle.writeFile(JSON.stringify(updated),'utf8');await handle.sync();}finally{await handle.close();}
+        const content=JSON.stringify(updated);if(Buffer.byteLength(content)>4096)throw new NativeError('OFE_NATIVE_PREFS_STORAGE','These native preferences exceed the supported private-file byte budget. Shorten the log-directory setting; no preference or OS change was committed.');
+        const handle=await open(temporary,'wx',0o600);try{await handle.writeFile(content,'utf8');await handle.sync();}finally{await handle.close();}
         if(hash(await this.load())!==hash(before))throw new NativeError('OFE_NATIVE_PREFS_CONFLICT','A newer external preference version was preserved.');
         if(this.platform.launchSupported&&previousLaunch!==parsed.settings.launchAtLogin){launchChanged=true;this.platform.setLaunch(parsed.settings.launchAtLogin);if(this.platform.launchStatus()!==parsed.settings.launchAtLogin)throw new NativeError('OFE_NATIVE_LOGIN_VERIFY','The operating system did not confirm the requested login preference. No preference file was committed.');}
         trayChanged=true;this.platform.setTray(parsed.settings.tray);

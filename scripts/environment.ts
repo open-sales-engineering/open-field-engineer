@@ -156,6 +156,7 @@ export async function environmentCommand(mode:CommandEnvironment,action:string,e
     const environment:NodeJS.ProcessEnv={};
     for(const key of['PATH','HOME','DISPLAY','XAUTHORITY','SystemRoot','TMP','TEMP','TMPDIR','USERPROFILE','APPDATA','LOCALAPPDATA'])if(inherited[key])environment[key]=inherited[key];
     environment.OFE_SERVER_URL=values.OFE_PUBLIC_URL;
+    for(const key of['OFE_CLIENT_LOG_DIR','OFE_CLIENT_LOG_MAX_BYTES','OFE_CLIENT_LOG_RETENTION_DAYS','OFE_CLIENT_LOG_MAX_QUEUED_RECORDS','OFE_CLIENT_LOG_FILE_LIMIT'])if(values[key]!==undefined)environment[key]=values[key];
     if(mode==='development')environment.OFE_CLIENT_PROFILE_DIR=resolve(directory,'.ofe-client-development');
     else if(inherited.OFE_CLIENT_PROFILE_DIR)environment.OFE_CLIENT_PROFILE_DIR=inherited.OFE_CLIENT_PROFILE_DIR;
     return node(['node_modules/electron/cli.js','apps/desktop'],environment);

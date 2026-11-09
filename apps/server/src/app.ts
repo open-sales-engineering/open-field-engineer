@@ -73,18 +73,19 @@ import {ProtectedStorage} from './protected-storage.js';
 import {OperationalLog,OperationalLogError,withOperationalContext,type OperationalContext} from '../../../packages/platform/src/operational-log.js';
 
 export async function createApplication(config: ServerConfig, database = new Database(config.DATABASE_URL)) {
-  const logs=new OperationalLog(config.logDirectory,'server');
+  const logs=new OperationalLog(config.logDirectory,'server',config.logOptions);
   const secrets = new SecretBox(config.OFE_MASTER_KEY);
   const auth = new AuthService(database, secrets, config);
   const storage=new ProtectedStorage();
-  let loggingStarted=false;
+  let loggingStarted=false,loggingAttempted=false;
   try{
     await database.assertRuntimeRole();await database.acquireRuntimeFence();await storage.initialize(database,config);database.storageAdmission=()=>storage.assert();
-    await logs.initialize();loggingStarted=true;database.operationalLog=logs;await logs.record({event:'runtime.started',level:'info',code:'OFE_RUNTIME_START',category:'Runtime'});
+    loggingAttempted=true;await logs.initialize();loggingStarted=true;database.operationalLog=logs;await logs.record({event:'runtime.started',level:'info',code:'OFE_RUNTIME_START',category:'Runtime'});
     await auth.initialize();
   }catch(error){
-    if(loggingStarted){withOperationalContext({logger:logs},()=>logFailure('Server initialization',error,'runtime.failed'));await logs.flush();}else console.error('[OFE_STORAGE_STARTUP] Runtime/storage admission failed before any log or business file was initialized.');
+    if(loggingStarted){withOperationalContext({logger:logs},()=>logFailure('Server initialization',error,'runtime.failed'));await logs.flush();}else console.error(loggingAttempted?'[OFE_LOG_STARTUP] Log initialization failed; existing history and any coordination files were preserved.':'[OFE_STORAGE_STARTUP] Runtime/storage admission failed before logging or business-file initialization.');
     try{await database.close();}catch(cleanupError){if(loggingStarted){withOperationalContext({logger:logs},()=>logFailure('Failed startup database cleanup',cleanupError));await logs.flush();}else console.error('[OFE_DATABASE_CLEANUP] Failed startup database cleanup did not complete.');}
+    try{await logs.close();}catch{console.error('[OFE_LOG_SHUTDOWN] The failed-startup log writer could not be fully released. Inspect private coordination metadata before retrying.');}
     throw error;
   }
   const oidc = new OidcService(auth);
@@ -752,6 +753,6 @@ export async function createApplication(config: ServerConfig, database = new Dat
   let closing:Promise<void>|undefined;
   return {
     app, auth, oidc, jobs, scheduler, database, config,logs,
-    close: () => closing??=(async()=>{draining=true;storage.stop();for(const close of closeStreams)close();try{await scheduler.stop();await jobs.shutdown(true);await Promise.allSettled([...inFlight]);}finally{try{await logs.record({event:'runtime.stopped',level:'info',code:'OFE_RUNTIME_STOP',category:'Runtime'});await logs.flush();}finally{await database.close();}}})(),
+    close: () => closing??=(async()=>{draining=true;storage.stop();for(const close of closeStreams)close();try{await scheduler.stop();await jobs.shutdown(true);await Promise.allSettled([...inFlight]);}finally{try{await logs.record({event:'runtime.stopped',level:'info',code:'OFE_RUNTIME_STOP',category:'Runtime'});}finally{try{await logs.close();}finally{await database.close();}}}})(),
   };
 }
