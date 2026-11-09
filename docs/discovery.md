@@ -1,6 +1,6 @@
 # Reviewed source discovery
 
-**Meta > Source discovery** connects saved read operations to actual meeting,
+**Knowledge > Source discovery** connects saved read operations to actual meeting,
 transcript, message, reminder, Career and commercial workflows. It does not let
 a model invent identities or turn a generic connector into a verified workflow.
 

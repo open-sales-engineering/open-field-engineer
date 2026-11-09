@@ -5,6 +5,7 @@ import type {AppState} from '@ofe/contracts';
 import {client} from '../api';
 import type {Page} from '../navigation';
 import {Modal} from './Modal';
+import {CheckCircle2,Circle,X} from 'lucide-react';
 
 const tourSteps=[
   {page:'overview',target:'page-heading',title:'Recorded work, not guessed metrics',text:'Overview summarizes saved work. Suggested playbooks remain drafts for human review.'},
@@ -12,7 +13,7 @@ const tourSteps=[
   {page:'settings',target:'tour-navigation',title:'Your providers and sources',text:'Configure your own model and sources. API-first pairings preserve exact tool approvals.'},
   {page:'runs',target:'page-heading',title:'Durable server tasks',text:'Tasks survive navigation and remain cancellable. Reviews and external action confirmations stay explicit.'},
 ] as const;
-export function ExperienceControls({state,experience,onChange,onNavigate,setupOpen,setSetupOpen,tourOpen,setTourOpen,notificationsOpen,setNotificationsOpen}:{state:AppState;experience:UiExperience;onChange(experience:UiExperience):void;onNavigate(page:Page):void;setupOpen:boolean;setSetupOpen(open:boolean):void;tourOpen:boolean;setTourOpen(open:boolean):void;notificationsOpen:boolean;setNotificationsOpen(open:boolean):void}){
+export function ExperienceControls({state,experience,onChange,onNavigate,setupOpen,setSetupOpen,tourOpen,setTourOpen,notificationsOpen,setNotificationsOpen,showSetup=false}:{state:AppState;experience:UiExperience;onChange(experience:UiExperience):void;onNavigate(page:Page):void;setupOpen:boolean;setSetupOpen(open:boolean):void;tourOpen:boolean;setTourOpen(open:boolean):void;notificationsOpen:boolean;setNotificationsOpen(open:boolean):void;showSetup?:boolean}){
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),[withoutModel,setWithoutModel]=useState(false);
   const [notifications,setNotifications]=useState<z.infer<typeof notificationSchema>[]>([]),[history,setHistory]=useState(false);
   const tour= tourSteps[Math.min(experience.settings.tour.step,tourSteps.length-1)]!;
@@ -41,7 +42,11 @@ export function ExperienceControls({state,experience,onChange,onNavigate,setupOp
     const result=await client.request('/notifications',z.array(notificationSchema),'PATCH',{action,id});if(result.ok)setNotifications(result.value);else setError(result.error.message);
   }
   return <>
-    {!experience.settings.onboarding.completed&&<section className="privacy-strip"><div><strong>Guided workspace setup</strong><p>Review your server, model and optional sources. No sample customer data or default service credentials are added.</p></div><button type="button" className="button secondary" onClick={()=>setSetupOpen(true)}>Continue guided setup</button></section>}
+    {showSetup&&!experience.settings.onboarding.completed&&<section className="getting-started" aria-label="Getting started"><div className="getting-started-copy"><strong>Make this workspace yours</strong><p>Record customer work now. Add a model and trusted sources when you need them.</p><ol>{[
+      {label:'Server and role',done:experience.settings.onboarding.step>0},
+      {label:'Model (optional)',done:experience.settings.onboarding.step>1||state.providers.length>0},
+      {label:'Sources and approvals',done:experience.settings.onboarding.step>2},
+    ].map(({label,done})=><li key={label}>{done?<CheckCircle2 size={15} aria-hidden="true"/>:<Circle size={15} aria-hidden="true"/>}{label}<span className="sr-only">{done?'reviewed':'not yet reviewed'}</span></li>)}</ol>{error&&!setupOpen&&<p role="alert" className="form-error">{error}</p>}</div><button type="button" className="button secondary" onClick={()=>setSetupOpen(true)}>Continue guided setup</button><button type="button" className="icon-button" disabled={busy} aria-label="Dismiss setup" title="Skip remaining setup" onClick={()=>{void setup(3);}}><X size={16} aria-hidden="true"/></button></section>}
     {setupOpen&&<Modal title="Guided workspace setup" onClose={()=>setSetupOpen(false)} busy={busy}><div className="form-stack"><p role="status">Step {Math.min(experience.settings.onboarding.step+1,3)} of 3</p>{error&&<p role="alert" className="form-error">{error}</p>}
       {experience.settings.onboarding.step===0&&<><h3>Confirm the shared server and your role</h3><p>{state.workspaceName} / {state.user.displayName} / {state.role}</p><p>Career evidence, credentials and personal work remain owner-private.</p></>}
       {experience.settings.onboarding.step===1&&<><h3>Choose a model provider</h3><p>{state.providers.length} saved provider configurations. Choose a supported API or local compatible endpoint in Settings.</p><button type="button" className="button secondary" onClick={()=>{setSetupOpen(false);onNavigate('settings');}}>Configure a model in Settings</button><label className="check-label"><input type="checkbox" checked={withoutModel} onChange={event=>setWithoutModel(event.target.checked)}/>Continue without a model for recorded-work features</label></>}

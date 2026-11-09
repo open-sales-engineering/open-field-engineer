@@ -7,7 +7,7 @@ test('native CRM identity/team previews remain separate from actual approved wri
   try{
     const owner=new TestClient(backend.origin);await owner.login();const ids=await seedNativeConnections(owner,native);
     await page.goto(backend.origin);await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByLabel('Password',{exact:true}).fill(backend.ownerPassword);await page.getByRole('button',{name:'Sign in',exact:true}).click();
-    await page.getByRole('button',{name:'Accounts',exact:true}).click();await page.locator('button.account-row').filter({hasText:'Synthetic native customer'}).click();await page.getByRole('button',{name:'Enrich from CRM',exact:true}).click();
+    await page.getByRole('button',{name:'Accounts',exact:true}).click();await page.locator('button.account-row').filter({hasText:'Synthetic native customer'}).click();await page.getByRole('button',{name:'More account actions',exact:true}).click();await page.getByRole('button',{name:'Enrich from CRM',exact:true}).click();
     await page.getByRole('combobox',{name:'Native CRM connection',exact:true}).selectOption(ids.salesforceId);
     async function untilReady(button:string){
       await expect.poll(async()=>{

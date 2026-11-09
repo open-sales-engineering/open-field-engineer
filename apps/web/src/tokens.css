@@ -1,8 +1,8 @@
 :root {
   color-scheme: light;
   --ink: #243441;
-  --steel: #29414e;
-  --rail-text: #f3f6f8;
+  --steel: #eaf0f3;
+  --rail-text: #243441;
   --canvas: #f3f6f8;
   --surface: #ffffff;
   --teal: #087d83;
@@ -12,7 +12,7 @@
   --amber-wash: #fbf0e5;
   --muted: #5e707d;
   --line: #dce5eb;
-  --line-dark: #a8b8c4;
+  --line-dark: #788893;
   --danger: #a3362c;
   --danger-action: #a3362c;
   --danger-wash: #fff1ef;
@@ -23,24 +23,24 @@
   --surface-elevated: #ffffff;
   --pipeline-surface: #eaf0f3;
   --teal-line: #c2dadc;
-  --rail-muted: #b3c5ce;
-  --rail-link: #d4e0e7;
-  --rail-hover: #344b58;
-  --rail-active: #41616b;
-  --rail-active-edge: #82cbd0;
-  --rail-divider: #49606b;
+  --rail-muted: #566875;
+  --rail-link: #455d6c;
+  --rail-hover: #dce7ec;
+  --rail-active: #d7e9e9;
+  --rail-active-edge: #087d83;
+  --rail-divider: #cddae2;
   --modal-shadow: #24344133;
   --backdrop: #24344185;
   --focus: #147fae;
   --display-font: 'Avenir Next', 'Trebuchet MS', sans-serif;
-  --body-font: 'Segoe UI', 'Helvetica Neue', system-ui, sans-serif;
+  --body-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --utility-font: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
   --ink: #e3edf3;
-  --steel: #12222d;
+  --steel: #0e1922;
   --rail-text: #f3f6f8;
   --canvas: #101b25;
   --surface: #182835;

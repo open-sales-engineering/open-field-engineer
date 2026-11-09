@@ -11,7 +11,9 @@ test('customer CSV mapping and reviewed application expose real CSV and workbook
   await dialog.getByRole('button',{name:'Apply all reviewed row decisions'}).click();await expect(dialog).not.toBeVisible();
   await page.getByRole('button',{name:'Synthetic CSV customer Synthetic industry'}).click();
   await expect(page.getByText('Synthetic imported context',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Import / export',exact:true}).click();
   let download=page.waitForEvent('download');await page.getByRole('button',{name:'Export customer CSV'}).click();expect((await download).suggestedFilename()).toBe('customers.csv');
+  await page.getByRole('button',{name:'Import / export',exact:true}).click();
   download=page.waitForEvent('download');await page.getByRole('button',{name:'Export multi-sheet workbook'}).click();expect((await download).suggestedFilename()).toBe('customer-workbook.xlsx');
   await page.reload();await page.getByRole('button',{name:'Accounts',exact:true}).click();await expect(page.getByRole('button',{name:'Synthetic CSV customer Synthetic industry'})).toBeVisible();
 });

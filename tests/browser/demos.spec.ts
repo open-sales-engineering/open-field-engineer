@@ -6,7 +6,7 @@ test('manages manual demos, creates only missing draft references and links cust
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(backend.origin);await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByLabel('Password',{exact:true}).fill(backend.ownerPassword);await page.getByRole('button',{name:'Sign in',exact:true}).click();
   const menu=page.getByRole('list',{name:'Customers',exact:true});
-  await menu.getByRole('button',{name:'Demo',exact:true}).click();
+  await menu.getByRole('button',{name:'Demos',exact:true}).click();
   await expect(page.getByRole('heading',{name:'No demos in this scope'})).toBeVisible();
   await page.getByRole('button',{name:'Add demo',exact:true}).click();
   let dialog=page.getByRole('dialog',{name:'Add demo',exact:true});
@@ -23,7 +23,8 @@ test('manages manual demos, creates only missing draft references and links cust
   const accountId=workspace.accounts[0].id;const callId=workspace.engagements[0].id;const callTitle=workspace.engagements[0].title;
   await page.getByRole('button',{name:'Synthetic demo customer',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Accounts',exact:true})).toBeVisible();
-  await expect(page.locator('.account-detail')).toContainText('draft');
+  await expect(page.locator('.account-facts')).toContainText('Draft');
+  await page.getByRole('button',{name:'More account actions',exact:true}).click();
   await page.getByRole('button',{name:'Manage demos',exact:true}).click();
   await page.getByRole('button',{name:callTitle,exact:true}).click();
   dialog=page.getByRole('dialog',{name:`Call workspace: ${callTitle}`,exact:true});
@@ -46,7 +47,7 @@ test('manages manual demos, creates only missing draft references and links cust
   for(const section of['product','my-work','events','meta'])await page.locator(`details[data-section="${section}"] summary`).click();
   await page.mouse.move(1100,120);await page.screenshot({path:'test-results/demo-registry-light.png',fullPage:true,animations:'disabled'});
   await page.locator('details[data-section="meta"] summary').click();await page.getByRole('button',{name:'Settings',exact:true}).click();await page.getByRole('switch',{name:'Dark mode',exact:true}).check();
-  await menu.getByRole('button',{name:'Demo',exact:true}).click();
+  await menu.getByRole('button',{name:'Demos',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Synthetic hosted walkthrough',exact:true})).toBeVisible();
   await page.locator('details[data-section="meta"] summary').click();await page.mouse.move(1100,120);await page.screenshot({path:'test-results/demo-registry-dark.png',fullPage:true,animations:'disabled'});
   await page.getByLabel('Search demos',{exact:true}).fill('Shared test tenant');await page.getByRole('button',{name:'Search registry',exact:true}).click();

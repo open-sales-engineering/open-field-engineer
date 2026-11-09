@@ -53,6 +53,7 @@ test('creates, edits, resets and leaves a clearly marked fictional demo workspac
   await expect(demo).toContainText('Fictional data');
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole('button',{name:'Open navigation',exact:true}).click();
   await page.getByRole('combobox',{name:'Workspace',exact:true}).selectOption(realWorkspace);
   await expect(demo).not.toContainText('Fictional data');
   await expect(page.getByRole('button',{name:'Open demo workspace',exact:true})).toBeVisible();
@@ -87,6 +88,9 @@ test('renders every demo destination offline with light, dark and mobile control
   await galleryNavigate(page,'overview');
   await page.screenshot({path:'test-results/demo-workspace-dark.png',fullPage:true,animations:'disabled'});
   await page.setViewportSize({width:390,height:844});
+  expect(await page.locator('.topbar').evaluate(element=>element.getBoundingClientRect().top)).toBeLessThan(160);
+  const contentBounds=await page.evaluate(()=>({page:document.documentElement.scrollHeight,content:Math.max(innerHeight,document.querySelector('main')!.getBoundingClientRect().bottom+scrollY)}));
+  expect(contentBounds.page).toBeLessThanOrEqual(contentBounds.content+2);
   await page.screenshot({path:'test-results/demo-workspace-mobile.png',fullPage:true,animations:'disabled'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   const reset=page.getByRole('region',{name:'Demo workspace',exact:true}).getByRole('button',{name:'Reset demo workspace',exact:true});

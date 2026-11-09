@@ -48,7 +48,7 @@ test('thin Electron shell connects to the same authenticated server as the brows
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
     expect((await login).postDataJSON()).toEqual({email:'owner@example.test',password:backend.ownerPassword});
     await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
-    await page.getByRole('button',{name:'Demo',exact:true}).click();
+    await page.getByRole('button',{name:'Demos',exact:true}).click();
     await expect(page.getByText('Demo registry / manual placeholders',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Tickets',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Choose a customer for support tickets'})).toBeVisible();

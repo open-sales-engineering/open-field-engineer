@@ -3,6 +3,7 @@ import {z} from 'zod';
 import {calendarConnectionSchema,calendarWeekSchema,calendarActionSchema} from '@ofe/contracts/domain';
 import {client} from '../api';
 import {Modal} from './Modal';
+import {WorkspaceIntro} from './WorkspaceIntro';
 import {WeekGrid} from './WeekGrid';
 const CalendarResponses=lazy(()=>import('./CalendarResponses'));
 const CalendarAnalysis=lazy(()=>import('./CalendarAnalysis'));
@@ -64,7 +65,7 @@ export default function WorkWeek(){
   }
   const displayTimezone=week?.timezone??preview?.timezone??Intl.DateTimeFormat().resolvedOptions().timeZone;
   const format=(value:string)=>new Intl.DateTimeFormat(undefined,{timeZone:displayTimezone,dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
-  return<div className="settings-stack"><section className="privacy-strip"><div><strong>Your private Google / Outlook work week</strong><p>Calendar access and cached events are private to your user. Read access is separate from optional event creation. A focus block invites nobody else and needs a fresh conflict check plus explicit confirmation.</p></div></section>
+  return<div className="settings-stack"><WorkspaceIntro title="Your private Google / Outlook work week"><p>Calendar access and cached events are private to your user. Read access is separate from optional event creation. A focus block invites nobody else and needs a fresh conflict check plus explicit confirmation.</p></WorkspaceIntro>
     <section className="panel"><div className="panel-heading"><h3>Calendar connections</h3><button className="button secondary" type="button" onClick={()=>setAdd(true)}>Add Google / Outlook calendar</button></div><div className="settings-content">{connections.map((row)=><div className="career-row" key={row.id}><div><strong>{row.label}</strong><p className="help">{row.provider} / {row.connected?'Connected':'Sign-in required'} / {row.writeEnabled?'Explicit write scope requested':'Read-only scope'}</p></div><div className="inline"><button className="button secondary small" type="button" disabled={busy} onClick={()=>{void authorize(row.id);}}>Connect / reconnect</button>{row.connected&&<button className="text-button" type="button" disabled={busy} onClick={()=>{void disconnect(row.id);}}>Disconnect</button>}</div></div>)}</div></section>
     {error&&<p className="form-error" role="alert">{error}</p>}
     <div className="section-tools"><div className="form-row"><label>Week starts<input type="date" value={start} onChange={(event)=>{scopeVersion.current++;setStart(event.target.value);setWeek(undefined);setBusy(false);}}/></label><label>IANA timezone<input value={timezone} onChange={(event)=>{scopeVersion.current++;setTimezone(event.target.value);setWeek(undefined);setBusy(false);}} placeholder="Europe/Rome"/></label></div><label className="check-label"><input type="checkbox" checked={includeDeleted} onChange={event=>{scopeVersion.current++;setIncludeDeleted(event.target.checked);setWeek(undefined);setBusy(false);}}/>Include locally hidden events</label><div className="inline"><button className="button secondary" type="button" disabled={busy} onClick={()=>{void load();}}>Load cached week</button><button className="button" type="button" disabled={busy||!connections.some((row)=>row.connected)} onClick={()=>{void load(true);}}>{busy?'Loading...':'Sync calendars'}</button></div></div>

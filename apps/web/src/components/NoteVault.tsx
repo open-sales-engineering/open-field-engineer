@@ -5,6 +5,7 @@ import {appStateSchema} from '@ofe/contracts/runtime';
 import type {AppState} from '@ofe/contracts';
 import {client} from '../api';
 import {Modal} from './Modal';
+import {WorkspaceIntro} from './WorkspaceIntro';
 import {Markdown} from './Markdown';
 import {nativeDesktop} from '../desktop';
 const NoteIngestion=lazy(()=>import('./NoteIngestion'));
@@ -45,7 +46,7 @@ export default function NoteVault({state,onOpenLink,onChange}:{state:AppState;on
   const visible=documents.filter(document=>showArchived||!document.archived);
   const selected=visible.find((row)=>row.id===selectedId)??visible[0];
   const native=nativeDesktop();
-  return<div className="settings-stack"><section className="privacy-strip"><div><strong>Workspace Note Vault</strong><p>Markdown files live in this workspace's authorized server folder. PostgreSQL holds the saved version; external edits are synced explicitly, and conflicting versions are never silently overwritten.</p></div></section>
+  return<div className="settings-stack"><WorkspaceIntro title="Workspace Note Vault"><p>Markdown files live in this workspace's authorized server folder. PostgreSQL holds the saved version; external edits are synced explicitly, and conflicting versions are never silently overwritten.</p></WorkspaceIntro>
     <div className="section-tools"><label className="search-label"><span className="sr-only">Search vault</span><input type="search" value={search} onChange={(event)=>setSearch(event.target.value)} placeholder="Search title, path or content..."/></label><div className="inline"><button className="button secondary" type="button" disabled={busy||state.role==='viewer'} onClick={()=>{void sync();}}>Sync Markdown folder</button><button className="button" type="button" disabled={state.role==='viewer'} onClick={()=>setEditor({})}>Add Markdown document</button></div></div>
     {error&&<p className="form-error" role="alert">{error}</p>}
     {native&&<Suspense fallback={<p role="status">Loading native Markdown controls...</p>}><NativeVault key={`${state.workspaceId}:${selected?.id??'new'}:${selected?.version??0}`} native={native} state={state} selected={selected} onSaved={(document,warning)=>{setDocuments(current=>[document,...current.filter(item=>item.id!==document.id)]);setSelectedId(document.id);setError(warning??'');}}/></Suspense>}

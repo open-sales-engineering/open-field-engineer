@@ -5,6 +5,7 @@ import type {AppState} from '@ofe/contracts';
 import {client} from '../api';
 import {Markdown} from './Markdown';
 import {Modal} from './Modal';
+import {WorkspaceIntro} from './WorkspaceIntro';
 const NativeWorkflows=lazy(()=>import('./NativeWorkflows'));
 const WritingControls=lazy(()=>import('./WritingControls'));
 const MailboxDraftControls=lazy(()=>import('./MailboxDraftControls'));
@@ -43,7 +44,7 @@ export function Feedback({state,onOpenLink,onChange}:{state:AppState;onOpenLink(
   async function saveLink(event:FormEvent<HTMLFormElement>){event.preventDefault();if(!editing)return;const form=new FormData(event.currentTarget);setBusy(editing.id);const result=await client.request(`/feedback/${editing.id}`,z.array(feedbackSchema),'PATCH',{expectedVersion:editing.version,status:editing.status,issueUrl:String(form.get('url'))});setBusy('');if(result.ok){setItems(result.value);setEditing(undefined);}else setError(result.error.message);}
   async function loadTrends(){const result=await client.request('/feedback/trends',trendSchema);if(result.ok)setTrends(result.value);else setError(result.error.message);}
   async function reload(){const result=await client.request('/feedback',z.array(feedbackSchema));if(result.ok)setItems(result.value);else setError(result.error.message);}
-  return<div className="settings-stack"><section className="privacy-strip"><div><strong>Product feedback backed by original call evidence</strong><p>Generated items remain drafts until reviewed. Original transcript or saved-note quotes stay linked to their call/account; old history never substitutes for current source evidence.</p></div></section>{error&&<p className="form-error" role="alert">{error}</p>}
+  return<div className="settings-stack"><WorkspaceIntro title="Product feedback backed by original call evidence"><p>Generated items remain drafts until reviewed. Original transcript or saved-note quotes stay linked to their call/account; old history never substitutes for current source evidence.</p></WorkspaceIntro>{error&&<p className="form-error" role="alert">{error}</p>}
     <section className="panel panel-padding"><h3>Tentative cross-customer trends</h3><p className="help">Exact normalized feedback title/type groups with at least two distinct customers. This is a review hypothesis, not a verified shared root cause.</p><button type="button" className="button secondary" onClick={()=>{void loadTrends();}}>Review tentative feedback trends</button>{trends.map(trend=><article key={`${trend.type}:${trend.title}`}><strong>{trend.title}</strong><p>{trend.type} / {trend.accountIds.length} distinct customers / {trend.feedbackIds.length} source-backed items</p></article>)}</section>
     <Suspense fallback={<p role="status">Loading native resolution checks...</p>}><GitHubWork key={state.workspaceId} state={state} onChange={onChange} onOpenLink={onOpenLink} mode="feedback" onFeedbackChange={()=>{void reload();}}/></Suspense>
     <section className="panel panel-padding"><h3>Saved feedback issue associations</h3>{items.map(item=><div className="career-row" key={item.id}><span>{item.title} / {item.issueUrl||'No issue associated'}</span><button type="button" className="text-button" disabled={Boolean(busy)||state.role==='viewer'} onClick={()=>setEditing(item)}>Edit saved issue link</button></div>)}</section>

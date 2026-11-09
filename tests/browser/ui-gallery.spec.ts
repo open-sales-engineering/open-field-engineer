@@ -80,7 +80,7 @@ test('captures every app destination and significant workflow/configuration surf
     await capture('accounts','Customer registry, fiscal scope and saved account context','accounts');
     await page.getByRole('button',{name:'Edit Synthetic Meridian Labs',exact:true}).click();
     await capture('account-editor','Customer fields, catalog assignments, risks, aliases and domains','accounts',dialog());await close();
-    await page.getByRole('button',{name:'Enrich from CRM',exact:true}).click();
+    await page.getByRole('button',{name:'More account actions',exact:true}).click();await page.getByRole('button',{name:'Enrich from CRM',exact:true}).click();
     await capture('crm-lookup','Structured API/MCP account lookup and observed-field mapping','accounts',dialog());
     await dialog().getByRole('combobox',{name:'CRM connection',exact:true}).selectOption(ids.mcp);
     await dialog().getByRole('combobox',{name:'Allowed account lookup tool',exact:true}).selectOption('fixture_crm');
@@ -235,11 +235,11 @@ test('captures every app destination and significant workflow/configuration surf
       await client.request('/api/v1/state');
       await galleryJob(client,{workflow:'native-source',accountId:nativeIds.accountId,prompt:'Preview an observed native self role.',native:{purpose:'crm-team',connectorId:nativeIds.salesforceId,teamAction:'assign',role:'Synthetic partner'}},true);
       let action=(await(await client.request(`/api/v1/native-actions?accountId=${nativeIds.accountId}`)).json()).value[0];
-      await page.goto(backend.origin);await go('accounts');await page.locator('button.account-row').filter({hasText:'Synthetic native customer'}).click();await page.getByRole('button',{name:'Enrich from CRM',exact:true}).click();
+      await page.goto(backend.origin);await go('accounts');await page.locator('button.account-row').filter({hasText:'Synthetic native customer'}).click();await page.getByRole('button',{name:'More account actions',exact:true}).click();await page.getByRole('button',{name:'Enrich from CRM',exact:true}).click();
       await page.getByRole('button',{name:'Review exact native action',exact:true}).click();const exact=page.getByRole('dialog',{name:'Confirm this exact native action',exact:true});
       await capture('native-account-team-confirmation','Observed native self/role and exact immutable account-team request','accounts',exact);await exact.getByRole('button',{name:'Close dialog',exact:true}).click();await close();
       await page.goto('about:blank');await galleryJob(client,{workflow:'native-action',accountId:nativeIds.accountId,prompt:'Confirm the exact synthetic native role.',nativeAction:{id:action.id,expectedVersion:action.version,confirmed:true}},true);
-      await page.goto(backend.origin);await go('accounts');await page.locator('button.account-row').filter({hasText:'Synthetic native customer'}).click();await page.getByRole('button',{name:'Enrich from CRM',exact:true}).click();
+      await page.goto(backend.origin);await go('accounts');await page.locator('button.account-row').filter({hasText:'Synthetic native customer'}).click();await page.getByRole('button',{name:'More account actions',exact:true}).click();await page.getByRole('button',{name:'Enrich from CRM',exact:true}).click();
       await expect(page.getByText(/completed \/ version/)).toBeVisible();await capture('native-account-team-history','Native-confirmed self membership and owner-private outcome history','accounts',dialog());await close();
       action=(await(await client.request(`/api/v1/native-actions?accountId=${nativeIds.accountId}`)).json()).value[0];expect(action.status).toBe('completed');
       await go('settings');await page.getByRole('button',{name:'Connect Salesforce API',exact:true}).click();await capture('api-salesforce','Instance/version configuration without private organization or role defaults','settings',dialog());await close();

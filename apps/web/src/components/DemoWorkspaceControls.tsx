@@ -4,8 +4,8 @@ import {demoDatasetVersion,type AppState,type AuthSession} from '@ofe/contracts'
 import {client} from '../api';
 import {Modal} from './Modal';
 
-export function DemoWorkspaceControls({state,hasDemo,disabled=false,onOpened}:{
-  state:AppState;hasDemo:boolean;disabled?:boolean;
+export function DemoWorkspaceControls({state,hasDemo,disabled=false,onOpened,compact=false}:{
+  state:AppState;hasDemo:boolean;disabled?:boolean;compact?:boolean;
   onOpened(session:AuthSession,workspaceId:string,warning?:string):Promise<void>;
 }){
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -50,17 +50,17 @@ export function DemoWorkspaceControls({state,hasDemo,disabled=false,onOpened}:{
     else setError(result.error.message);
     setBusy(false);
   }
-  return <section id="settings-demo" tabIndex={-1} className={`demo-workspace-bar ${state.demo?'demo-workspace-active':''}`} aria-label="Demo workspace">
-    <FlaskConical size={22} aria-hidden="true"/>
+  return <section id="settings-demo" tabIndex={-1} className={`demo-workspace-bar${state.demo?' demo-workspace-active':''}${compact?' demo-workspace-compact':''}`} aria-label="Demo workspace">
+    <FlaskConical size={18} aria-hidden="true"/>
     <div className="demo-workspace-copy">
-      <strong>{state.demo?'Fictional data / demo workspace':'Explore a full fictional workspace'}</strong>
-      <p>{state.demo?'Edit and explore these made-up records. Live models, integrations and automation are disabled.':'Start with ACME Inc, German Sandals GmbH, Fantastic Cola Inc, and connected fictional examples across the app. Your regular data stays unchanged.'}</p>
-      {state.demo&&<p className="help">{state.workspace.accounts.length} fictional companies / {state.workspace.engagements.length} calls / {state.jobs.length} recorded tasks</p>}
+      <strong>{state.demo?'Fictional data':'Prefer to explore first?'}</strong>
+      <p>{state.demo?'Live models, integrations and automation are disabled.':'Try connected fictional accounts and workflows in a separate workspace. Your regular data stays unchanged.'}</p>
+      {state.demo&&!compact&&<p className="help">{state.workspace.accounts.length} fictional companies / {state.workspace.engagements.length} calls / {state.jobs.length} recorded tasks</p>}
       {state.demo&&state.demo.datasetVersion<demoDatasetVersion&&<p className="warning-text">New demo samples are available. Reset to refresh them; existing edits are never replaced automatically.</p>}
       {error&&!reset&&<p role="alert" className="form-error">{error}</p>}
     </div>
     {state.demo?needsReload?<button type="button" className="button secondary small" disabled={busy} onClick={()=>{void reload();}}>Reload demo workspace</button>
-      :<button type="button" className="button secondary small" disabled={disabled||busy} onClick={()=>{setError('');setNeedsReload(false);setConfirmed(false);setReset({id:state.workspaceId,generation:state.demo!.generation});}}><RotateCcw size={16} aria-hidden="true"/>Reset demo workspace</button>
+      :<button type="button" className="button secondary small" aria-label="Reset demo workspace" title="Reset demo workspace" disabled={disabled||busy} onClick={()=>{setError('');setNeedsReload(false);setConfirmed(false);setReset({id:state.workspaceId,generation:state.demo!.generation});}}><RotateCcw size={16} aria-hidden="true"/><span className="demo-reset-label">Reset demo workspace</span></button>
       :<button type="button" className="button secondary small" disabled={disabled||busy} onClick={()=>{void open();}}>{busy?'Opening demo...':hasDemo?'Open demo workspace':'Create demo workspace'}</button>}
     {reset&&<Modal title="Reset demo workspace?" busy={busy} onClose={()=>{setReset(undefined);setError('');}}>
       <div className="form-stack">
