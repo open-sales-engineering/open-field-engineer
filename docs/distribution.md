@@ -8,7 +8,7 @@ for independent development/production profiles.
 ## Obtain or build a client
 
 Use an explicitly approved published release when one exists, or build from
-source with repository access. Do not assume an app-store listing, public
+source. Do not assume an app-store listing, public
 download URL or Homebrew tap. Keep upstream Electron's OS requirements in mind;
 the native target contract is macOS, Windows and Linux on **x64/arm64**, not
 32-bit or universal macOS binaries.

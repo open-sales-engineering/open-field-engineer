@@ -8,9 +8,10 @@ lines. An unreleased package version does not establish a published release.
 
 ## Report privately
 
-Email **security@mb-consulting.dev**. Do not report vulnerabilities in issues,
-ordinary PRs or public comments. GitHub private vulnerability reporting is not
-assumed enabled.
+Email **security@mb-consulting.dev**, or use GitHub
+[private vulnerability reporting](https://github.com/open-sales-engineering/open-field-engineer/security/advisories/new)
+(**Security > Report a vulnerability**). Do not report vulnerabilities in issues,
+ordinary PRs or public comments.
 
 Include the affected version/commit and platform, impact and trust boundary,
 minimal reproduction with synthetic data, and relevant safe error codes.

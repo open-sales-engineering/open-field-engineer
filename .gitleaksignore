@@ -1,0 +1,4 @@
+# Reviewed false positives: fixed synthetic CI-only PostgreSQL password for ephemeral service containers, and prose in docs/privacy.md. Not credentials.
+c60a5dfaa4b1d879b58997dcb167042436515195:docs/privacy.md:generic-api-key:61
+d0c1cc2aec24602f7f183e589a745c3188e54d98:.github/workflows/ci.yml:generic-api-key:41
+d38f5ec49dc6f81cc7b36dad6ccb5228f7d56fa4:.github/workflows/release.yml:generic-api-key:82
