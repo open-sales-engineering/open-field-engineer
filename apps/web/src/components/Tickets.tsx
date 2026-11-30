@@ -6,6 +6,7 @@ import {ticketSourceProfileSchema,ticketWorkspaceSchema,type TicketSource,type T
 import {client} from '../api';
 import {Modal} from './Modal';
 import {WorkspaceIntro} from './WorkspaceIntro';
+import {lower,usePersona} from '../personas';
 
 const active=(job:JobSummary)=>['queued','running','waiting_approval'].includes(job.status);
 const emptyProfile=():TicketSourceProfile=>({
@@ -21,6 +22,7 @@ const mappingFields=[
 export default function Tickets({account,state,onSettings,onOpenLink}:{
   account:Account|undefined;state:AppState;onSettings():void;onOpenLink(url:string):void;
 }){
+  const {terms}=usePersona();
   const [source,setSource]=useState<TicketSource|null>(null);
   const [profile,setProfile]=useState<TicketSourceProfile>(emptyProfile);
   const [argumentsText,setArgumentsText]=useState('{}');
@@ -113,7 +115,7 @@ export default function Tickets({account,state,onSettings,onOpenLink}:{
   const statuses=[...new Set([...(snapshot?.tickets.map(ticket=>ticket.status)??[]),...(status?[status]:[])])].sort();
   const filtered=snapshot?.tickets.filter(ticket=>(!status||ticket.status===status)&&(!search||`${ticket.id} ${ticket.subject} ${ticket.assignee??''}`.toLowerCase().includes(search.toLowerCase())))??[];
 
-  if(!account)return<section className="panel empty-state"><h3>Choose a customer for support tickets</h3><p>Select a Working account above, then connect its Zendesk organization to an approved MCP ticket tool. Tickets are never mixed across customers.</p></section>;
+  if(!account)return<section className="panel empty-state"><h3>Choose a customer for support tickets</h3><p>Select a working {lower(terms.account.one)} above, then connect its Zendesk organization to an approved MCP ticket tool. Tickets are never mixed across customers.</p></section>;
   if(!loaded)return<div className="settings-stack">{error?<p className="form-error" role="alert">{error}</p>:<p role="status">Loading this customer's private ticket workspace...</p>}</div>;
   return<div className="settings-stack">
     <WorkspaceIntro title={`Zendesk support / ${account.name}`} privateContent><p>Fetch structured ticket evidence through native/custom API or MCP connections. Paired equivalent operations prefer API, with exact approval showing the actual request. Mappings and snapshots stay private; no model provider, ticket updates or customer messages are involved.</p></WorkspaceIntro>

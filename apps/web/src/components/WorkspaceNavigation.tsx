@@ -5,6 +5,7 @@ import type {UiPreferences} from '@ofe/contracts/domain';
 import type {Page} from '../navigation';
 import {AppLogo} from './AppLogo';
 import {SidebarNavigation} from './SidebarNavigation';
+import {personas} from '../personas';
 
 export function WorkspaceNavigation({state,session,page,preferences,open,onClose,onNavigate,onWorkspace,signOut}:{
   state:AppState;session:AuthSession;page:Page;preferences:UiPreferences;open:boolean;
@@ -38,10 +39,10 @@ export function WorkspaceNavigation({state,session,page,preferences,open,onClose
     };
   },[mobile,open]);
   const content=<aside className="sidebar">
-    <div className="sidebar-heading"><div className="brand"><AppLogo decorative/><div><strong>Open Field Engineer</strong><span>Field engineering workbench</span></div></div>
+    <div className="sidebar-heading"><div className="brand"><AppLogo decorative/><div><strong>Open Field Engineer</strong><span>{personas[preferences.persona].workbench}</span></div></div>
       {mobile&&<button type="button" className="icon-button" aria-label="Close navigation" onClick={onClose}><X size={20} aria-hidden="true"/></button>}</div>
     <label className="workspace-picker"><span>Workspace{state.demo&&<span className="tag warning">Fictional</span>}</span><select aria-label="Workspace" value={state.workspaceId} onChange={event=>{restoreFocus.current=false;onWorkspace(event.target.value);onClose();}}>{session.workspaces.map(workspace=><option key={workspace.id} value={workspace.id}>{workspace.name}{workspace.demo?' / fictional data':''}</option>)}</select></label>
-    <SidebarNavigation page={page} onNavigate={next=>{restoreFocus.current=false;onNavigate(next);onClose();}} preferences={preferences.navigation} featurePreferences={preferences}/>
+    <SidebarNavigation page={page} onNavigate={next=>{restoreFocus.current=false;onNavigate(next);onClose();}} preferences={preferences}/>
     <footer className="sidebar-bottom"><div className="profile-summary"><span className="profile-avatar" aria-hidden="true">{session.user.displayName.trim().split(/\s+/).slice(0,2).map(name=>name[0]).join('').toUpperCase()}</span><div><strong>{session.user.displayName}</strong><span>{state.role}</span></div><button type="button" className="icon-button" aria-label="Sign out" title="Sign out" onClick={signOut}><LogOut size={17} aria-hidden="true"/></button></div><small>Open Field Engineer {state.version}</small></footer>
   </aside>;
   return mobile?<dialog ref={dialog} id="workspace-navigation" className="navigation-drawer" aria-label="Workspace navigation" onCancel={event=>{event.preventDefault();onClose();}}

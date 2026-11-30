@@ -77,7 +77,7 @@ or green workflow without the intended final assets is not release success.
 
 ## Production CI configuration
 
-The repository stays private. No signing identities, approved TUF bootstrap,
+The repository is public, but no signing identities, approved TUF bootstrap,
 release enablement or tap is supplied by the source code.
 `.github/workflows/release.yml` fails closed until maintainers configure:
 

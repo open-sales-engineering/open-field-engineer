@@ -37,14 +37,15 @@ project's stack and ownership/privacy boundaries. Reuse existing helpers,
 validated contracts and error handling. Add relevant tests and update docs in
 `docs/`. Explain limitations and exact validation commands/results.
 
-Ordinary PRs remain **draft** for human review; publishing commits include
-`[skip ci]`. Do not push directly to the default branch, merge, publish a release,
+Open ordinary PRs as **draft**. A maintainer marks a PR ready for review when
+it should be validated, which runs CI on that exact head. Ordinary commits omit
+`[skip ci]`, because it would suppress that run. Do not push directly to the default branch, merge, publish a release,
 change visibility or weaken protections without explicit authorization.
 The [explicit full-release command](docs/releases.md) has a separate, approved
 version-bump PR/merge policy; it is not permission to merge ordinary PRs.
 
 Use the existing PR template. Address feedback on the current revision, not an
-old CI run. Private CI uses strict readiness triggers and a
+old CI run. PR CI uses strict readiness triggers and a
 [PR-aware manual path](docs/development.md#ci-and-publication-contract).
 Default review ownership is recorded in [CODEOWNERS](.github/CODEOWNERS);
 the file does not itself change branch protections or authorize merging.

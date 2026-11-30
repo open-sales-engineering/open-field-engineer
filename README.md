@@ -8,7 +8,8 @@
 
 *Synthetic UI gallery, captured November 2026. No live tenant or customer data.*
 
-A provider-neutral workbench for pre-sales and post-sales: keep customer work,
+A provider-neutral workbench for field engineers, customer success, support and
+software engineers working with customers: keep customer work,
 evidence, calendars and reviewed AI drafts together. An independent TypeScript
 app with an Express/PostgreSQL server, React web client and thin Electron shell.
 Bring your own model provider or compatible local endpoint.
@@ -65,6 +66,7 @@ Start with [setup](docs/setup.md), [integrations](docs/integrations.md) and
 ## Features
 
 - Customers, opportunities, calls, demo records, tickets and reviewed follow-ups.
+- [Role-tailored](docs/personal-workspace.md#roles) labels, navigation and overview.
 - Source-backed RFI/RFPs, writing, release intelligence and private Career/memory.
 - Calendars, reminders and cancellable background work with per-call approval.
 - Owner-private fictional demo workspaces with explicit reset and coverage guards.

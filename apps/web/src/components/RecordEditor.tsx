@@ -4,6 +4,7 @@ import { formText, today } from '../lib';
 import { Modal } from './Modal';
 import {accountStatusSchema as AccountStatus,accountSchema} from '@ofe/contracts';
 import {TopicPicker,topicSelection} from './TopicPicker';
+import {lower,usePersona,withArticle} from '../personas';
 
 export type RecordDraft =
   | { kind: 'account'; record?: Account }
@@ -12,14 +13,14 @@ export type RecordDraft =
   | { kind: 'task'; record?: Task }
   | { kind: 'artifact'; record: Artifact };
 
-const names = { account: 'account', opportunity: 'opportunity', engagement: 'engagement notes', task: 'next step', artifact: 'draft' };
-
 export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onClose }: {
   draft: RecordDraft; accounts: Account[]; catalog:CatalogRecord[]; accountId?: string;
   onSave(mutation: Mutation): Promise<Result<AppState>>; onClose(): void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const {terms}=usePersona(),accountTerm=terms.account.one;
+  const names = { account: lower(accountTerm), opportunity: lower(terms.opportunity.one), engagement: `${lower(terms.engagement.one)} notes`, task: lower(terms.task.one), artifact: 'draft' };
   const [callStatus,setCallStatus]=useState(draft.kind==='engagement'?draft.record?.status??'completed':'completed');
   const competitors=catalog.filter(row=>row.kind==='competitor');
   const categories=[...new Set(competitors.map(row=>String(row.data.category||'General')))];
@@ -97,33 +98,33 @@ export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onCl
       <form onSubmit={(event) => { void submit(event); }} className="form-stack">
         {error && <p role="alert" className="form-error">{error}</p>}
         {draft.kind !== 'account' && draft.kind !== 'artifact' && (
-          <label>Account
+          <label>{accountTerm}
             <select name="accountId" required={draft.kind !== 'task'} defaultValue={linkedAccount ?? ''} disabled={busy}>
-              <option value="">{draft.kind === 'task' ? 'Personal next step (no account)' : 'Choose an account'}</option>
+              <option value="">{draft.kind === 'task' ? `Personal ${lower(terms.task.one)} (no ${lower(accountTerm)})` : `Choose ${withArticle(lower(accountTerm))}`}</option>
               {accounts.map((account) => <option value={account.id} key={account.id}>{account.name}</option>)}
             </select>
           </label>
         )}
         {draft.kind === 'account' && <>
-          <label>Account name<input name="name" required maxLength={200} defaultValue={draft.record?.name} disabled={busy} /></label>
+          <label>{accountTerm} name<input name="name" required maxLength={200} defaultValue={draft.record?.name} disabled={busy} /></label>
           <div className="form-row">
             <label>Industry<input name="industry" maxLength={200} defaultValue={draft.record?.industry} disabled={busy} /></label>
             <label>Website<input name="website" type="url" placeholder="https://example.com" defaultValue={draft.record?.website} disabled={busy} /></label>
           </div>
           <label>Goals and context<textarea name="notes" rows={4} maxLength={40_000} defaultValue={draft.record?.notes} disabled={busy} placeholder="Business outcomes, stakeholders, technical context and known constraints." /></label>
-          <details className="record-details" open={Boolean(draft.record)}><summary>More account details<span>Status, ownership, revenue and competitive context</span></summary><div className="record-details-fields">
-          <div className="form-row"><label>Account status<select name="status" defaultValue={draft.record?.customStatusId?`custom:${draft.record.customStatusId}`:draft.record?.status??'draft'}>{AccountStatus.options.map((status)=><option key={status} value={status}>{status}</option>)}{catalog.filter(row=>row.kind==='status').map(row=><option key={row.id} value={`custom:${row.id}`}>{String(row.data.name)}</option>)}</select></label><label>Account executive<select name="executiveId" defaultValue={draft.record?.executiveId??''}><option value="">Unassigned</option>{catalog.filter((row)=>row.kind==='executive').map((row)=><option key={row.id} value={row.id}>{String(row.data.name)}</option>)}</select></label></div>
+          <details className="record-details" open={Boolean(draft.record)}><summary>More {lower(accountTerm)} details<span>Status, ownership, revenue and competitive context</span></summary><div className="record-details-fields">
+          <div className="form-row"><label>{accountTerm} status<select name="status" defaultValue={draft.record?.customStatusId?`custom:${draft.record.customStatusId}`:draft.record?.status??'draft'}>{AccountStatus.options.map((status)=><option key={status} value={status}>{status}</option>)}{catalog.filter(row=>row.kind==='status').map(row=><option key={row.id} value={`custom:${row.id}`}>{String(row.data.name)}</option>)}</select></label><label>Account executive<select name="executiveId" defaultValue={draft.record?.executiveId??''}><option value="">Unassigned</option>{catalog.filter((row)=>row.kind==='executive').map((row)=><option key={row.id} value={row.id}>{String(row.data.name)}</option>)}</select></label></div>
           <div className="form-row"><label>Territory<select name="territoryId" defaultValue={draft.record?.territoryId??''}><option value="">Unassigned</option>{catalog.filter((row)=>row.kind==='territory').map((row)=><option key={row.id} value={row.id}>{String(row.data.name)}</option>)}</select></label><label>Annual recurring revenue<input name="annualRevenue" type="number" min={0} max={1e12} step="any" defaultValue={draft.record?.annualRevenue??0}/></label></div>
           <label>Revenue currency<input name="currency" required minLength={3} maxLength={3} pattern="[A-Za-z]{3}" defaultValue={draft.record?.currency??'USD'}/></label>
           <fieldset className="career-evidence"><legend>Fiscal period assignments</legend>{catalog.filter((row)=>row.kind==='period').map((row)=><label className="check-label" key={row.id}><input type="checkbox" name="periodIds" value={row.id} defaultChecked={draft.record?.periodIds?.includes(row.id)}/>{String(row.data.label)}</label>)}</fieldset>
-          <div className="form-row"><label>Email domains (one per line)<textarea name="emailDomains" rows={3} defaultValue={draft.record?.emailDomains?.join('\n')}/></label><label>Account aliases (one per line)<textarea name="aliases" rows={3} defaultValue={draft.record?.aliases?.join('\n')}/></label></div>
+          <div className="form-row"><label>Email domains (one per line)<textarea name="emailDomains" rows={3} defaultValue={draft.record?.emailDomains?.join('\n')}/></label><label>{accountTerm} aliases (one per line)<textarea name="aliases" rows={3} defaultValue={draft.record?.aliases?.join('\n')}/></label></div>
           <div className="form-row"><label>Product interests / topics (one per line)<textarea name="topics" rows={3} defaultValue={draft.record?.topics?.join('\n')}/></label><label>Risks and red flags (one per line)<textarea name="redFlags" rows={3} defaultValue={draft.record?.redFlags?.join('\n')}/></label></div>
           <fieldset className="career-evidence"><legend>Competitor responses by category</legend>{categories.map(category=><div className="form-stack" key={category}><label>{category} response<select value={responseModes[category]??'unknown'} disabled={busy} onChange={event=>setResponseModes(current=>({...current,[category]:event.target.value}))}><option value="unknown">Unknown</option><option value="none">None</option><option value="withheld">Withheld</option><option value="selected">Named competitors</option></select></label>{competitors.filter(row=>String(row.data.category||'General')===category).map(row=><label className="check-label" key={row.id}><input type="checkbox" name="competitorIds" value={row.id} disabled={busy||responseModes[category]!=='selected'} defaultChecked={draft.record?.competitorIds?.includes(row.id)}/>{String(row.data.name)} / Tier {String(row.data.tier??'unassigned')}</label>)}</div>)}</fieldset>
           <fieldset className="career-evidence"><legend>Partners</legend>{catalog.filter((row)=>row.kind==='partner').map((row)=><label className="check-label" key={row.id}><input type="checkbox" name="partnerIds" value={row.id} defaultChecked={draft.record?.partnerIds?.includes(row.id)}/>{String(row.data.name)}</label>)}</fieldset>
           </div></details>
         </>}
         {draft.kind === 'opportunity' && <>
-          <label>Opportunity name<input name="name" required maxLength={200} defaultValue={draft.record?.name} disabled={busy} /></label>
+          <label>{terms.opportunity.one} name<input name="name" required maxLength={200} defaultValue={draft.record?.name} disabled={busy} /></label>
           <div className="form-row">
             <label>Stage<select name="stage" defaultValue={draft.record?.stage ?? 'discovery'} disabled={busy}>{stageSchema.options.map((stage) => <option key={stage} value={stage}>{stage[0]?.toUpperCase()}{stage.slice(1)}</option>)}</select></label>
             <label>Target close date<input name="closeDate" type="date" defaultValue={draft.record?.closeDate} disabled={busy} /></label>
@@ -135,9 +136,9 @@ export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onCl
           <label>Next decision or action<textarea name="nextStep" rows={3} maxLength={4000} defaultValue={draft.record?.nextStep} disabled={busy} /></label>
         </>}
         {draft.kind === 'engagement' && <>
-          <label>Engagement title<input name="title" required maxLength={200} defaultValue={draft.record?.title} disabled={busy} /></label>
+          <label>{terms.engagement.one} title<input name="title" required maxLength={200} defaultValue={draft.record?.title} disabled={busy} /></label>
           <div className="form-row">
-            <label>Engagement type<select name="kind" defaultValue={draft.record?.kind ?? 'discovery'} disabled={busy}>{engagementKindSchema.options.map((kind) => <option key={kind} value={kind}>{kind[0]?.toUpperCase()}{kind.slice(1)}</option>)}</select></label>
+            <label>{terms.engagement.one} type<select name="kind" defaultValue={draft.record?.kind ?? 'discovery'} disabled={busy}>{engagementKindSchema.options.map((kind) => <option key={kind} value={kind}>{kind[0]?.toUpperCase()}{kind.slice(1)}</option>)}</select></label>
             <label>Date<input name="date" type="date" required={callStatus!=='draft'} defaultValue={draft.record?.date ?? today()} disabled={busy} /></label>
           </div>
           <label>Call state<select value={callStatus} onChange={event=>setCallStatus(engagementStatusSchema.parse(event.target.value))} disabled={busy}>{engagementStatusSchema.options.map(status=><option value={status} key={status}>{status}</option>)}</select><span className="help">Draft calls may be undated. Draft and scheduled calls are not counted as completed activity or captured as Career evidence.</span></label>
@@ -146,7 +147,7 @@ export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onCl
           <label>Meeting URL<input name="meetingUrl" type="url" defaultValue={draft.record?.meetingUrl}/></label>
         </>}
         {draft.kind === 'task' && <>
-          <label>Next step<input name="title" required maxLength={200} defaultValue={draft.record?.title} disabled={busy} /></label>
+          <label>{terms.task.one}<input name="title" required maxLength={200} defaultValue={draft.record?.title} disabled={busy} /></label>
           <label>Due date<input name="dueDate" type="date" defaultValue={draft.record?.dueDate} disabled={busy} /></label>
         </>}
         {draft.kind === 'artifact' && <>

@@ -52,7 +52,9 @@ Signing in resumes the requested destination instead of resetting it to
 Overview. Workspace admission and any required password change still run first.
 
 Guided setup lives on Overview and can be dismissed or reopened from
-**Settings > Navigation, shortcuts and setup**. Demo workspace entry is on
+**Settings > Role, features, navigation, shortcuts and setup**. Its first step
+asks for your role (field, customer success, support or software engineer),
+which [tailors labels and default navigation](personal-workspace.md#roles). Demo workspace entry is on
 Overview, Settings and the empty Accounts page. An active demo always has a
 compact, persistent fictional-data warning and explicit reset control.
 Optional page explanations expand from their information disclosures; errors,

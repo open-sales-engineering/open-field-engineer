@@ -29,6 +29,9 @@ export const featureDefinitions:Record<typeof viewKeys[number],Omit<FeatureDefin
   discovery:{maturity:'graduated',enabledByDefault:true},
   settings:{maturity:'graduated',enabledByDefault:true},
 };
+export const personaIds=['field-engineer','customer-success','support-engineer','software-engineer'] as const;
+export const personaSchema=z.enum(personaIds);
+export type Persona=z.infer<typeof personaSchema>;
 export const shortcutActions=['accounts','assistant','settings','notifications','tour'] as const;
 const shortcut=z.string().max(80).refine(value=>{
   if(value==='')return true;
@@ -39,11 +42,12 @@ const shortcut=z.string().max(80).refine(value=>{
   return [...['Ctrl','Meta','Alt','Shift'].filter(modifier=>parts.includes(modifier)),key].join('+');
 });
 export const uiPreferencesSchema=z.object({
+  persona:personaSchema.default('field-engineer'),
   enableAllFeatures:z.boolean().default(false),
   experimentalFeatures:z.array(viewKeySchema).max(viewKeys.length).default([]),
   navigation:z.object({
     groups:z.array(z.object({id:z.string().regex(/^[a-z][a-z0-9-]{0,40}$/),label:z.string().trim().min(1).max(80),order:z.number().int().min(0).max(1000)}).strict()).max(20).default([]),
-    items:z.partialRecord(viewKeySchema,z.object({label:z.string().trim().max(80).optional(),group:z.string().max(50).optional(),hidden:z.boolean().default(false),order:z.number().int().min(0).max(1000).optional()}).strict()).default({}),
+    items:z.partialRecord(viewKeySchema,z.object({label:z.string().trim().max(80).optional(),group:z.string().max(50).optional(),hidden:z.boolean().optional(),order:z.number().int().min(0).max(1000).optional()}).strict()).default({}),
   }).default({groups:[],items:{}}),
   shortcuts:z.partialRecord(z.enum(shortcutActions),shortcut).default({}),
   onboarding:z.object({step:z.number().int().min(0).max(3),completed:z.boolean()}).default({step:0,completed:false}),

@@ -44,6 +44,19 @@ describe('private UX preferences and durable notification groups',()=>{
     expect(saved.status).toBe(200);
     expect((await saved.json()).value.settings.enableAllFeatures).toBe(true);
   });
+  it('stores the role privately, rejects unknown roles and keeps it when older clients omit it',async()=>{
+    const before=(await(await owner.request('/api/v1/experience')).json()).value;
+    expect(before.settings.persona).toBe('field-engineer');
+    expect((await owner.request('/api/v1/experience','PUT',{settings:{persona:'account-executive'},expectedVersion:before.version})).status).toBe(400);
+    const chosen=(await(await owner.request('/api/v1/experience','PUT',{settings:{persona:'support-engineer'},expectedVersion:before.version})).json()).value;
+    expect(chosen.settings.persona).toBe('support-engineer');
+    expect((await(await peer.request('/api/v1/experience')).json()).value.settings.persona).toBe('field-engineer');
+    const legacy={...chosen.settings};delete legacy.persona;
+    const saved=(await(await owner.request('/api/v1/experience','PUT',{settings:legacy,expectedVersion:chosen.version})).json()).value;
+    expect(saved.settings.persona).toBe('support-engineer');
+    const state=(await(await owner.request('/api/v1/state')).json()).value;
+    expect(state.experience.settings.persona).toBe('support-engineer');
+  });
   it('requires explicit experimental consent at a server feature entrypoint even with enable-all',async()=>{
     const original=featureDefinitions.accounts;
     featureDefinitions.accounts={maturity:'experimental',enabledByDefault:true};
