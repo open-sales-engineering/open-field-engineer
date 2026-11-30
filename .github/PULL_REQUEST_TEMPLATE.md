@@ -9,5 +9,6 @@
 - [ ] Demo credentials, live execution and privileged operator authority remain
       unavailable.
 - [ ] Setup, usage and architecture docs reflect the change.
-- [ ] This PR stays draft unless it is the version-bump PR of an explicitly
-      invoked full release; publishing commits include `[skip ci]`.
+- [ ] This PR opens as draft and is marked ready for review only at a
+      maintainer's request (or by an explicitly invoked full release); its head
+      commit has no `[skip ci]`.

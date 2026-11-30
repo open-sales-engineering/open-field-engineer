@@ -207,9 +207,12 @@ never force vulnerable downgrades or bypass installation errors.
 
 ## CI and publication contract
 
-This repository is private. PR CI remains strict
+This repository is public. PR CI remains strict
 `pull_request.types: [ready_for_review]`; opening/pushing a draft does not run it.
-Publishing commits include `[skip ci]`; ordinary PRs stay draft. A new readiness
+PRs open as draft and a maintainer marks one ready for review to validate it.
+Ordinary commits omit `[skip ci]`: GitHub skips `pull_request` workflows when the
+PR head commit contains it, including the readiness run. Only release-script
+commits keep it. A new readiness
 transition validates that event's revision only. Opening a PR already ready or
 pushing later commits does not emit `ready_for_review`.
 

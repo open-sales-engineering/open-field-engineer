@@ -38,7 +38,9 @@ See [architecture](docs/architecture.md) and [development](docs/development.md).
   change, and preserve the no-credentials/no-live-execution boundary. See
   [demo development](docs/demo-workspaces.md#adding-or-changing-features).
 - Keep setup and usage documentation in `docs/`.
-- Keep this repository private and PRs draft. Publishing commits use `[skip ci]`.
+- This repository is public. Open PRs as draft; mark one ready for review only
+  when a maintainer asks, which runs CI on its exact head. Ordinary commits omit
+  `[skip ci]` because it suppresses that run; only release-script commits keep it.
 - Only a maintainer's explicitly invoked full release uses the separate ready
   version-bump PR policy: exact-head green CI, or confirmed no CI runs and no
   required checks, before a protected merge. This is not authorization to merge
