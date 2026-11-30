@@ -221,7 +221,7 @@ test('captures every app destination and significant workflow/configuration surf
     await page.getByText('Configure weekday/leave-aware automatic daily admission',{exact:true}).click();await capture('daily-scheduling','Weekday/leave-aware daily schedule admission','daily');
     await go('career');await page.getByRole('button',{name:'Load private file history',exact:true}).click();await capture('career-files','Private Markdown projection, external-write conflict state and history','career');
     await page.getByRole('button',{name:'Weekly',exact:true}).click();await capture('career-catch-up','Completed-week private catch-up with bounded retries and Markdown artifacts','career');
-    await go('settings');await capture('personal-navigation','Owner-private navigation, shortcuts and setup controls','settings',panel('Personal navigation, keyboard and onboarding'));
+    await go('settings');await capture('personal-navigation','Owner-private navigation, shortcuts and setup controls','settings',panel('Your role, navigation, keyboard and onboarding'));
     await page.getByRole('button',{name:'Resume guided setup',exact:true}).click();await capture('guided-setup','Real role/provider/source setup without seeded production records','settings',dialog());await close();
     await page.getByRole('button',{name:'Replay product tour',exact:true}).click();await capture('product-tour','Replayable anchored product walkthrough','overview',dialog());await close();
     await page.getByRole('button',{name:'Open notification center',exact:true}).click();await capture('notification-center','Owner-private durable notifications and grouped error history','overview',dialog());await close();

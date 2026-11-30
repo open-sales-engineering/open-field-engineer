@@ -554,7 +554,7 @@ input[type=checkbox], input[type=radio] { width: 16px; height: 16px; flex: 0 0 1
 @media (pointer: coarse), (max-width: 759px) {
   .button, .icon-button, .nav-item, .nav-group > summary, .action-menu-item { min-height: 44px; }
   .icon-button { min-width: 44px; }
-  input:not([type=checkbox]), select { min-height: 44px; }
+  input:not([type=checkbox]):not([type=radio]), select { min-height: 44px; }
   .context-select select { min-height: 40px; }
   .check-label { min-height: 44px; }
   .theme-switch input[type=checkbox] { width: 46px; height: 26px; }

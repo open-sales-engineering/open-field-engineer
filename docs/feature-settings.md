@@ -1,6 +1,6 @@
 # Feature adoption
 
-Open **Settings > Features, navigation, shortcuts and setup**, turn on
+Open **Settings > Role, features, navigation, shortcuts and setup**, turn on
 **Enable all features by default**, then **Save personal preferences**.
 The preference is private to your user in the current workspace, versioned and
 stored on the server. It survives client reloads and does not change peers.
@@ -11,7 +11,8 @@ never opts into them. All currently shipped destinations are graduated and
 remain enabled with the switch off, preserving existing behavior. No experimental
 features are currently offered, so no artificial beta controls are displayed.
 
-Navigation hiding, labels and groups remain personal layout choices. Enabling
+Navigation hiding, labels, groups and [role defaults](personal-workspace.md#roles)
+remain personal layout choices. Enabling
 features does not unhide a customized sidebar, grant workspace roles, configure
 credentials, connect integrations, authorize model tools or start external jobs.
 Normal permissions, exact-call approvals and demo restrictions remain in force.

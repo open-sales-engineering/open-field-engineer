@@ -33,7 +33,7 @@ describe('role-based labels and default navigation',()=>{
     expect(uiPreferencesSchema.safeParse({persona:'account-executive'}).success).toBe(false);
   });
   it('defines coherent playbooks and keeps core destinations reachable for every role',()=>{
-    const ids=new Set(playbooks.map(playbook=>playbook.id));
+    const ids=new Set<string>(playbooks.map(playbook=>playbook.id));
     for(const id of personaIds){
       const definition=personas[id];
       expect(definition.hidden).not.toContain('overview');expect(definition.hidden).not.toContain('assistant');expect(definition.hidden).not.toContain('settings');
