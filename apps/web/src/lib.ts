@@ -9,8 +9,9 @@ export async function clientRequest<T>(operation: () => Promise<Result<T>>): Pro
   }
 }
 
-export function today(): string {
+export function today(offsetDays = 0): string {
   const value = new Date();
+  value.setDate(value.getDate() + offsetDays);
   return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
 }
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {Activity,Bell, CircleHelp,LockKeyhole,Menu,Settings2,ShieldCheck,X} from 'lucide-react';
 import { clientRequest } from './lib';
 import type { Account,AppState, AuthSession, ConnectorSave, FieldClient, Entity,Engagement, Mutation, ProviderSave, Result,RunEvent } from '@ofe/contracts';
@@ -12,6 +12,7 @@ import { Modal } from './components/Modal';
 import type {RecordDraft} from './components/RecordEditor';
 import { AccountsView, Dashboard, DraftsView, EngagementsView, PipelineView, TasksView, type ViewActions } from './components/WorkspaceViews';
 import {accountScopedPages,navigation,privatePages,type Page} from './navigation';
+import {lower,personaView,PersonaProvider,withArticle} from './personas';
 import {WorkspaceNavigation} from './components/WorkspaceNavigation';
 import {AppLogo} from './components/AppLogo';
 import {DemoWorkspaceControls} from './components/DemoWorkspaceControls';
@@ -180,7 +181,8 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
   const settledApprovals=useRef(new Set<string>());
   const currentApproval=approvalQueue[0];
   const restoredRunId=active?.restored?active.request.runId:undefined;
-  const selectedPage = navigation.find((item) => item.id === page) ?? navigation[0];
+  const persona=useMemo(()=>personaView(experience.settings),[experience.settings]);
+  const accountTerm=persona.terms.account;
   const workspace = state.workspace;
   useEffect(()=>{
     const url=new URL(location.href);
@@ -329,7 +331,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
     edit: (draft) => {
       if (active) { setNotice({ error: true, message: 'Finish or cancel the active run before editing records.' }); return; }
       if ((draft.kind === 'opportunity' || draft.kind === 'engagement') && !workspace.accounts.length) {
-        setNotice({ error: false, message: 'Add an account first so this record has a working context.' });
+        setNotice({ error: false, message: `Add ${withArticle(lower(accountTerm.one))} first so this record has a working context.` });
         setEditor({ kind: 'account' });
       } else setEditor(draft);
     },
@@ -450,12 +452,12 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
   }
   const demoControls=(compact=false)=><DemoWorkspaceControls state={state} hasDemo={session.workspaces.some(workspace=>Boolean(workspace.demo))} disabled={Boolean(active)} onOpened={demoOpened} compact={compact}/>;
 
-  return <div className="app-shell">
+  return <PersonaProvider value={persona}><div className="app-shell">
     <a href="#main-content" className="skip-link">Skip to main content</a>
     <WorkspaceNavigation state={state} session={session} page={page} preferences={experience.settings} open={navigationOpen} onClose={()=>setNavigationOpen(false)} onNavigate={setPage} onWorkspace={switchWorkspace} signOut={signOut}/>
     <div className="workspace-shell">
-      <header className="topbar"><button type="button" className="icon-button navigation-trigger" aria-label="Open navigation" aria-expanded={navigationOpen} aria-controls="workspace-navigation" onClick={()=>setNavigationOpen(true)}><Menu size={21} aria-hidden="true"/></button><div className="page-heading"><div className="page-title"><h1 id="page-heading" tabIndex={-1}>{experience.settings.navigation.items[page]?.label||selectedPage.label}</h1><button type="button" className="icon-button feature-settings" aria-label="Settings for this feature" title="Settings for this feature" onClick={()=>featureSettings()}><Settings2 size={15} aria-hidden="true"/></button>{privatePages.has(page)&&<span className="private-label"><LockKeyhole size={12} aria-hidden="true"/>Private to you</span>}</div><p>{selectedPage.description}</p></div><div className="topbar-selectors">
-        {accountScopedPages.has(page)&&<div className="working-context" id="tour-account"><label className="context-select"><span>Working account</span><select value={accountId??''} disabled={Boolean(active)} aria-describedby={active?'account-scope-lock':undefined} onChange={event=>selectAccount(event.target.value)}><option value="">All accounts</option>{workspace.accounts.map(account=><option value={account.id} key={account.id}>{account.name}</option>)}</select></label>{accountId&&<button type="button" className="icon-button" aria-label="Clear working account" title="Clear working account" disabled={Boolean(active)} onClick={event=>{event.currentTarget.parentElement?.querySelector('select')?.focus();selectAccount('');}}><X size={14} aria-hidden="true"/></button>}{active&&<span className="scope-lock" id="account-scope-lock"><LockKeyhole size={12} aria-hidden="true"/>Locked while research runs</span>}</div>}
+      <header className="topbar"><button type="button" className="icon-button navigation-trigger" aria-label="Open navigation" aria-expanded={navigationOpen} aria-controls="workspace-navigation" onClick={()=>setNavigationOpen(true)}><Menu size={21} aria-hidden="true"/></button><div className="page-heading"><div className="page-title"><h1 id="page-heading" tabIndex={-1}>{persona.label(page)}</h1><button type="button" className="icon-button feature-settings" aria-label="Settings for this feature" title="Settings for this feature" onClick={()=>featureSettings()}><Settings2 size={15} aria-hidden="true"/></button>{privatePages.has(page)&&<span className="private-label"><LockKeyhole size={12} aria-hidden="true"/>Private to you</span>}</div><p>{persona.description(page)}</p></div><div className="topbar-selectors">
+        {accountScopedPages.has(page)&&<div className="working-context" id="tour-account"><label className="context-select"><span>Working {lower(accountTerm.one)}</span><select value={accountId??''} disabled={Boolean(active)} aria-describedby={active?'account-scope-lock':undefined} onChange={event=>selectAccount(event.target.value)}><option value="">All {lower(accountTerm.many)}</option>{workspace.accounts.map(account=><option value={account.id} key={account.id}>{account.name}</option>)}</select></label>{accountId&&<button type="button" className="icon-button" aria-label={`Clear working ${lower(accountTerm.one)}`} title={`Clear working ${lower(accountTerm.one)}`} disabled={Boolean(active)} onClick={event=>{event.currentTarget.parentElement?.querySelector('select')?.focus();selectAccount('');}}><X size={14} aria-hidden="true"/></button>}{active&&<span className="scope-lock" id="account-scope-lock"><LockKeyhole size={12} aria-hidden="true"/>Locked while research runs</span>}</div>}
         {runningIds.size>0&&<button type="button" className="running-indicator" onClick={()=>setPage('runs')} aria-label={`Open server tasks: ${runningIds.size} active`} title="Server tasks continue while you navigate"><Activity size={16} aria-hidden="true"/><span>{runningIds.size} running</span></button>}
         <button type="button" className="icon-button notification-trigger" aria-label="Open notification center" aria-describedby="unread-notifications" title="Notifications" onClick={()=>setNotificationsOpen(true)}><Bell size={19} aria-hidden="true"/>{notificationCount>0&&<span className="notification-badge" aria-hidden="true">{notificationCount}</span>}</button><span className="sr-only" id="unread-notifications">{notificationCount} unread notifications</span>
         <button type="button" className="icon-button help-trigger" aria-label="App help / bug report" title="App help / bug report" onClick={()=>setHelpOpen(true)}><CircleHelp size={19} aria-hidden="true"/></button>
@@ -464,7 +466,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
       {notice && <div className={`notice ${notice.error ? 'notice-error' : ''}`} role={notice.error ? 'alert' : 'status'}><div><span>{notice.message}</span>{experience.settings.toastSeconds>0&&<small aria-hidden="true">Dismisses in {countdown}s</small>}</div><button className="icon-button" type="button" aria-label="Dismiss notification" onClick={() => setNotice(undefined)}><X size={17} aria-hidden="true" /></button></div>}
       <main id="main-content" tabIndex={-1} data-page={page}>
         <ExperienceControls state={state} experience={experience} onChange={setExperience} onNavigate={setPage} setupOpen={setupOpen} setSetupOpen={setSetupOpen} tourOpen={tourOpen} setTourOpen={setTourOpen} notificationsOpen={notificationsOpen} setNotificationsOpen={setNotificationsOpen} showSetup={page==='overview'}/>
-        {workingAccount&&accountScopedPages.has(page)&&!['accounts','assistant','tickets'].includes(page)&&<div className="scope-summary"><span>Showing {workingAccount.name} only</span><button type="button" className="text-button" disabled={Boolean(active)} onClick={()=>selectAccount('')}>Show all accounts</button></div>}
+        {workingAccount&&accountScopedPages.has(page)&&!['accounts','assistant','tickets'].includes(page)&&<div className="scope-summary"><span>Showing {workingAccount.name} only</span><button type="button" className="text-button" disabled={Boolean(active)} onClick={()=>selectAccount('')}>Show all {lower(accountTerm.many)}</button></div>}
         {page === 'overview' && <Dashboard workspace={workspace} accountId={accountId} actions={actions} />}
         {!state.demo&&page==='overview'&&demoControls()}
         {page === 'career' && <Suspense fallback={<p role="status">Loading private Career workspace...</p>}><Career state={state} onOpenLink={actions.openLink}/></Suspense>}
@@ -520,7 +522,7 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
     {enrichment&&<Suspense fallback={<p role="status">Loading CRM account workflows...</p>}><CrmEnrichment account={enrichment} state={state} onChange={applyState} onClose={()=>setEnrichment(undefined)}/></Suspense>}
     {callWorkspace&&<Suspense fallback={<p role="status">Loading call workspace...</p>}><CallWorkspace key={callWorkspace.id} call={state.workspace.engagements.find(row=>row.id===callWorkspace.id)??callWorkspace} state={state} onChange={applyState} onClose={()=>setCallWorkspace(undefined)} onDemos={()=>actions.demos(callWorkspace.accountId,callWorkspace.id)}/></Suspense>}
     {confirmation && <Modal title={`Delete ${confirmation.label}?`} onClose={() => setConfirmation(undefined)} busy={confirmBusy}>
-      <div className="form-stack"><p>{confirmation.kind === 'record' && confirmation.entity === 'account' ? 'This deletes the account and linked demo registry records, calls, transcripts, follow-ups, feedback, ticket mappings/snapshots, RFI workspaces, database notes, opportunities, tasks, drafts, conversations and source-backed memory. External demo environments are not changed. Vault files remain suppressed from re-import. This cannot be undone.' : confirmation.kind === 'record' ? 'This permanently deletes the selected server record. This cannot be undone.' : 'This deletes the configuration, its saved credential and linked ticket mappings/snapshots, and cancels any run using it. Environment variables are not changed.'}</p>
+      <div className="form-stack"><p>{confirmation.kind === 'record' && confirmation.entity === 'account' ? `This deletes the ${lower(accountTerm.one)} and linked demo registry records, calls, transcripts, follow-ups, feedback, ticket mappings/snapshots, RFI workspaces, database notes, opportunities, tasks, drafts, conversations and source-backed memory. External demo environments are not changed. Vault files remain suppressed from re-import. This cannot be undone.` : confirmation.kind === 'record' ? 'This permanently deletes the selected server record. This cannot be undone.' : 'This deletes the configuration, its saved credential and linked ticket mappings/snapshots, and cancels any run using it. Environment variables are not changed.'}</p>
         {confirmError && <p role="alert" className="form-error">{confirmError}</p>}
         <footer className="modal-footer"><button className="button secondary" type="button" disabled={confirmBusy} onClick={() => setConfirmation(undefined)}>Cancel</button><button className="button danger" type="button" disabled={confirmBusy} onClick={() => { void confirmDelete(); }}>{confirmBusy ? 'Deleting...' : 'Delete permanently'}</button></footer>
       </div>
@@ -533,5 +535,5 @@ function Workbench({ api, initial, session, signOut, switchWorkspace,demoOpened,
         <footer className="modal-footer"><button className="button secondary" type="button" disabled={approvalBusy} onClick={() => { void decideTool(false); }}>Deny and stop</button><button className="button" type="button" disabled={approvalBusy} onClick={() => { void decideTool(true); }}>Approve this call</button></footer>
       </div>
     </Modal>}
-  </div>;
+  </div></PersonaProvider>;
 }

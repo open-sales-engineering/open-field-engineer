@@ -230,7 +230,7 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
   const sections=[
     {id:'settings-demo',label:'Demo workspace',terms:'fictional mock sample data create open reset sandbox'},
     {id:'settings-appearance',label:'Appearance',terms:'theme dark light system'},
-    {id:'settings-personal',label:'Features, navigation, shortcuts and setup',terms:'features graduated experimental stable latest keyboard hotkey groups rename hide order notification countdown onboarding tour'},
+    {id:'settings-personal',label:'Role, features, navigation, shortcuts and setup',terms:'role persona job customer success support software field engineer labels vocabulary features graduated experimental stable latest keyboard hotkey groups rename hide order notification countdown onboarding tour'},
     {id:'settings-company',label:'Company context, topics and offerings',terms:'company business product service plan tier pricing license seat metered consumption hybrid allowance overage add-on'},
     {id:'settings-catalog',label:'Customer catalogs and fiscal periods',terms:'fiscal year quarter half status executive territory competitor partner'},
     {id:'settings-ai',label:'AI customization and memory',terms:'model tier prompts budget retention memory'},
