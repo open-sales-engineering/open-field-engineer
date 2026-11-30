@@ -57,7 +57,7 @@ export function Dashboard({ workspace, accountId, actions }: { workspace: Worksp
     </section>
     <section className="metrics" aria-label="Workspace overview">
       <article className="metric"><span>{terms.account.many}</span><strong>{accountId ? 1 : workspace.accounts.length}</strong><small>Recorded customer context</small></article>
-      {persona.visible('pipeline')?<article className="metric"><span>Open {lower(terms.opportunity.many)}</span><strong>{opportunities.length}</strong><small>{pipeline.size ? [...pipeline].map(([currency, value]) => money(value, currency)).join(' / ') : `No ${lower(persona.label('pipeline'))} recorded`}</small></article>
+      {persona.visible('pipeline')?<article className="metric"><span>Open {lower(terms.opportunity.many)}</span><strong>{opportunities.length}</strong><small>{pipeline.size ? [...pipeline].map(([currency, value]) => money(value, currency)).join(' / ') : `No ${lower(persona.defaultLabel('pipeline'))} recorded`}</small></article>
         :<article className="metric"><span>Recent {lower(terms.engagement.many)}</span><strong>{recent}</strong><small>Completed in the last 30 days</small></article>}
       <article className="metric"><span>Open {lower(terms.task.many)}</span><strong>{tasks.length}</strong><small>{tasks.filter((task) => task.dueDate && task.dueDate < today()).length} overdue</small></article>
       <article className="metric"><span>Saved drafts</span><strong>{scoped(workspace.artifacts).length}</strong><small>Review before sending</small></article>
