@@ -2,7 +2,10 @@
 
 # Open Field Engineer
 
-[Docs](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Report a problem](.github/ISSUE_TEMPLATE/bug_report.yml)
+[![CI](https://github.com/open-sales-engineering/open-field-engineer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/open-sales-engineering/open-field-engineer/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[Website](https://open-sales-engineering.synctune.it) · [Docs](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Report a problem](https://github.com/open-sales-engineering/open-field-engineer/issues/new/choose)
 
 ![Workbench overview with synthetic customer, engagement and next-step fixtures](docs/ui-evidence/screenshots/003-overview.png)
 
@@ -14,15 +17,14 @@ evidence, calendars and reviewed AI drafts together. An independent TypeScript
 app with an Express/PostgreSQL server, React web client and thin Electron shell.
 Bring your own model provider or compatible local endpoint.
 
-[Quickstart](#quickstart) · [Why](#why-open-field-engineer) · [How it works](#how-it-works) · [Configuration](#get-started--configuration) · [Features](#features) · [Policies](#ai-policy)
+[Quickstart](#quickstart) · [Why](#why-open-field-engineer) · [How it works](#how-it-works) · [Configuration](#get-started--configuration) · [Features](#features) · [Documentation](#documentation) · [AI policy](#ai-policy) · [Contributing](#contributing) · [Security](#security) · [License](#license)
 
 ## Quickstart
 
-Source setup requires repository access, Node.js 26+, npm and working Docker
-Compose. There is no assumed public installer, app-store listing or Homebrew tap.
+Source setup requires Git, Node.js 26+, npm and working Docker Compose. There is no assumed public installer, app-store listing or Homebrew tap.
 
 ```sh
-git clone git@github.com:open-sales-engineering/open-field-engineer.git
+git clone https://github.com/open-sales-engineering/open-field-engineer.git
 cd open-field-engineer
 npm ci
 npm run dev:config
@@ -88,7 +90,7 @@ is needed. No tool-generated contribution is exempt from human review.
 Read [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md),
 [accessibility guidance](ACCESSIBILITY.md) and the
 [Contributor Covenant 3.0 Code of Conduct](CODE_OF_CONDUCT.md).
-Repository visibility and release publication remain maintainer decisions.
+Release publication remains a maintainer decision.
 
 ## Security
 

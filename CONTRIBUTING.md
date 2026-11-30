@@ -1,10 +1,10 @@
 # Contributing
 
 Bug fixes, tests, docs, accessibility improvements and focused feature proposals
-are welcome from contributors with repository access. Search existing issues
+are welcome. Search existing issues
 before opening a [bug report](.github/ISSUE_TEMPLATE/bug_report.yml) or
 [feature request](.github/ISSUE_TEMPLATE/feature_request.yml). Discuss substantial
-behavior changes before implementation. Do not make a private fork public.
+behavior changes before implementation.
 
 Follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities through
 the private process in [SECURITY.md](SECURITY.md), never an issue or ordinary PR.
