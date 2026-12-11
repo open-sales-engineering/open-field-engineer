@@ -422,6 +422,9 @@ input[type=checkbox], input[type=radio] { width: 16px; height: 16px; flex: 0 0 1
 .preset-card { display: grid; gap: 12px; align-content: start; padding: 18px; background: var(--canvas); border: 1px solid var(--line); border-radius: 7px; }
 .preset-card p, .preset-card code { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .preset-card .button { justify-self: start; }
+.preset-card h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.directory-filters { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; padding-top: 16px; }
+.directory-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); padding-top: 12px; max-height: 720px; overflow-y: auto; }
 .career-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .career-evidence { display: grid; gap: 12px; margin: 20px 0; border: 1px solid var(--line); padding: 18px; border-radius: 6px; }
 .career-evidence legend { color: var(--muted); font-size: 12px; }
@@ -541,7 +544,7 @@ input[type=checkbox], input[type=radio] { width: 16px; height: 16px; flex: 0 0 1
   .section-tools, .backup-row, .composer-footer { flex-direction: column; align-items: stretch; }
   .section-tools .button, .backup-row .button { white-space: normal; }
   .search-label { width: 100%; }
-  .assistant-toolbar, .form-row, .preset-grid { grid-template-columns: 1fr; }
+  .assistant-toolbar, .form-row, .preset-grid, .directory-filters { grid-template-columns: 1fr; }
   .panel-heading { flex-wrap: wrap; padding: 18px; }
   .notice { bottom: 12px; right: 12px; width: calc(100vw - 24px); }
   .modal { width: calc(100vw - 24px); max-height: calc(100dvh - 32px); }

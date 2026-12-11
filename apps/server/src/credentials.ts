@@ -66,7 +66,7 @@ export class CredentialResolver {
         for(const path of Object.values(alternative.responseMap??{}))sourceField({},path);
       }
     }
-    if (parsed.config.authMode === 'oauth' && !parsed.config.oauth) throw new OperationError('OFE_OAUTH_CONFIG', 'Enter the registered OAuth client ID and scopes.');
+    if (parsed.config.authMode === 'oauth' && !parsed.config.oauth) throw new OperationError('OFE_OAUTH_CONFIG', 'Choose automatic client registration, or enter the registered OAuth client ID and scopes.');
     await this.repository.saveConfig('connector', parsed.config, await this.key(parsed.config, parsed.apiKey), parsed.clientSecret);
   }
   async providerKey(config: ProviderConfig | ConnectorConfig): Promise<string | undefined> {

@@ -14,7 +14,7 @@ import { OperationError } from './errors.js';
 import type { ServerConfig } from './config.js';
 import {CatalogService,resolveCallTopic} from './catalog.js';
 import {CompanyService} from './company.js';
-import {catalogRecordSchema,uiPreferencesSchema,APP_VERSION} from '@ofe/contracts/domain';
+import {catalogFields,catalogRecordSchema,uiPreferencesSchema,APP_VERSION} from '@ofe/contracts/domain';
 import {join} from 'node:path';
 
 const configRowSchema = z.object({
@@ -151,9 +151,22 @@ export class WorkspaceRepository {
           `, [this.principal.workspaceId, id, account, this.principal.user.id]);
           break;
         }
-        case 'save-opportunity': await this.entry(client, 'opportunity', opportunitySchema.parse(record)); break;
+        case 'save-opportunity': {
+          const opportunity=opportunitySchema.parse(record);
+          if(opportunity.customStageId){
+            const stage=await client.query("SELECT body FROM workspace_catalog WHERE workspace_id=$1 AND id=$2 AND kind='stage'",[this.principal.workspaceId,opportunity.customStageId]);
+            if(!stage.rowCount)throw new OperationError('OFE_OPPORTUNITY_STAGE','The custom stage is unavailable in this workspace.',409);
+            opportunity.stage=catalogFields.stage.parse(stage.rows[0]?.body).outcome;
+          }
+          await this.entry(client,'opportunity',opportunity);break;
+        }
         case 'save-engagement': {
           const call=engagementSchema.parse(record);
+          if(call.customKindId){
+            const type=await client.query("SELECT 1 FROM workspace_catalog WHERE workspace_id=$1 AND id=$2 AND kind='engagement-type'",[this.principal.workspaceId,call.customKindId]);
+            if(!type.rowCount)throw new OperationError('OFE_ENGAGEMENT_TYPE','The custom engagement type is unavailable in this workspace.',409);
+            call.kind='general';
+          }
           Object.assign(call,await resolveCallTopic(client,this.principal.workspaceId,call,previous.rowCount?engagementSchema.parse(previousBody):undefined));
           if(previous.rowCount&&typeof previousBody.accountId==='string'&&previousBody.accountId!==call.accountId){
             if(previousBody.calendarSource)throw new OperationError('OFE_CALL_SOURCE_BINDING','A calendar-imported call retains its original customer/source association. Create a separately reviewed call instead of reassigning its evidence.',409);

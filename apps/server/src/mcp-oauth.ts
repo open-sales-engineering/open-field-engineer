@@ -1,14 +1,18 @@
 import { z } from 'zod';
-import { auth, type OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js';
-import { OAuthClientInformationSchema, OAuthTokensSchema, type OAuthClientInformationMixed, type OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js';
+import { auth, type OAuthClientProvider, type OAuthDiscoveryState } from '@modelcontextprotocol/sdk/client/auth.js';
+import { OAuthClientInformationFullSchema, OAuthClientInformationSchema, OAuthTokensSchema, type OAuthClientInformationMixed, type OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js';
 import type { ConnectorConfig } from '@ofe/contracts';
 import { WorkspaceRepository } from './repository.js';
 import { opaqueToken, tokenHash } from './cryptography.js';
-import { OperationError } from './errors.js';
+import { logFailure, OperationError } from './errors.js';
 
 function fingerprint(config: ConnectorConfig) {
   return tokenHash(JSON.stringify({ url: config.url, authMode: config.authMode, oauth: config.oauth }));
 }
+const dynamic = (config: ConnectorConfig) => config.oauth?.registration === 'dynamic';
+const sameIssuer = (left: string, right: string | undefined) => right !== undefined && left.replace(/\/$/, '') === right.replace(/\/$/, '');
+const registrationMethods = ['none', 'client_secret_post', 'client_secret_basic'] as const;
+const savedClientSchema = z.union([OAuthClientInformationFullSchema, OAuthClientInformationSchema]);
 interface InteractiveFlow {
   state: string;
   browserHash: string;
@@ -19,6 +23,7 @@ interface InteractiveFlow {
 export class McpOAuthProvider implements OAuthClientProvider {
   authorizationUrl?: string;
   private verifier?: string;
+  private registrationMethod: typeof registrationMethods[number] = 'client_secret_basic';
   constructor(
     private readonly config: ConnectorConfig,
     private readonly repository: WorkspaceRepository,
@@ -31,15 +36,31 @@ export class McpOAuthProvider implements OAuthClientProvider {
       redirect_uris: [this.redirectUrl], client_name: 'Open Field Engineer',
       grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'],
       scope: this.config.oauth?.scopes.join(' '),
-      token_endpoint_auth_method: 'client_secret_post',
+      token_endpoint_auth_method: dynamic(this.config) ? this.registrationMethod : 'client_secret_post',
     };
+  }
+  // Runs before registration: pick a client authentication method the discovered server accepts,
+  // and never let a background job register with, or follow, a changed authorization server.
+  async saveDiscoveryState(state: OAuthDiscoveryState) {
+    if (!dynamic(this.config)) return;
+    const supported = state.authorizationServerMetadata?.token_endpoint_auth_methods_supported;
+    this.registrationMethod = registrationMethods.find((method) => supported?.includes(method)) ?? 'client_secret_basic';
+    if (this.flow) return;
+    const stored = await this.clientInformation();
+    if (!stored) throw new OperationError('OFE_OAUTH_REQUIRED', 'Connect this MCP server in Settings before running its tools.', 409);
+    if (stored.issuer && !sameIssuer(stored.issuer, state.authorizationServerUrl)) throw new OperationError('OFE_OAUTH_ISSUER', 'The MCP server now advertises a different authorization server. Reconnect this integration in Settings.', 409);
   }
   state() {
     if (!this.flow) throw new OperationError('OFE_OAUTH_REQUIRED', 'Connect this MCP server in Settings before running its tools.', 409);
     return this.flow.state;
   }
   async clientInformation(): Promise<OAuthClientInformationMixed | undefined> {
-    if (!this.config.oauth) throw new OperationError('OFE_OAUTH_CONFIG', 'Configure a registered OAuth client before connecting.', 409);
+    if (!this.config.oauth) throw new OperationError('OFE_OAUTH_CONFIG', 'Configure OAuth for this connector before connecting.', 409);
+    if (dynamic(this.config)) {
+      const saved = await this.repository.secret(this.config.id, 'oauth-client');
+      return saved ? savedClientSchema.parse(JSON.parse(saved)) : undefined;
+    }
+    if (!this.config.oauth.clientId) throw new OperationError('OFE_OAUTH_CONFIG', 'Enter the registered OAuth client ID before connecting.', 409);
     if (!this.config.oauth.issuer) throw new OperationError('OFE_OAUTH_ISSUER', 'Enter the authorization server issuer that owns this registered OAuth client.', 409);
     return {
       client_id: this.config.oauth.clientId,
@@ -48,8 +69,13 @@ export class McpOAuthProvider implements OAuthClientProvider {
     };
   }
   async saveClientInformation(information: OAuthClientInformationMixed) {
+    if (dynamic(this.config)) {
+      if (!this.flow) throw new OperationError('OFE_OAUTH_REQUIRED', 'Client registration needs interactive sign-in. Connect the integration in Settings.', 409);
+      await this.repository.saveSecret(this.config.id, 'oauth-client', JSON.stringify(savedClientSchema.parse(information)));
+      return;
+    }
     const parsed = OAuthClientInformationSchema.parse(information);
-    if (parsed.client_id !== this.config.oauth?.clientId || (parsed.issuer && parsed.issuer !== this.config.oauth?.issuer)) {
+    if (parsed.client_id !== this.config.oauth?.clientId || (parsed.issuer && !sameIssuer(parsed.issuer, this.config.oauth?.issuer))) {
       throw new OperationError('OFE_OAUTH_ISSUER', 'The MCP server advertised a different authorization server. Review the connection configuration.', 409);
     }
     await this.repository.saveSecret(this.config.id, 'oauth-client', JSON.stringify(information));
@@ -58,11 +84,11 @@ export class McpOAuthProvider implements OAuthClientProvider {
     const value = await this.repository.secret(this.config.id, 'oauth-tokens');
     if (!value) return undefined;
     const tokens = OAuthTokensSchema.parse(JSON.parse(value));
-    if (tokens.issuer && tokens.issuer !== this.config.oauth?.issuer) throw new OperationError('OFE_OAUTH_ISSUER', 'Saved tokens belong to a different authorization server. Reconnect this integration.', 409);
+    if (!dynamic(this.config) && tokens.issuer && !sameIssuer(tokens.issuer, this.config.oauth?.issuer)) throw new OperationError('OFE_OAUTH_ISSUER', 'Saved tokens belong to a different authorization server. Reconnect this integration.', 409);
     return tokens;
   }
   async saveTokens(tokens: OAuthTokens) {
-    if (tokens.issuer && tokens.issuer !== this.config.oauth?.issuer) throw new OperationError('OFE_OAUTH_ISSUER', 'The token issuer does not match the registered client.', 409);
+    if (!dynamic(this.config) && tokens.issuer && !sameIssuer(tokens.issuer, this.config.oauth?.issuer)) throw new OperationError('OFE_OAUTH_ISSUER', 'The token issuer does not match the registered client.', 409);
     const previous = await this.tokens();
     await this.repository.saveSecret(this.config.id, 'oauth-tokens', JSON.stringify({ ...tokens, refresh_token: tokens.refresh_token ?? previous?.refresh_token }));
   }
@@ -107,7 +133,10 @@ export async function beginMcpAuthorization(repository: WorkspaceRepository, con
     return { url: provider.authorizationUrl, browserToken };
   } catch (error) {
     if (error instanceof OperationError) throw error;
-    throw new OperationError('OFE_OAUTH_CONNECT', 'MCP OAuth could not start. Verify the registered client, issuer, callback URL and provider app approval.', 502);
+    logFailure('MCP OAuth start', error);
+    throw new OperationError('OFE_OAUTH_CONNECT', dynamic(config)
+      ? 'MCP OAuth could not start. This server may not register clients automatically, or may admit only approved clients. Use a registered OAuth client or a token instead.'
+      : 'MCP OAuth could not start. Verify the registered client, issuer, callback URL and provider app approval.', 502);
   }
 }
 

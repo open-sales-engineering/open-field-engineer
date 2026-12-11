@@ -59,6 +59,10 @@ export class CatalogService{
         }
       }
       const id=parsed.id??randomUUID();await this.put(client,id,parsed.kind,data,parsed.expectedVersion);
+      if(parsed.kind==='stage'){
+        const stage=catalogFields.stage.parse(data);
+        await client.query("UPDATE entries SET body=body||$3::jsonb,updated_at=now() WHERE workspace_id=$1 AND kind='opportunity' AND body->>'customStageId'=$2",[this.repository.principal.workspaceId,id,JSON.stringify({stage:stage.outcome,updatedAt:new Date().toISOString()})]);
+      }
       if(parsed.kind==='status'){
         const status=catalogFields.status.parse(data);
         await client.query("UPDATE accounts SET body=body||$3::jsonb,updated_at=now() WHERE workspace_id=$1 AND body->>'customStatusId'=$2",[this.repository.principal.workspaceId,id,JSON.stringify({status:status.semanticStatus,updatedAt:new Date().toISOString()})]);
@@ -145,6 +149,8 @@ export class CatalogService{
       if(result.rows[0]?.kind==='period')throw new OperationError('OFE_PERIOD_HISTORY','Fiscal periods retain account history and cannot be deleted through this action.',409);
       const accounts=await client.query('SELECT body FROM accounts WHERE workspace_id=$1',[this.repository.principal.workspaceId]);
       if(accounts.rows.some((row)=>JSON.stringify(row.body).includes(id)))throw new OperationError('OFE_CATALOG_IN_USE','This catalog item is referenced by an account. Remove those references first.',409);
+      const entries=await client.query("SELECT 1 FROM entries WHERE workspace_id=$1 AND kind IN ('opportunity','engagement') AND (body->>'customStageId'=$2 OR body->>'customKindId'=$2) LIMIT 1",[this.repository.principal.workspaceId,id]);
+      if(entries.rowCount)throw new OperationError('OFE_CATALOG_IN_USE','This catalog item is used by a recorded opportunity or engagement. Move those records to another value first.',409);
       await client.query('DELETE FROM workspace_catalog WHERE workspace_id=$1 AND id=$2',[this.repository.principal.workspaceId,z.uuid().parse(id)]);
     },true);
     return this.list();

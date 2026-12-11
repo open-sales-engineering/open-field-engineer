@@ -4,12 +4,13 @@ import { z } from 'zod';
 import {
   connectorConfigSchema, providerConfigSchema,
   type AppState, type ConnectorConfig, type ConnectorSave, type ConnectorSummary,
-  mcpPresets, type DiscoveredTool, type ProviderConfig, type ProviderSave, type ProviderSummary, type Result,
+  connectorDirectory, directoryConnector, type ConnectorDirectoryId, type DiscoveredTool, type ProviderConfig, type ProviderSave, type ProviderSummary, type Result,
 } from '@ofe/contracts';
 import { Modal } from './Modal';
 import { Catalog } from './Catalog';
 import {AppearanceSettings} from './AppearanceSettings';
 import {CredentialFields} from './CredentialFields';
+import {authenticationLabels,ConnectorDirectory} from './ConnectorDirectory';
 import {PersonalPreferences} from './PersonalPreferences';
 import {nativeDesktop} from '../desktop';
 import {uiExperienceSchema,reasoningEffortSchema,reasoningModeSchema,type UiExperience} from '@ofe/contracts/domain';
@@ -116,22 +117,24 @@ function ProviderEditor({ provider, secure, onSave, onClose }: {
 }
 
 function ConnectorEditor({ connector, preset, secure, onSave, onClose }: {
-  connector?: ConnectorSummary; preset?: 'slack' | 'github'; secure: boolean;
+  connector?: ConnectorSummary; preset?: ConnectorDirectoryId; secure: boolean;
   onSave(input: ConnectorSave): Promise<Result<AppState>>; onClose(): void;
 }) {
   const [kind, setKind] = useState<ConnectorConfig['kind']>(connector?.kind ?? 'mcp');
-  const presetInfo = mcpPresets.find((item) => item.id === (connector?.preset ?? preset));
+  const presetInfo = directoryConnector(connector?.preset ?? preset);
+  const firstAuthentication = presetInfo?.authentication[0];
   const [label, setLabel] = useState(connector?.label ?? presetInfo?.name ?? '');
   const [url, setUrl] = useState(connector?.url ?? presetInfo?.url ?? '');
   const [repository, setRepository] = useState(connector?.repository ?? '');
   const [keyMode, setKeyMode] = useState<ConnectorConfig['keyMode']>(connector?.keyMode ?? 'none');
   const [keyEnv, setKeyEnv] = useState(connector?.keyEnv ?? 'ISSUE_TRACKER_TOKEN');
   const [apiKey, setApiKey] = useState('');
-  const [authMode, setAuthMode] = useState<'token' | 'oauth' | 'none'>(connector?.authMode ?? (preset === 'slack' ? 'oauth' : preset === 'github' ? 'token' : 'none'));
+  const [authMode, setAuthMode] = useState<'token' | 'oauth' | 'none'>(connector?.authMode ?? (firstAuthentication === 'token' ? 'token' : firstAuthentication ? 'oauth' : 'none'));
+  const [registration, setRegistration] = useState<'registered' | 'dynamic'>(connector?.oauth?.registration ?? (connector ? 'registered' : presetInfo?.authentication.find((mode) => mode !== 'token') ?? 'dynamic'));
   const [clientId, setClientId] = useState(connector?.oauth?.clientId ?? '');
   const [clientSecret, setClientSecret] = useState('');
-  const [issuer, setIssuer] = useState(connector?.oauth?.issuer ?? '');
-  const [scopes, setScopes] = useState(connector?.oauth?.scopes.join(' ') ?? presetInfo?.defaultScopes.join(' ') ?? '');
+  const [issuer, setIssuer] = useState(connector?.oauth?.issuer ?? presetInfo?.issuer ?? '');
+  const [scopes, setScopes] = useState(connector?.oauth?.scopes.join(' ') ?? presetInfo?.scopes?.join(' ') ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit(event: FormEvent) {
@@ -143,7 +146,7 @@ function ConnectorEditor({ connector, preset, secure, onSave, onClose }: {
       enabled: connector?.enabled ?? false, allowedTools: connector?.allowedTools ?? [],
       preset: connector?.preset ?? preset,
       authMode,
-      oauth: authMode === 'oauth' ? { clientId, issuer: issuer || undefined, scopes: scopes.split(/\s+/).filter(Boolean) } : undefined,
+      oauth: authMode === 'oauth' ? { registration, ...(registration === 'registered' ? { clientId, issuer: issuer || undefined } : {}), scopes: scopes.split(/\s+/).filter(Boolean) } : undefined,
     });
     if (!parsed.success) { setError(parsed.error.issues.map((issue) => issue.message).join(' ')); return; }
     setBusy(true);
@@ -152,19 +155,25 @@ function ConnectorEditor({ connector, preset, secure, onSave, onClose }: {
     setApiKey('');
     const secret = clientSecret;
     setClientSecret('');
-    const result = await onSave({ config: parsed.data, apiKey: authMode === 'token' && key ? key : undefined, clientSecret: authMode === 'oauth' && secret ? secret : undefined });
+    const result = await onSave({ config: parsed.data, apiKey: authMode === 'token' && key ? key : undefined, clientSecret: authMode === 'oauth' && registration === 'registered' && secret ? secret : undefined });
     setBusy(false);
     if (result.ok) onClose();
     else setError(result.error.message);
   }
-  return <Modal title={connector ? 'Edit connector' : 'Add connector'} onClose={onClose} busy={busy}>
+  const variants = kind === 'mcp' ? presetInfo?.variants : undefined;
+  return <Modal title={connector ? 'Edit connector' : presetInfo ? `Connect ${presetInfo.name}` : 'Add connector'} onClose={onClose} busy={busy}>
     <form className="form-stack" onSubmit={(event) => { void submit(event); }}>
       {error && <p role="alert" className="form-error">{error}</p>}
+      {presetInfo && <p className="help">{presetInfo.setup} Supported here: {presetInfo.authentication.map((mode) => authenticationLabels[mode]).join('; ')}.{presetInfo.docsUrl && <> <a href={presetInfo.docsUrl} target="_blank" rel="noreferrer">{presetInfo.name} setup guide</a></>}</p>}
       <label>Connector type<select value={kind} onChange={(event) => {
         const next = connectorConfigSchema.shape.kind.parse(event.target.value);
         setKind(next); setUrl(next === 'issues' ? 'https://api.github.com' : '');
       }} disabled={busy}><option value="mcp">MCP (Streamable HTTP)</option><option value="issues">GitHub Issues (one repository)</option></select></label>
       <label>Display name<input required maxLength={200} value={label} onChange={(event) => setLabel(event.target.value)} disabled={busy} /></label>
+      {variants && <label>Region or environment<select value={variants.some((variant) => variant.url === url) ? url : ''} disabled={busy} onChange={(event) => {
+        const variant = variants.find((item) => item.url === event.target.value);
+        if (variant) { setUrl(variant.url); setIssuer(variant.issuer ?? presetInfo?.issuer ?? ''); }
+      }}>{!variants.some((variant) => variant.url === url) && <option value="">Custom endpoint</option>}{variants.map((variant) => <option key={variant.url} value={variant.url}>{variant.label}</option>)}</select></label>}
       <label>{kind === 'mcp' ? 'MCP endpoint URL' : 'Issue API base URL'}<input required type="url" placeholder="https://your-server.example/mcp" value={url} onChange={(event) => setUrl(event.target.value)} disabled={busy} /></label>
       {kind === 'issues' && <label>Repository<input required placeholder="your-org/your-repo" value={repository} onChange={(event) => setRepository(event.target.value)} disabled={busy} /><span className="help">Reads issue-list entries from this repository only. Pull requests and writes are excluded.</span></label>}
       <label>Authentication<select value={authMode} disabled={busy} onChange={(event) => {
@@ -172,11 +181,14 @@ function ConnectorEditor({ connector, preset, secure, onSave, onClose }: {
       }}><option value="none">No authentication</option><option value="token">Bearer token</option><option value="oauth">OAuth / SSO to this MCP server</option></select></label>
       {authMode === 'token' && <CredentialFields mode={keyMode === 'none' ? 'stored' : keyMode} setMode={setKeyMode} environment={keyEnv} setEnvironment={setKeyEnv} apiKey={apiKey} setApiKey={setApiKey} stored={connector?.keyMode === 'stored' && connector.hasKey} secure={secure} busy={busy} allowNone={false} />}
       {authMode === 'oauth' && <>
-        <label>Registered OAuth client ID<input value={clientId} onChange={(event) => setClientId(event.target.value)} required disabled={busy} /></label>
-        <label>Client secret (leave blank to preserve an existing secret)<input value={clientSecret} type="password" autoComplete="new-password" onChange={(event) => setClientSecret(event.target.value)} disabled={busy} /></label>
-        <label>Authorization server issuer<input value={issuer} type="url" onChange={(event) => setIssuer(event.target.value)} required disabled={busy} placeholder="https://your-authorization-server.example" /></label>
-        <label>Requested scopes<input value={scopes} onChange={(event) => setScopes(event.target.value)} disabled={busy} /></label>
-        {presetInfo?.id === 'slack' && <p className="help">Slack requires an approved registered Slack app. Its MCP server does not support dynamic client registration. Register the server's /api/v1/mcp/oauth/callback URL and supply your own client credentials.</p>}
+        <label>OAuth client<select value={registration} disabled={busy} onChange={(event) => setRegistration(z.enum(['registered','dynamic']).parse(event.target.value))}><option value="dynamic">Register automatically with the server</option><option value="registered">Use my registered OAuth client</option></select></label>
+        {registration === 'registered' ? <>
+          <label>Registered OAuth client ID<input value={clientId} onChange={(event) => setClientId(event.target.value)} required disabled={busy} /></label>
+          <label>Client secret (leave blank to preserve an existing secret)<input value={clientSecret} type="password" autoComplete="new-password" onChange={(event) => setClientSecret(event.target.value)} disabled={busy} /></label>
+          <label>Authorization server issuer<input value={issuer} type="url" onChange={(event) => setIssuer(event.target.value)} required disabled={busy} placeholder="https://your-authorization-server.example" /></label>
+          <p className="help">Register this callback URL with the vendor: <code>{location.origin}/api/v1/mcp/oauth/callback</code></p>
+        </> : <p className="help">Sign-in discovers the server's authorization server and registers this app as a client. The registration is stored encrypted with your connection. Servers without automatic registration fail explicitly; nothing falls back to another method.</p>}
+        <label>Requested scopes<input value={scopes} onChange={(event) => setScopes(event.target.value)} disabled={busy} /><span className="help">Space separated. Leave blank to request the scopes the server advertises.</span></label>
       </>}
       <p className="help">New connectors start disabled. For MCP, discover and select allowed tools, then enable the connector. Every external call requires approval. Only trusted servers should be connected.</p>
       <footer className="modal-footer"><button type="button" className="button secondary" onClick={onClose} disabled={busy}>Cancel</button><button type="submit" className="button" disabled={busy}>{busy ? 'Saving...' : 'Save connector'}</button></footer>
@@ -237,13 +249,13 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
     {id:'settings-operations',label:'Operations and data export',terms:'diagnostics logs server backup connection export'},
     ...(nativeDesktop()?[{id:'settings-native',label:'Native protection and startup',terms:'passphrase hint recovery kit encrypted offline snapshot lock suspend tray close login startup signed update installer TUF publisher'}]:[]),
     {id:'settings-account',label:'Account and membership',terms:'user profile SSO invitation role'},
-    {id:'settings-mcp',label:'MCP integrations',terms:'Slack GitHub OAuth tools'},
+    {id:'settings-mcp',label:'Connector directory',terms:`MCP OAuth tools ${connectorDirectory.map(entry=>entry.name).join(' ')}`},
     {id:'settings-api',label:'API integrations',terms:'REST Slack GitHub Zendesk API-first routing pairing'},
     {id:'settings-providers',label:'Model providers',terms:'OpenAI Anthropic Gemini compatible reasoning output tokens model key'},
     {id:'settings-connectors',label:'External connectors',terms:'permissions allowed tools credentials endpoint API MCP OAuth'},
   ];
   const [providerEditor, setProviderEditor] = useState<{ provider?: ProviderSummary }>();
-  const [connectorEditor, setConnectorEditor] = useState<{ connector?: ConnectorSummary; preset?: 'slack' | 'github' }>();
+  const [connectorEditor, setConnectorEditor] = useState<{ connector?: ConnectorSummary; preset?: ConnectorDirectoryId }>();
   const [apiEditor,setApiEditor]=useState<{connector?:ConnectorSummary;service?:NonNullable<ConnectorConfig['api']>['service']}>();
   const [routing,setRouting]=useState<ConnectorSummary>();
   const [tools, setTools] = useState<{ connector: ConnectorSummary; tools: DiscoveredTool[] }>();
@@ -317,8 +329,8 @@ export function Settings({ state, actions }: { state: AppState; actions: Setting
         {invitationUrl && <label>Single-use invitation link<input readOnly value={invitationUrl} onFocus={(event) => event.target.select()} /><span className="help">Share this link privately. It expires in 72 hours and is bound to the invited email address.</span></label>}
       </form>
     </section>}
-    <section className="panel" id="settings-mcp" tabIndex={-1}><div className="panel-heading"><h3>Built-in MCP integrations</h3></div><div className="settings-content preset-grid">
-      {mcpPresets.map((preset) => <article className="preset-card" key={preset.id}><h4>{preset.name}</h4><p>{preset.description}</p><code>{preset.url}</code><button className="button secondary" type="button" disabled={Boolean(pending)} onClick={() => setConnectorEditor({ preset: preset.id })}>Connect {preset.name} MCP</button></article>)}
+    <section className="panel" id="settings-mcp" tabIndex={-1}><div className="panel-heading"><div><span className="eyebrow">Vendor-hosted MCP servers</span><h3>Connector directory</h3></div></div><div className="settings-content">
+      <ConnectorDirectory connectors={state.connectors} disabled={Boolean(pending)} onConnect={(preset) => setConnectorEditor({ preset })} />
     </div></section>
     <section className="panel" id="settings-api" tabIndex={-1}><div className="panel-heading"><h3>API integrations / API-first routing</h3></div><div className="settings-content preset-grid">
       {(['slack','github','zendesk','salesforce','generic']as const).map(service=><article className="preset-card" key={service}><h4>{service==='generic'?'Custom JSON REST':`${service[0]!.toUpperCase()}${service.slice(1)} API`}</h4><p>{service==='generic'?'Declare reviewed REST operations for another service without an MCP server.':'Native operations with server-encrypted credentials and exact request approvals.'}</p><button className="button secondary" type="button" disabled={Boolean(pending)} onClick={()=>setApiEditor({service})}>{service==='generic'?'Add REST API':`Connect ${service==='github'?'GitHub':service==='zendesk'?'Zendesk':service==='salesforce'?'Salesforce':'Slack'} API`}</button></article>)}

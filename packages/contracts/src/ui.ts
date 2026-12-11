@@ -29,7 +29,7 @@ export const featureDefinitions:Record<typeof viewKeys[number],Omit<FeatureDefin
   discovery:{maturity:'graduated',enabledByDefault:true},
   settings:{maturity:'graduated',enabledByDefault:true},
 };
-export const personaIds=['field-engineer','customer-success','support-engineer','software-engineer'] as const;
+export const personaIds=['field-engineer','customer-engineer','forward-deployed-engineer','customer-success','support-engineer','software-engineer','product-manager'] as const;
 export const personaSchema=z.enum(personaIds);
 export type Persona=z.infer<typeof personaSchema>;
 export const shortcutActions=['accounts','assistant','settings','notifications','tour'] as const;

@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import writeExcelFile,{type Cell,type SheetData} from 'write-excel-file/node';
 import {accountSchema,accountStatusSchema} from '@ofe/contracts';
-import {customerImportFileSchema,customerImportMappingSchema,customerImportPreviewSchema,customerImportFieldsSchema,normalizeCustomerName} from '@ofe/contracts/domain';
+import {catalogLabel,customerImportFileSchema,customerImportMappingSchema,customerImportPreviewSchema,customerImportFieldsSchema,normalizeCustomerName} from '@ofe/contracts/domain';
 import {WorkspaceRepository} from './repository.js';
 import {parseDocument} from './document-parser.js';
 import {requireWrite} from './database.js';
@@ -96,7 +96,7 @@ export class CustomerDataService{
     },true);
   }
   async export(format:'csv'|'xlsx'){
-    const workspace=await this.repository.snapshot();
+    const workspace=await this.repository.snapshot(),catalog=(await this.repository.state()).catalog;
     const accountRows:(string|number)[][]=[['ID','Name','Industry','Website','Status','Annual revenue','Currency','Aliases','Email domains','Notes','Updated at'],...workspace.accounts.map(account=>[account.id,account.name,account.industry,account.website,account.status??'draft',account.annualRevenue??'',account.currency??'',account.aliases?.join(';')??'',account.emailDomains?.join(';')??'',account.notes,account.updatedAt])];
     if(Buffer.byteLength(JSON.stringify(workspace))>8_000_000)throw new OperationError('OFE_EXPORT_SIZE','This workspace exceeds the 8 MB interactive export budget. Use an operator backup instead.',413);
     if(format==='csv')return{filename:'customers.csv',mimeType:'text/csv',base64:Buffer.from(accountRows.map(row=>row.map(csvCell).join(',')).join('\r\n')).toString('base64')};
@@ -106,8 +106,8 @@ export class CustomerDataService{
     };
     const bytes=await writeExcelFile([
       sheet('Customers',accountRows),
-      sheet('Calls',[['ID','Customer ID','Title','Date','Type','Status','Minutes','Notes'],...workspace.engagements.map(call=>[call.id,call.accountId,call.title,call.date,call.kind,call.status??'completed',call.durationMinutes??0,call.notes])]),
-      sheet('Opportunities',[['ID','Customer ID','Name','Stage','Amount','Currency','Close date','Next step'],...workspace.opportunities.map(row=>[row.id,row.accountId,row.name,row.stage,row.amount,row.currency,row.closeDate??'',row.nextStep])]),
+      sheet('Calls',[['ID','Customer ID','Title','Date','Type','Status','Minutes','Notes'],...workspace.engagements.map(call=>[call.id,call.accountId,call.title,call.date,catalogLabel(catalog,call.customKindId,call.kind),call.status??'completed',call.durationMinutes??0,call.notes])]),
+      sheet('Opportunities',[['ID','Customer ID','Name','Stage','Amount','Currency','Close date','Next step'],...workspace.opportunities.map(row=>[row.id,row.accountId,row.name,catalogLabel(catalog,row.customStageId,row.stage),row.amount,row.currency,row.closeDate??'',row.nextStep])]),
       sheet('Next steps',[['ID','Customer ID','Title','Status','Due date'],...workspace.tasks.map(row=>[row.id,row.accountId??'',row.title,row.status,row.dueDate??''])]),
     ],{fontFamily:'Arial',fontSize:11}).toBuffer();
     return{filename:'customer-workbook.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',base64:bytes.toString('base64')};
