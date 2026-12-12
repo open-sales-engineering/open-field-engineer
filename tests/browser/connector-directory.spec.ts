@@ -51,8 +51,8 @@ test('connects a directory service with automatic registration and tracks work t
   await expect(dialog.getByLabel('Send the resource indicator')).toBeChecked();
   await dialog.getByRole('button',{name:'Close dialog',exact:true}).click();
   await directory.getByLabel('Search connectors').fill('microsoft');
-  await directory.getByRole('button',{name:'Connect Microsoft 365',exact:true}).click();
-  dialog=page.getByRole('dialog',{name:'Connect Microsoft 365',exact:true});
+  await directory.getByRole('button',{name:'Connect Microsoft 365 (Work IQ)',exact:true}).click();
+  dialog=page.getByRole('dialog',{name:'Connect Microsoft 365 (Work IQ)',exact:true});
   await expect(dialog.getByLabel('Send the resource indicator')).not.toBeChecked();
   await dialog.getByRole('button',{name:'Close dialog',exact:true}).click();
 
