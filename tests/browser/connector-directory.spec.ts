@@ -46,19 +46,20 @@ test('connects a directory service with automatic registration and tracks work t
   await expect(directory.getByText(/No connector matches/)).toBeVisible();
 
   await page.getByRole('button',{name:'Pipeline',exact:true}).click();
-  await page.getByRole('button',{name:'Add Opportunity',exact:true}).first().click();
+  await page.getByRole('button',{name:'Add opportunity',exact:true}).first().click();
   dialog=page.getByRole('dialog',{name:'Add opportunity',exact:true});
   const stage=dialog.getByRole('combobox',{name:'Stage',exact:true});
   await expect(stage.getByRole('option')).toHaveText(['Synthetic security review']);
+  await dialog.getByRole('combobox',{name:'Account',exact:true}).selectOption(accountId);
   await dialog.getByLabel('Opportunity name').fill('Synthetic directory opportunity');
   await dialog.getByRole('button',{name:'Save changes'}).click();
   await expect(dialog).not.toBeVisible();
-  const column=page.getByRole('region',{name:'Synthetic security review Opportunities',exact:true});
+  const column=page.getByRole('region',{name:'Synthetic security review opportunities',exact:true});
   await expect(column.getByRole('heading',{name:'Synthetic directory opportunity',exact:true})).toBeVisible();
-  await expect(page.getByRole('region',{name:'Discovery Opportunities',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('region',{name:'Discovery opportunities',exact:true})).toHaveCount(0);
 
   await page.getByRole('button',{name:'Engagements',exact:true}).click();
-  await page.getByRole('button',{name:'Add Engagement',exact:true}).first().click();
-  dialog=page.getByRole('dialog',{name:'Add engagement',exact:true});
+  await page.getByRole('button',{name:'Add engagement',exact:true}).first().click();
+  dialog=page.getByRole('dialog',{name:'Add engagement notes',exact:true});
   await expect(dialog.getByRole('combobox',{name:'Engagement type',exact:true}).getByRole('option')).toHaveText(['Synthetic architecture workshop']);
 });

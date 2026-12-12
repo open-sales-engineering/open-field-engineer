@@ -20,8 +20,8 @@ test('browser login, tenant workspace, MCP discovery and private Career records'
   await expect(dialog).not.toBeVisible();
 
   await page.getByRole('button',{name:'Settings',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Connect Slack'})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Connect GitHub'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Connect Slack',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Connect GitHub',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Add provider',exact:true}).click();
   dialog=page.getByRole('dialog',{name:'Add model provider'});
   await dialog.getByRole('combobox',{name:'Provider protocol',exact:true}).selectOption('compatible');
