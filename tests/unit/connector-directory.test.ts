@@ -33,9 +33,12 @@ describe('connector directory',()=>{
     for(const entry of connectorDirectory){
       const mode=entry.authentication[0];
       const config={id:'11111111-1111-4111-8111-111111111111',label:entry.name,kind:'mcp',preset:entry.id,url:entry.url,keyMode:'none',enabled:false,allowedTools:[],
-        ...(mode==='token'?{authMode:'token'}:{authMode:'oauth',oauth:mode==='dynamic'?{registration:'dynamic',scopes:entry.scopes??[]}:{registration:'registered',clientId:'synthetic-client',issuer:entry.issuer,scopes:entry.scopes??[]}})};
+        ...(mode==='token'?{authMode:'token'}:{authMode:'oauth',oauth:mode==='dynamic'?{registration:'dynamic',scopes:entry.scopes??[],...entry.oauth}:{registration:'registered',clientId:'synthetic-client',issuer:entry.issuer,scopes:entry.scopes??[],...entry.oauth}})};
       expect(connectorConfigSchema.safeParse(config).success,entry.id).toBe(true);
     }
+    // Google issues a renewable sign-in only on request, and Microsoft rejects the resource parameter.
+    for(const id of['google-drive','gmail','google-calendar'] as const)expect(directoryConnector(id)?.oauth?.authorizationParameters).toEqual({access_type:'offline',prompt:'consent'});
+    expect(directoryConnector('microsoft-365')).toMatchObject({oauth:{resourceIndicator:false},scopes:expect.arrayContaining(['offline_access'])});
     expect(directoryConnector('linear')?.name).toBe('Linear');
     expect(directoryConnector(undefined)).toBeUndefined();
   });

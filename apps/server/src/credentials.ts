@@ -1,4 +1,4 @@
-import { connectorSaveSchema, providerSaveSchema, type ConnectorConfig, type ConnectorSave, type ProviderConfig, type ProviderSave } from '@ofe/contracts';
+import { connectorSaveSchema, providerSaveSchema, secretHeaderValuesSchema, type ConnectorConfig, type ConnectorSave, type ProviderConfig, type ProviderSave } from '@ofe/contracts';
 import {discoveredToolSchema} from '@ofe/contracts/runtime';
 import {WorkspaceRepository,sameConfigurationTarget} from './repository.js';
 import { OperationError } from './errors.js';
@@ -9,6 +9,7 @@ import type {PoolClient} from 'pg';
 import {createHash} from 'node:crypto';
 import {requireLiveWorkspace} from './database.js';
 
+export const secretHeaderValues=(stored:string|undefined)=>stored?secretHeaderValuesSchema.parse(JSON.parse(stored)):{};
 export class CredentialResolver {
   constructor(readonly repository: WorkspaceRepository,private readonly expectedKeyHashes?:ReadonlyMap<string,string>) {}
   get secureStorage() { return true; }
@@ -67,7 +68,25 @@ export class CredentialResolver {
       }
     }
     if (parsed.config.authMode === 'oauth' && !parsed.config.oauth) throw new OperationError('OFE_OAUTH_CONFIG', 'Choose automatic client registration, or enter the registered OAuth client ID and scopes.');
-    await this.repository.saveConfig('connector', parsed.config, await this.key(parsed.config, parsed.apiKey), parsed.clientSecret);
+    const key=await this.key(parsed.config, parsed.apiKey);
+    await this.repository.transaction(async client=>{
+      // Secret header values are write-only: new values replace stored ones, and every configured name must have one.
+      const names=parsed.config.auth?.secretHeaders??[],previous=await this.repository.getConnectorWith(client,parsed.config.id);
+      const kept=previous&&sameConfigurationTarget({...previous,auth:undefined},{...parsed.config,auth:undefined})?secretHeaderValues(await this.repository.secretWith(client,parsed.config.id,'auth-headers')):{};
+      const values=Object.fromEntries(names.map(name=>[name,parsed.secretHeaders?.[name]??kept[name]]));
+      const missing=names.filter(name=>!values[name]);
+      if(missing.length)throw new OperationError('OFE_KEY_MISSING',`Enter a value for the secret header ${missing.join(', ')}. Values are encrypted by the server before persistence.`);
+      if(Object.keys(parsed.secretHeaders??{}).some(name=>!names.includes(name)))throw new OperationError('OFE_INPUT','A secret header value was sent for a header this connection does not define.');
+      await this.repository.saveConfigWith(client,'connector', parsed.config, key, parsed.clientSecret);
+      await this.repository.saveSecretWith(client,parsed.config.id,'auth-headers',names.length?JSON.stringify(values):null);
+    },true);
+  }
+  async secretHeaders(config:ConnectorConfig):Promise<Record<string,string>>{
+    const names=config.auth?.secretHeaders??[];
+    if(!names.length)return{};
+    const values=secretHeaderValues(await this.repository.secret(config.id,'auth-headers'));
+    if(names.some(name=>!values[name]))throw new OperationError('OFE_KEY_MISSING','A secret header value is missing. Enter it again in Settings.');
+    return Object.fromEntries(names.map(name=>[name,values[name]!]));
   }
   async providerKey(config: ProviderConfig | ConnectorConfig): Promise<string | undefined> {
     return this.repository.transaction(client=>this.providerKeyWith(client,config));

@@ -2,7 +2,7 @@ import {lazy,Suspense,useEffect,useState,type FormEvent} from 'react';
 import { Check, KeyRound, Pencil, Plug, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { z } from 'zod';
 import {
-  connectorConfigSchema, providerConfigSchema,
+  connectorConfigSchema, defaultTokenHeader, defaultTokenScheme, oauthClientAuthentications, providerConfigSchema,
   type AppState, type ConnectorConfig, type ConnectorSave, type ConnectorSummary,
   connectorDirectory, directoryConnector, type ConnectorDirectoryId, type DiscoveredTool, type ProviderConfig, type ProviderSave, type ProviderSummary, type Result,
 } from '@ofe/contracts';
@@ -50,7 +50,7 @@ const presets = {
 };
 
 function keyDescription(config: ProviderSummary | ConnectorSummary): string {
-  if ('authMode' in config && config.authMode === 'oauth') return config.hasKey ? 'OAuth connected' : 'OAuth sign-in required';
+  if ('authMode' in config && config.authMode === 'oauth') return !config.hasKey ? 'OAuth sign-in required' : config.signIn === 'expiring' ? 'Signed in until this token expires (the service issued no renewal)' : 'Signed in, renews automatically';
   if (config.keyMode === 'none') return 'Keyless endpoint';
   if (!config.hasKey) return 'Key not available';
   return config.keyMode === 'stored' ? 'Server-encrypted key' : `Environment: ${config.keyEnv}`;
@@ -116,6 +116,17 @@ function ProviderEditor({ provider, secure, onSave, onClose }: {
   </Modal>;
 }
 
+// "Name: value" or "name=value" lines; a line without a separator is a bare name.
+const pairs = (text: string, separator: string) => text.split('\n').map((line) => line.trim()).filter(Boolean).map((line): [string, string] => {
+  const index = line.indexOf(separator);
+  return index < 0 ? [line, ''] : [line.slice(0, index).trim(), line.slice(index + 1).trim()];
+});
+const lines = (values: Readonly<Record<string, string>> | undefined, separator: string) => Object.entries(values ?? {}).map(([name, value]) => `${name}${separator}${value}`).join('\n');
+const clientAuthenticationLabels: Record<typeof oauthClientAuthentications[number], string> = {
+  auto: 'Automatic (what the server supports)', none: 'Public client with PKCE, no secret',
+  client_secret_post: 'Client secret in the request body', client_secret_basic: 'Client secret as HTTP Basic',
+};
+
 function ConnectorEditor({ connector, preset, secure, onSave, onClose }: {
   connector?: ConnectorSummary; preset?: ConnectorDirectoryId; secure: boolean;
   onSave(input: ConnectorSave): Promise<Result<AppState>>; onClose(): void;
@@ -135,10 +146,21 @@ function ConnectorEditor({ connector, preset, secure, onSave, onClose }: {
   const [clientSecret, setClientSecret] = useState('');
   const [issuer, setIssuer] = useState(connector?.oauth?.issuer ?? presetInfo?.issuer ?? '');
   const [scopes, setScopes] = useState(connector?.oauth?.scopes.join(' ') ?? presetInfo?.scopes?.join(' ') ?? '');
+  const signInDefaults = connector ? connector.oauth : presetInfo?.oauth;
+  const [clientAuthentication, setClientAuthentication] = useState(signInDefaults?.clientAuthentication ?? 'auto');
+  const [signInParameters, setSignInParameters] = useState(lines(signInDefaults?.authorizationParameters, '='));
+  const [resourceIndicator, setResourceIndicator] = useState(signInDefaults?.resourceIndicator !== false);
+  const [tokenHeaderName, setTokenHeaderName] = useState(connector?.auth?.tokenHeader ?? defaultTokenHeader);
+  const [tokenScheme, setTokenScheme] = useState(connector?.auth?.tokenScheme ?? (connector?.auth?.tokenHeader ? '' : defaultTokenScheme));
+  const [extraHeaders, setExtraHeaders] = useState(lines(connector?.auth?.headers, ': '));
+  const [secretHeaders, setSecretHeaders] = useState((connector?.auth?.secretHeaders ?? []).join('\n'));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit(event: FormEvent) {
     event.preventDefault();
+    const header = tokenHeaderName.trim() || defaultTokenHeader;
+    const customToken = authMode === 'token' && (header !== defaultTokenHeader || tokenScheme.trim() !== defaultTokenScheme);
+    const secretLines = pairs(secretHeaders, ':'), secretNames = secretLines.map(([name]) => name), secretValues = Object.fromEntries(secretLines.filter(([, value]) => value));
     const parsed = connectorConfigSchema.safeParse({
       id: connector?.id ?? crypto.randomUUID(), label, kind, url, repository: kind === 'issues' ? repository : undefined,
       keyMode: authMode === 'oauth' || authMode === 'none' ? 'none' : keyMode === 'none' ? 'stored' : keyMode,
@@ -146,7 +168,17 @@ function ConnectorEditor({ connector, preset, secure, onSave, onClose }: {
       enabled: connector?.enabled ?? false, allowedTools: connector?.allowedTools ?? [],
       preset: connector?.preset ?? preset,
       authMode,
-      oauth: authMode === 'oauth' ? { registration, ...(registration === 'registered' ? { clientId, issuer: issuer || undefined } : {}), scopes: scopes.split(/\s+/).filter(Boolean) } : undefined,
+      oauth: authMode === 'oauth' ? {
+        registration, ...(registration === 'registered' ? { clientId, issuer: issuer || undefined } : {}), scopes: scopes.split(/\s+/).filter(Boolean),
+        ...(clientAuthentication !== 'auto' ? { clientAuthentication } : {}),
+        ...(signInParameters.trim() ? { authorizationParameters: Object.fromEntries(pairs(signInParameters, '=')) } : {}),
+        ...(resourceIndicator ? {} : { resourceIndicator: false }),
+      } : undefined,
+      auth: kind === 'mcp' && (customToken || extraHeaders.trim() || secretNames.length) ? {
+        ...(customToken ? { ...(header !== defaultTokenHeader ? { tokenHeader: header } : {}), tokenScheme: tokenScheme.trim() } : {}),
+        ...(extraHeaders.trim() ? { headers: Object.fromEntries(pairs(extraHeaders, ':')) } : {}),
+        ...(secretNames.length ? { secretHeaders: secretNames } : {}),
+      } : undefined,
     });
     if (!parsed.success) { setError(parsed.error.issues.map((issue) => issue.message).join(' ')); return; }
     setBusy(true);
@@ -155,7 +187,8 @@ function ConnectorEditor({ connector, preset, secure, onSave, onClose }: {
     setApiKey('');
     const secret = clientSecret;
     setClientSecret('');
-    const result = await onSave({ config: parsed.data, apiKey: authMode === 'token' && key ? key : undefined, clientSecret: authMode === 'oauth' && registration === 'registered' && secret ? secret : undefined });
+    setSecretHeaders(secretNames.join('\n'));
+    const result = await onSave({ config: parsed.data, apiKey: authMode === 'token' && key ? key : undefined, clientSecret: authMode === 'oauth' && registration === 'registered' && secret ? secret : undefined, ...(Object.keys(secretValues).length ? { secretHeaders: secretValues } : {}) });
     setBusy(false);
     if (result.ok) onClose();
     else setError(result.error.message);
@@ -178,7 +211,7 @@ function ConnectorEditor({ connector, preset, secure, onSave, onClose }: {
       {kind === 'issues' && <label>Repository<input required placeholder="your-org/your-repo" value={repository} onChange={(event) => setRepository(event.target.value)} disabled={busy} /><span className="help">Reads issue-list entries from this repository only. Pull requests and writes are excluded.</span></label>}
       <label>Authentication<select value={authMode} disabled={busy} onChange={(event) => {
         const mode = z.enum(['token','oauth','none']).parse(event.target.value); setAuthMode(mode); setKeyMode(mode === 'token' ? 'stored' : 'none');
-      }}><option value="none">No authentication</option><option value="token">Bearer token</option><option value="oauth">OAuth / SSO to this MCP server</option></select></label>
+      }}><option value="none">No authentication</option><option value="token">Token or API key</option><option value="oauth">OAuth / SSO to this MCP server</option></select></label>
       {authMode === 'token' && <CredentialFields mode={keyMode === 'none' ? 'stored' : keyMode} setMode={setKeyMode} environment={keyEnv} setEnvironment={setKeyEnv} apiKey={apiKey} setApiKey={setApiKey} stored={connector?.keyMode === 'stored' && connector.hasKey} secure={secure} busy={busy} allowNone={false} />}
       {authMode === 'oauth' && <>
         <label>OAuth client<select value={registration} disabled={busy} onChange={(event) => setRegistration(z.enum(['registered','dynamic']).parse(event.target.value))}><option value="dynamic">Register automatically with the server</option><option value="registered">Use my registered OAuth client</option></select></label>
@@ -188,8 +221,26 @@ function ConnectorEditor({ connector, preset, secure, onSave, onClose }: {
           <label>Authorization server issuer<input value={issuer} type="url" onChange={(event) => setIssuer(event.target.value)} required disabled={busy} placeholder="https://your-authorization-server.example" /></label>
           <p className="help">Register this callback URL with the vendor: <code>{location.origin}/api/v1/mcp/oauth/callback</code></p>
         </> : <p className="help">Sign-in discovers the server's authorization server and registers this app as a client. The registration is stored encrypted with your connection. Servers without automatic registration fail explicitly; nothing falls back to another method.</p>}
-        <label>Requested scopes<input value={scopes} onChange={(event) => setScopes(event.target.value)} disabled={busy} /><span className="help">Space separated. Leave blank to request the scopes the server advertises.</span></label>
+        <label>Requested scopes<input value={scopes} onChange={(event) => setScopes(event.target.value)} disabled={busy} /><span className="help">Space separated. Leave blank to request the scopes the server advertises. Offline access is added when the server offers it, so you sign in once and the connection renews itself.</span></label>
       </>}
+      {kind === 'mcp' && <details className="advanced-fields" open={Boolean(connector?.auth || signInDefaults?.clientAuthentication || signInDefaults?.authorizationParameters || signInDefaults?.resourceIndicator === false)}>
+        <summary>Advanced authentication</summary>
+        <div className="form-stack">
+          {authMode === 'token' && <div className="form-row">
+            <label>Token header<input value={tokenHeaderName} onChange={(event) => setTokenHeaderName(event.target.value)} disabled={busy} placeholder={defaultTokenHeader} /></label>
+            <label>Token scheme<input value={tokenScheme} onChange={(event) => setTokenScheme(event.target.value)} disabled={busy} placeholder="None: send the bare token" /><span className="help">Bearer by default. Clear it for servers that expect the bare key, for example in X-API-Key.</span></label>
+          </div>}
+          {authMode === 'oauth' && <>
+            <label>Client authentication<select value={clientAuthentication} disabled={busy} onChange={(event) => setClientAuthentication(z.enum(oauthClientAuthentications).parse(event.target.value))}>{oauthClientAuthentications.map((method) => <option key={method} value={method}>{clientAuthenticationLabels[method]}</option>)}</select></label>
+            <label>Additional sign-in parameters<textarea rows={2} value={signInParameters} onChange={(event) => setSignInParameters(event.target.value)} disabled={busy} placeholder="access_type=offline" /><span className="help">One name=value per line, added to the authorization request. Some services need one to issue a renewable sign-in.</span></label>
+            <label className="check-label"><input type="checkbox" checked={resourceIndicator} onChange={(event) => setResourceIndicator(event.target.checked)} disabled={busy} />Send the resource indicator</label>
+            <p className="help">Turn it off only for authorization servers that reject the resource parameter.</p>
+          </>}
+          <label>Additional headers<textarea rows={2} value={extraHeaders} onChange={(event) => setExtraHeaders(event.target.value)} disabled={busy} placeholder="X-Workspace-Id: your-workspace" /><span className="help">One Name: value per line, sent with every request to this server. Not for secrets.</span></label>
+          <label>Secret headers<textarea rows={2} value={secretHeaders} onChange={(event) => setSecretHeaders(event.target.value)} disabled={busy} placeholder="X-Second-Key: value" autoComplete="off" spellCheck={false} /><span className="help">One Name: value per line, encrypted by the server and never shown again. {connector?.storedSecretHeaders?.length ? `Stored: ${connector.storedSecretHeaders.join(', ')}. Keep a name without a value to preserve it.` : 'For servers that need more than one key.'}</span></label>
+          <p className="help">Changing how a connection authenticates clears its sign-in and reviewed tools, so discover and allow its tools again.</p>
+        </div>
+      </details>}
       <p className="help">New connectors start disabled. For MCP, discover and select allowed tools, then enable the connector. Every external call requires approval. Only trusted servers should be connected.</p>
       <footer className="modal-footer"><button type="button" className="button secondary" onClick={onClose} disabled={busy}>Cancel</button><button type="submit" className="button" disabled={busy}>{busy ? 'Saving...' : 'Save connector'}</button></footer>
     </form>

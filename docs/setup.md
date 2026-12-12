@@ -200,6 +200,13 @@ allowlisted bearer token. OAuth uses server-owned PKCE/state and encrypted
 tokens. Register `${OFE_PUBLIC_URL}/api/v1/mcp/oauth/callback` on registered
 clients. Background runs never register a client or launch sign-in.
 
+An OAuth sign-in renews itself on use, under a per-connection lock, and asks
+for offline access where the service offers it, so one sign-in lasts until the
+service or your organization ends it or the connection needs new permissions.
+Token connections can send the key in a custom header or scheme, and any MCP
+connection can add fixed headers and encrypted secret headers. See
+[stay signed in and authentication options](connector-directory.md#stay-signed-in).
+
 For each connection, discover live tools, select permitted names, then enable
 it. Research can use all enabled integrations or a selected subset. A searchable
 catalog keeps large tool sets out of every model request; schema inspection and

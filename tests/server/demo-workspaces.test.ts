@@ -97,12 +97,17 @@ describe('isolated synthetic demo workspaces',()=>{
       return fetch(input,init);
     });
     const provider=state.providers[0]!,connector=state.connectors.find(connector=>connector.kind==='mcp')!;
+    const keyed=state.connectors.find(connector=>connector.auth?.tokenHeader)!;
+    expect(keyed).toMatchObject({authMode:'token',hasKey:false,enabled:false,auth:{tokenHeader:'X-Api-Key',tokenScheme:'',headers:{'X-Workspace-Id':'fictional-workspace'},secretHeaders:['X-Application-Key']}});
+    expect(keyed.storedSecretHeaders).toBeUndefined();
     const request={runId:randomUUID(),threadId:randomUUID(),providerId:provider.id,workflow:'chat',connectorIds:[],prompt:'Fictional demo request.'};
     for(const [path,method,body]of[
       [`/providers/${provider.id}/models`,'GET',undefined],
       [`/providers/${provider.id}`,'PUT',{config:{...provider,keyMode:'stored'},apiKey:'synthetic-forbidden-demo-key'}],
       [`/connectors/${connector.id}/discoveries`,'POST',{}],
       [`/connectors/${connector.id}/authorizations`,'POST',{}],
+      [`/connectors/${keyed.id}`,'PUT',{config:keyed,apiKey:'synthetic-forbidden-demo-key',secretHeaders:{'X-Application-Key':'synthetic-forbidden-demo-key'}}],
+      [`/connectors/${keyed.id}/discoveries`,'POST',{}],
       ['/jobs','POST',request],
       ['/schedules','POST',{name:'Fictional forbidden schedule',intervalMinutes:15,enabled:true,request}],
       ['/calendars/syncs','POST',{start:'2026-11-02',timezone:'UTC'}],

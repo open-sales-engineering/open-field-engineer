@@ -34,8 +34,10 @@ describe('MCP discovery, tool permissions and durable server tasks', () => {
     expect(byId.get('slack')?.url).toBe('https://mcp.slack.com/mcp');
     expect(byId.get('github')?.url).toBe('https://api.githubcopilot.com/mcp/');
     for(const id of['salesforce','hubspot','atlassian','vanta','expensify','notion','linear','ramp'])expect(byId.has(id),id).toBe(true);
-    const allowed=['authentication','category','description','docsUrl','id','issuer','name','scopes','setup','tier','url','variants'];
+    const allowed=['authentication','category','description','docsUrl','id','issuer','name','oauth','scopes','setup','tier','url','variants'];
     for(const preset of value)for(const key of Object.keys(preset))expect(allowed).toContain(key);
+    // Sign-in defaults describe how a vendor's authorization server behaves, never a client, secret or tenant.
+    for(const preset of value)for(const key of Object.keys(preset.oauth??{}))expect(['authorizationParameters','clientAuthentication','resourceIndicator']).toContain(key);
   });
   it('requires live discovery before accepting selected tool names',async()=>{
     const forged=await client.request(`/api/v1/connectors/${connectorId}`,'PUT',{

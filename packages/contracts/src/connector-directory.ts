@@ -1,3 +1,5 @@
+import type {OAuthClientAuthentication} from './connector-auth.js';
+
 export const connectorCategories={
   crm:'CRM and revenue',
   code:'Code and issues',
@@ -34,6 +36,8 @@ export interface DirectoryConnector{
   authentication:readonly [ConnectorAuthentication,...ConnectorAuthentication[]];
   issuer?:string;
   scopes?:readonly string[];
+  // Sign-in details this vendor needs, prefilled into the connection and still editable.
+  oauth?:{clientAuthentication?:OAuthClientAuthentication;authorizationParameters?:Readonly<Record<string,string>>;resourceIndicator?:boolean};
   setup:string;
   docsUrl?:string;
 }
@@ -41,6 +45,8 @@ export interface DirectoryConnector{
 const google=(name:string,host:string,description:string,scopes:readonly string[]):DirectoryConnector=>({
   name,tier:1,category:name==='Gmail'||name==='Google Calendar'?'mail':'documents',description,
   url:`https://${host}.googleapis.com/mcp/v1`,authentication:['registered'],issuer:'https://accounts.google.com/',scopes,
+  // Google issues a refresh token only when offline access is requested with consent.
+  oauth:{authorizationParameters:{access_type:'offline',prompt:'consent'}},
   setup:'Google does not register clients automatically. Create an OAuth client in your own Google Cloud project, enable this MCP service and add this server\'s callback URL.',
   docsUrl:'https://developers.google.com/workspace/guides/configure-mcp-servers',
 });
@@ -63,6 +69,8 @@ const directory={
     name:'Microsoft 365 (Work IQ)',tier:1,category:'documents',description:'Mail, meetings, files and chats through Microsoft Work IQ.',
     url:'https://workiq.svc.cloud.microsoft/mcp',authentication:['registered'],issuer:'https://login.microsoftonline.com/organizations/v2.0',
     scopes:['fdcc1f02-fc51-4226-8753-f668596af7f7/WorkIQAgent.Ask','offline_access'],
+    // The Microsoft identity platform v2 endpoints reject the resource parameter; the scope names the resource.
+    oauth:{resourceIndicator:false},
     setup:'Register an app in Microsoft Entra ID with this server\'s callback URL. A tenant administrator must consent to the Work IQ permission.',
     docsUrl:'https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/work-iq/mcp/overview',
   },

@@ -44,6 +44,71 @@ exact value for your server.
 - The vendor redirects your browser back to the app, so `OFE_PUBLIC_URL` has to
   be the address your browser uses.
 
+## Stay signed in
+
+Sign in once. The connection renews itself for as long as the service allows.
+
+- Each use checks the access token. Past half of its lifetime, or within five
+  minutes of expiry, the app exchanges the refresh token for a new one first.
+  Regular use therefore also keeps a sliding refresh token alive.
+- If the service rejects a token that had not lapsed, the app renews once and
+  repeats the request.
+- Renewal runs one caller at a time per connection, so a rotating refresh token
+  is never presented twice. A rotated refresh token replaces the stored one; a
+  response without one keeps the one already held.
+- Sign-in asks for offline access whenever the authorization server offers the
+  `offline_access` scope. Services that use a different switch get it from the
+  directory entry (Google: `access_type=offline` and `prompt=consent`).
+- A renewal that fails for a passing reason (network, a 5xx from the service)
+  keeps the sign-in. The run reports `OFE_OAUTH_REFRESH`; the next use retries.
+- Background runs renew too. They never open a new sign-in.
+
+Settings shows **Signed in, renews automatically** when a refresh token is
+held, and **Signed in until this token expires** when the service issued none.
+
+A new sign-in is needed only when:
+
+| Cause | What you see |
+| --- | --- |
+| The service ended the sign-in: the refresh token expired from disuse, was revoked, or an organization policy (session lifetime, conditional access, password or MFA change) invalidated it. | `OFE_OAUTH_REQUIRED`, "Sign in again in Settings". |
+| You need more permissions. Changing the scopes, endpoint, client or other authentication settings of a connection clears its sign-in and reviewed tools. | **OAuth sign-in required** on the connection. |
+| The service issued no refresh token and the access token lapsed. | `OFE_OAUTH_REQUIRED`. Check the scopes and sign-in parameters below. |
+| The service now advertises a different authorization server. | `OFE_OAUTH_ISSUER`. |
+| You chose **Disconnect**. | **OAuth sign-in required**. |
+
+The lifetime of a refresh token is the vendor's and your organization's
+decision. The app cannot extend it, only avoid losing it early.
+
+## Authentication options
+
+Servers differ. **Advanced authentication** in the connection form covers the
+common variations. Directory entries prefill what their vendor needs, and every
+value stays editable.
+
+| Option | Applies to | Use it when |
+| --- | --- | --- |
+| Token header and scheme | Token | The server reads the key from another header (`X-API-Key`) or without the `Bearer` word. Default: `Authorization: Bearer <token>`. |
+| Additional headers | Any | The server needs a fixed, non-secret header on every request, such as a workspace, tenant or API version. Up to ten. |
+| Secret headers | Any | The server needs more than one key, for example an API key and an application key. Up to five, encrypted, write-only. |
+| Client authentication | OAuth | The authorization server needs a specific method: public client with PKCE, secret in the body, or secret as HTTP Basic. Default: negotiated. |
+| Additional sign-in parameters | OAuth | The authorization request needs a vendor parameter such as `access_type`, `prompt` or `audience`. Up to ten. Parameters that secure the sign-in (`state`, `redirect_uri`, PKCE, `scope`, `resource`) cannot be set here. |
+| Resource indicator | OAuth | Turn it off for authorization servers that reject the `resource` parameter (the Microsoft identity platform). |
+
+Rules that always hold:
+
+- Credentials never go in additional headers. `Authorization` is accepted only
+  as the token header or a secret header.
+- Headers the connection itself manages (`Host`, `Cookie`, `Content-Type`,
+  `Mcp-Session-Id` and similar) cannot be set.
+- Secret header values are never returned to the browser. Settings shows only
+  which names hold a value. Keep a name without a value to preserve it.
+- Custom headers are sent to the MCP endpoint only, never to an authorization
+  server, and never across a redirect.
+- Moving a connection to another endpoint drops its stored secret headers, so
+  a key is not sent to a server it was not entered for.
+- A `401` reports `OFE_MCP_AUTH`. A `403` reports `OFE_MCP_FORBIDDEN`: the
+  credential works but lacks a permission.
+
 ## Services
 
 <!-- directory:start -->

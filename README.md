@@ -79,6 +79,9 @@ Start with [setup](docs/setup.md), [integrations](docs/integrations.md) and
   servers (GitHub, Google Workspace, Microsoft 365, Salesforce, HubSpot,
   Atlassian, Vanta, Expensify and more) with automatic OAuth sign-in where
   the vendor supports it.
+- [Sign in once](docs/connector-directory.md#stay-signed-in): connections renew
+  themselves on use until the service or your organization ends the sign-in,
+  with per-connection token headers, extra headers and OAuth options.
 - Source-backed RFI/RFPs, writing, release intelligence and private Career/memory.
 - Calendars, reminders and cancellable background work with per-call approval.
 - Owner-private fictional demo workspaces with explicit reset and coverage guards.

@@ -98,8 +98,10 @@ Reset an older demo explicitly to load the new example without overwriting
 regular-workspace preferences or changing an account password.
 
 Dataset version 3 adds a workspace-defined stage and engagement type, one
-opportunity and several engagements that use them, and a disconnected
-directory connector with automatic OAuth client registration.
+opportunity and several engagements that use them, a disconnected directory
+connector with automatic OAuth client registration, and a disconnected
+connector that authenticates with a custom token header, an additional header
+and a secret header. Neither holds a credential.
 
 **Demo fixtures are part of every data-bearing feature, not optional follow-up
 work.** New fields, states and nested editors need meaningful linked fictional

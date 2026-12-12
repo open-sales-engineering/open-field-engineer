@@ -578,3 +578,5 @@ input[type=checkbox], input[type=radio] { width: 16px; height: 16px; flex: 0 0 1
 .calendar-grid-event strong, .calendar-grid-event small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tour-highlight { outline: 3px solid var(--focus); outline-offset: 5px; }
 .message-copy { float: right; }
+.advanced-fields > summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.advanced-fields > .form-stack { margin-top: 12px; }

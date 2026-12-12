@@ -38,7 +38,7 @@ export const discoveredToolSchema = z.object({
 export const appStateSchema = z.object({
   workspace: workspaceSchema,
   providers: z.array(providerConfigSchema.safeExtend({ hasKey: z.boolean() })),
-  connectors: z.array(connectorConfigSchema.safeExtend({ hasKey: z.boolean() })),
+  connectors: z.array(connectorConfigSchema.safeExtend({ hasKey: z.boolean(), signIn: z.enum(['renewing','expiring']).optional(), storedSecretHeaders: z.array(z.string()).optional() })),
   secureStorage: z.boolean(), version: z.string(),
   jobs: z.array(jobSummarySchema),
   workspaceId: z.uuid(), workspaceName: z.string(), role: roleSchema,

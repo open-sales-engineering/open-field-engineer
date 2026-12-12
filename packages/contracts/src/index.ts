@@ -5,7 +5,9 @@ import type {CompanyConfigurationState} from './company.js';
 import type {DemoWorkspaceInfo} from './demo.js';
 export * from './demo.js';
 export * from './connector-directory.js';
+export * from './connector-auth.js';
 import {connectorDirectoryIds} from './connector-directory.js';
+import {connectorAuthSchema,oauthClientAuthentications,oauthParametersSchema,secretHeaderValuesSchema} from './connector-auth.js';
 import {dailyRequestSchema} from './daily.js';
 import {nativeSourceRequestSchema,nativeActionRequestSchema} from './native.js';
 import {mailboxScanRequestSchema} from './mailbox.js';
@@ -251,7 +253,11 @@ export const connectorConfigSchema = z.object({
     clientId: z.string().trim().min(1).max(500).optional(),
     scopes: z.array(z.string().min(1).max(200)).max(50),
     issuer: endpointSchema.optional(),
+    clientAuthentication: z.enum(oauthClientAuthentications).optional(),
+    authorizationParameters: oauthParametersSchema.optional(),
+    resourceIndicator: z.boolean().optional(),
   }).optional(),
+  auth: connectorAuthSchema.optional(),
   url: endpointSchema,
   repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).optional(),
   enabled: z.boolean(),
@@ -265,6 +271,8 @@ export const connectorConfigSchema = z.object({
   }
   if(value.oauth&&value.oauth.registration!=='dynamic'&&!value.oauth.clientId)context.addIssue({code:'custom',path:['oauth','clientId'],message:'Enter the registered OAuth client ID, or choose automatic client registration.'});
   if(value.oauth?.registration==='dynamic'&&(value.oauth.clientId||value.oauth.issuer))context.addIssue({code:'custom',path:['oauth','registration'],message:'Automatic registration discovers its own client and authorization server. Remove the client ID and issuer.'});
+  if(value.auth&&value.kind!=='mcp')context.addIssue({code:'custom',path:['auth'],message:'Header options belong to MCP connections.'});
+  if(value.auth&&value.authMode!=='token'&&(value.auth.tokenHeader!==undefined||value.auth.tokenScheme!==undefined))context.addIssue({code:'custom',path:['auth','tokenHeader'],message:'A token header applies only to token authentication.'});
   if (value.kind === 'issues' && !value.repository) {
     context.addIssue({ code: 'custom', path: ['repository'], message: 'Choose one repository in owner/name form.' });
   }
@@ -277,11 +285,13 @@ export const connectorConfigSchema = z.object({
   if(Object.values(value.apiAlternatives??{}).some(routes=>routes.some(alternative=>alternative.connectorId===value.id)))context.addIssue({code:'custom',path:['apiAlternatives'],message:'An API alternative must be a separate connection.'});
 });
 export type ConnectorConfig = z.infer<typeof connectorConfigSchema>;
-export type ConnectorSummary = ConnectorConfig & { hasKey: boolean };
+// signIn: 'renewing' when the stored OAuth sign-in can refresh itself, 'expiring' when the service issued no refresh token.
+export type ConnectorSummary = ConnectorConfig & { hasKey: boolean; signIn?: 'renewing' | 'expiring'; storedSecretHeaders?: string[] };
 export const connectorSaveSchema = z.object({
   config: connectorConfigSchema,
   apiKey: z.string().trim().min(1).max(4096).optional(),
   clientSecret: z.string().min(1).max(4096).optional(),
+  secretHeaders: secretHeaderValuesSchema.optional(),
 });
 export type ConnectorSave = z.infer<typeof connectorSaveSchema>;
 
