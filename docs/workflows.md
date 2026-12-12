@@ -114,7 +114,9 @@ and MCP-only capabilities remain available. An API error never causes an MCP
 retry. Review the actual transport/request at approval. See
 [API setup and operation pairings](integrations.md).
 
-Slack and GitHub have built-in MCP endpoint presets. Any compatible Streamable
+The [connector directory](connector-directory.md) lists vendor-hosted MCP
+servers for CRM, documents, mail, work tracking, design, finance, meetings,
+observability and analytics. Any other compatible Streamable
 HTTP MCP can be added, discovered and explicitly permitted. Tool selection is
 searchable and supports allowing all supported tools. Only enabled connections
 are available to research; each external call still requires exact approval.

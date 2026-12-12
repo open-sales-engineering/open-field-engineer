@@ -16,6 +16,11 @@ API operation for the **same account/tenant**, preserving argument semantics
 and response fields. Do not pair operations just because their names resemble
 one another. The app does not infer a tenant or rewrite a request using a model.
 
+Vendor-hosted MCP servers for CRM, documents, mail, work tracking, finance,
+meetings, observability and analytics are listed in the
+[connector directory](connector-directory.md), including automatic OAuth
+client registration and per-service prerequisites.
+
 ## Set up an API connection
 
 In **Settings > API integrations**, choose Slack, GitHub, Zendesk, Salesforce or

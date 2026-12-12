@@ -20,7 +20,7 @@ Reference URLs use reserved `.test` domains and are not live services.
 | Area | Demo examples |
 | --- | --- |
 | Company configuration | Fictional adopting company, products/services, seat, metered, hybrid, negotiated and unknown pricing, managed topics and catalogs |
-| Customer work | Accounts in every status, currency-separated pipeline stages, completed/scheduled/draft calls, next steps and manual demo environments |
+| Customer work | Accounts in every status, currency-separated built-in and workspace-defined pipeline stages, built-in and workspace-defined engagement types, completed/scheduled/draft calls, next steps and manual demo environments |
 | Evidence and writing | Original fictional transcripts, linked Markdown notes, knowledge, quoted follow-ups, feedback, RFI questions/sources/proposals, writing revisions and private CFP reports |
 | Private work | Career periods, questions, evidence, answers/proposals, goals/contributions, weekly impact, memory, private imports, reminders and daily reviews |
 | Sources and calendars | Cached calendar weeks, local corrections, alternate availability, analyses, fictional tickets, mailbox/chat requests, recorded calls, CRM observations, issue work and paused preparation policies |
@@ -96,6 +96,10 @@ Dataset version 2 includes the owner-private **Enable all features by default**
 preference, with graduated features enabled and no experimental opt-ins.
 Reset an older demo explicitly to load the new example without overwriting
 regular-workspace preferences or changing an account password.
+
+Dataset version 3 adds a workspace-defined stage and engagement type, one
+opportunity and several engagements that use them, and a disconnected
+directory connector with automatic OAuth client registration.
 
 **Demo fixtures are part of every data-bearing feature, not optional follow-up
 work.** New fields, states and nested editors need meaningful linked fictional

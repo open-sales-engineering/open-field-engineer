@@ -13,16 +13,24 @@ workspace with your other preferences and defaults to **Field engineer**.
 | Role | Labels (account / opportunity / engagement / next step) | Hidden by default |
 |---|---|---|
 | Field engineer | Account / Opportunity / Engagement / Next step | Nothing |
+| Customer engineer | Customer / Opportunity / Engagement / Next step | CFP suggestions |
+| Forward deployed engineer | Customer / Project / Working session / Work item | Demos, RFI / RFP, CFP suggestions, Events & analytics |
 | Customer success | Customer / Renewal / Touchpoint / Action item | Demos, RFI / RFP, CFP suggestions |
 | Support engineer | Customer / Opportunity / Interaction / Action item | Pipeline, Demos, RFI / RFP, CFP suggestions, Events & analytics |
 | Software engineer | Customer / Opportunity / Meeting / Work item | Pipeline, Demos, RFI / RFP, CFP suggestions, Events & analytics |
+| Product | Customer / Opportunity / Conversation / Action item | Pipeline, Demos, Tickets, RFI / RFP, CFP suggestions, Events & analytics |
 
 A role changes only presentation: navigation labels and descriptions, record
 editor labels, the Overview metrics and suggested playbooks, the primary
 account action and related-work shortcuts. Stored entity names, API routes,
 exports, permissions, integrations and tool approvals never change. Support
-engineers see **Support tickets**; customer success sees **Renewals** in place
-of **Pipeline**.
+engineers see **Support tickets**; customer success sees **Renewals** and
+forward deployed engineers see **Projects** in place of **Pipeline**.
+
+Roles carry no process. Stage names, engagement types and customer statuses
+come from your workspace's own
+[catalogs](customer-data.md#stages-and-engagement-types), and playbooks are
+optional starting prompts, not a required sequence.
 
 Explicit choices win over role defaults: a destination you show or hide stays
 that way when you change role, and your own labels replace role labels.

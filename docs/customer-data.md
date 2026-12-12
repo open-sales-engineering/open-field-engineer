@@ -10,6 +10,26 @@ in **Settings > Customer catalogs > Status**. The meaning drives rollover and
 reporting; changing it updates linked customers. A referenced status cannot be
 deleted until its account references are removed.
 
+## Stages and engagement types
+
+The workbench does not prescribe a sales cycle, delivery method or
+qualification framework. Define your own vocabulary in **Settings > Customer
+catalogs**:
+
+- **Pipeline stages**: a name plus a neutral outcome (**Open**, **Won** or **Lost**).
+  The outcome only drives totals and open/closed grouping. Once a workspace
+  defines stages, record editors and the pipeline board use them in place of
+  the built-in Discovery, Evaluation, Proposal, Won and Lost. Built-in columns
+  stay visible only while existing records still use them.
+- **Engagement types**: a name for the kinds of customer interaction your team
+  records, such as a workshop, a deployment session or a research interview.
+  Defined types replace the built-in list in the engagement editor.
+
+Renaming a stage or changing its outcome updates linked records. A stage or
+type that records still reference cannot be deleted. Exports use your names.
+Imports and calendar-created engagements start as the neutral **General**
+type until you choose one.
+
 Competitor categories independently record **Named competitors**, **None**,
 **Unknown** or **Withheld**. Named choices must belong to that category. None
 does not imply unknown, and withholding one category does not hide another.

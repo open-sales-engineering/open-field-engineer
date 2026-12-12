@@ -21,6 +21,7 @@ or [using the workbench](workflows.md). Return to the [project README](../README
 - [Company context, call topics and pricing](company-configuration.md)
 - [Customer catalogs, CSV imports and workbooks](customer-data.md)
 - [API-first integrations and MCP](integrations.md)
+- [Connector directory: tiered MCP services and sign-in routes](connector-directory.md)
 - [Reviewed discovery and imports](discovery.md)
 - [CRM teams and reviewed issue publication](native-account-actions.md)
 - [Mailbox discovery, reply evidence and reviewed drafts](native-mailboxes.md)

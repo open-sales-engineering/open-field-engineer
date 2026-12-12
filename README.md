@@ -11,9 +11,11 @@
 
 *Synthetic UI gallery, captured November 2026. No live tenant or customer data.*
 
-A provider-neutral workbench for field engineers, customer success, support and
-software engineers working with customers: keep customer work,
-evidence, calendars and reviewed AI drafts together. An independent TypeScript
+A specialized harness and superapp for pre- and post-sales work, customer
+engineering, forward deployed engineering and product. Keep customer work,
+evidence, calendars and reviewed AI drafts together, connected to the tools
+your company already uses. It is provider-neutral and process-neutral: no
+sales methodology, stage model or vendor is assumed. An independent TypeScript
 app with an Express/PostgreSQL server, React web client and thin Electron shell.
 Bring your own model provider or compatible local endpoint.
 
@@ -68,7 +70,15 @@ Start with [setup](docs/setup.md), [integrations](docs/integrations.md) and
 ## Features
 
 - Customers, opportunities, calls, demo records, tickets and reviewed follow-ups.
-- [Role-tailored](docs/personal-workspace.md#roles) labels, navigation and overview.
+- [Role-tailored](docs/personal-workspace.md#roles) labels, navigation and overview
+  for field, customer and forward deployed engineers, success, support,
+  software engineering and product.
+- Your own [stages and engagement types](docs/customer-data.md#stages-and-engagement-types);
+  no built-in sales cycle or qualification framework.
+- A tiered [connector directory](docs/connector-directory.md) of vendor MCP
+  servers (GitHub, Google Workspace, Microsoft 365, Salesforce, HubSpot,
+  Atlassian, Vanta, Expensify and more) with automatic OAuth sign-in where
+  the vendor supports it.
 - Source-backed RFI/RFPs, writing, release intelligence and private Career/memory.
 - Calendars, reminders and cancellable background work with per-call approval.
 - Owner-private fictional demo workspaces with explicit reset and coverage guards.
