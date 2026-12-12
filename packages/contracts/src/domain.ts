@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {generationSummarySchema} from './generation.js';
-import {accountStatusSchema} from './index.js';
+import {accountStatusSchema,engagementKindSchema,stageOutcomeSchema} from './index.js';
 import {topicDataSchema} from './company.js';
 export * from './company.js';
 export * from './demo.js';
@@ -98,7 +98,7 @@ export const weeklyQueueSchema=z.array(z.object({id,weekOf:z.iso.date(),timezone
 export interface CareerState { records: CareerRecord[]; revision?:number; files?:z.infer<typeof careerFileSchema>[] }
 export const careerStateSchema = z.object({records:z.array(careerRecordSchema),revision:z.number().int().nonnegative().default(0),files:z.array(careerFileSchema).default([])});
 export const careerReviewSchema = z.object({expectedVersion:z.number().int().positive(),action:z.enum(['apply','discard']),content:text.optional()}).strict();
-export const catalogKindSchema=z.enum(['period','executive','territory','topic','competitor','partner','status']);
+export const catalogKindSchema=z.enum(['period','executive','territory','topic','competitor','partner','status','stage','engagement-type']);
 export const catalogFields={
   period:z.object({label:title,type:z.enum(['year','half','quarter']),start:z.iso.date(),end:z.iso.date(),parentId:id.optional()}),
   executive:z.object({name:title,email:z.union([z.literal(''),z.email()]),territoryId:id.optional(),active:z.boolean()}),
@@ -107,7 +107,14 @@ export const catalogFields={
   competitor:z.object({name:title,category:z.string().max(100),tier:z.number().int().min(1).max(10).optional(),aliases:z.array(title).max(30).optional()}),
   partner:z.object({name:title,website:z.union([z.literal(''),z.url()])}),
   status:z.object({name:title,semanticStatus:accountStatusSchema}),
+  stage:z.object({name:title,outcome:stageOutcomeSchema}),
+  'engagement-type':z.object({name:title}),
 } as const;
+// Display name of a workspace-defined value, or the capitalized built-in value when none is assigned.
+export function catalogLabel(catalog:readonly{id:string;data:Record<string,unknown>}[],id:string|null|undefined,builtIn:string){
+  const name=id?catalog.find(row=>row.id===id)?.data.name:undefined;
+  return typeof name==='string'?name:`${builtIn.charAt(0).toUpperCase()}${builtIn.slice(1)}`;
+}
 export const catalogRecordSchema=z.object({id,kind:catalogKindSchema,data:z.record(z.string(),z.unknown()),version:z.number().int().positive()});
 export const catalogMutationSchema=z.object({id:id.optional(),kind:catalogKindSchema,data:z.record(z.string(),z.unknown()),expectedVersion:z.number().int().positive().optional()}).strict();
 export const fiscalYearSchema=z.object({label:title,start:z.iso.date(),carryForward:z.boolean()}).strict();
@@ -233,7 +240,7 @@ export const calendarCorrectionSchema=z.object({
 }).strict().refine(value=>Object.keys(value.changes).length>0||Boolean(value.move),'Provide at least one local correction.');
 export const meetingInventorySchema=z.object({
   id:z.uuid(),createdAt:z.iso.datetime(),expiresAt:z.iso.datetime(),start:z.iso.date(),timezone:z.string(),
-  rows:z.array(z.object({event:calendarEventSchema,sourceKey:z.string(),selfEmail:z.email(),matches:z.array(z.uuid()),unknownDomains:z.array(z.string()),topics:z.array(z.string()),topicIds:z.array(z.uuid()).default([]),imported:z.boolean(),kind:z.enum(['discovery','demo','evaluation','handoff','adoption','renewal'])})).max(1000),
+  rows:z.array(z.object({event:calendarEventSchema,sourceKey:z.string(),selfEmail:z.email(),matches:z.array(z.uuid()),unknownDomains:z.array(z.string()),topics:z.array(z.string()),topicIds:z.array(z.uuid()).default([]),imported:z.boolean(),kind:engagementKindSchema})).max(1000),
 });
 export const calendarActionInputSchema=z.object({
   connectionId:z.uuid(),title:z.string().trim().min(1).max(200),description:z.string().max(4000),

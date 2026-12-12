@@ -57,6 +57,10 @@ export async function seedDemoWorkflows(context:DemoSeedContext){
   await owned('configurations',{id:provider.id,kind:'provider',body:provider});
   const mcp=connectorConfigSchema.parse({id:randomUUID(),label:'Demo MCP / disconnected',kind:'mcp',url:'https://sources.example.test/mcp',keyMode:'none',authMode:'none',allowedTools:[],enabled:false});
   await owned('configurations',{id:mcp.id,kind:'connector',body:mcp,discovered_tools:JSON.stringify([{name:'demo_read',description:demoCoverage,readOnlyHint:true,inputSchema:{type:'object',properties:{},additionalProperties:false}}])});
+  const directory=connectorConfigSchema.parse({id:randomUUID(),label:'Demo directory connector / disconnected',kind:'mcp',url:'https://directory.example.test/mcp',keyMode:'none',authMode:'oauth',oauth:{registration:'dynamic',scopes:[]},allowedTools:[],enabled:false});
+  await owned('configurations',{id:directory.id,kind:'connector',body:directory});
+  const headers=connectorConfigSchema.parse({id:randomUUID(),label:'Demo header-authenticated connector / disconnected',kind:'mcp',url:'https://keys.example.test/mcp',keyMode:'stored',authMode:'token',auth:{tokenHeader:'X-Api-Key',tokenScheme:'',headers:{'X-Workspace-Id':'fictional-workspace'},secretHeaders:['X-Application-Key']},allowedTools:[],enabled:false});
+  await owned('configurations',{id:headers.id,kind:'connector',body:headers});
   const apiServices=['zendesk','github','salesforce','slack','gong','statuspage'] as const;
   const apis=apiServices.map(service=>connectorConfigSchema.parse({id:randomUUID(),label:`Demo ${service} / disconnected`,kind:'api',url:`https://${service}.example.test`,keyMode:'none',authMode:'none',allowedTools:[],enabled:false,...service==='github'?{repository:'fictional/widgets'}:{},api:{service,authentication:'none',...service==='salesforce'?{version:'v66.0'}:{}}}));
   for(const api of apis)await owned('configurations',{id:api.id,kind:'connector',body:api});

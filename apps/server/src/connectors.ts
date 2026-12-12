@@ -1,15 +1,16 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { StreamableHTTPClientTransport, StreamableHTTPError } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { extractWWWAuthenticateParams } from '@modelcontextprotocol/sdk/client/auth.js';
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import {isDeepStrictEqual} from 'node:util';
-import {connectorConfigSchema,type ConnectorConfig,type DiscoveredTool} from '@ofe/contracts';
+import {connectorConfigSchema,tokenHeader,type ConnectorConfig,type DiscoveredTool} from '@ofe/contracts';
 import {discoveredToolSchema} from '@ofe/contracts/runtime';
 import type { ExposedTool } from './context.js';
 import { CredentialResolver } from './credentials.js';
 import { logFailure, OperationError } from './errors.js';
 import { requestJson } from './providers.js';
-import { McpOAuthProvider } from './mcp-oauth.js';
+import { mcpAccessToken } from './mcp-oauth.js';
 import {apiToolMetadata,apiTools} from './api-tools.js';
 import {withApiAlternative} from './api-routing.js';
 import {requireWrite} from './database.js';
@@ -22,8 +23,11 @@ export interface ToolSession {
 }
 
 function connectorFailure(error: unknown): OperationError {
-  if (error instanceof Error && error.name === 'UnauthorizedError') {
-    return new OperationError('OFE_MCP_AUTH', 'The MCP server requires authentication. Configure a bearer token or reconnect its registered OAuth client in Settings.');
+  if (error instanceof Error && error.name === 'UnauthorizedError' || error instanceof StreamableHTTPError && error.code === 401) {
+    return new OperationError('OFE_MCP_AUTH', 'The MCP server rejected this connection\'s credentials. Check its token and header settings, or sign in again in Settings.');
+  }
+  if (error instanceof StreamableHTTPError && error.code === 403) {
+    return new OperationError('OFE_MCP_FORBIDDEN', 'The MCP server refused this request. The credential may lack a required permission; add the scope or permission, then sign in again.', 403);
   }
   return new OperationError('OFE_MCP', 'The MCP operation failed. Check the server URL, token, tool permissions and server logs.');
 }
@@ -38,22 +42,35 @@ function toolMetadata(tool:Awaited<ReturnType<Client['listTools']>>['tools'][num
 
 async function connectMcp(config: ConnectorConfig, credentials: CredentialResolver, signal: AbortSignal) {
   await credentials.assertTarget(config);
-  const key = config.authMode === 'oauth' ? undefined : await credentials.providerKey(config);
+  const oauth = config.authMode === 'oauth';
+  const key = oauth ? undefined : await credentials.providerKey(config);
+  const headers: Record<string, string> = { ...config.auth?.headers, ...await credentials.secretHeaders(config) };
+  if (key) { const [name, value] = tokenHeader(config.auth, key); headers[name] = value; }
   const origin = new URL(config.url).origin;
   const client = new Client({ name: 'open-field-engineer', version: APP_VERSION }, { capabilities: {} });
   const transport = new StreamableHTTPClientTransport(new URL(config.url), {
-    ...(config.authMode === 'oauth' ? { authProvider: new McpOAuthProvider(config, credentials.repository) } : {}),
-    requestInit: { headers: key ? { Authorization: `Bearer ${key}` } : {}, redirect: 'error' },
+    requestInit: { headers, redirect: 'error' },
     reconnectionOptions: { maxRetries: 0, initialReconnectionDelay: 1000, maxReconnectionDelay: 1000, reconnectionDelayGrowFactor: 1 },
     fetch: async (input, init) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      if (new URL(url).origin !== origin && config.authMode !== 'oauth') throw new OperationError('OFE_MCP_ORIGIN', 'The MCP server attempted to contact a different origin.');
-      const target = new URL(url);
+      const target = new URL(typeof input === 'string' ? input : input.toString());
+      if (target.origin !== origin) throw new OperationError('OFE_MCP_ORIGIN', 'The MCP server attempted to contact a different origin.');
       if (target.protocol !== 'https:' && !(credentials.repository.config.NODE_ENV !== 'production' && target.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(target.hostname))) throw new OperationError('OFE_MCP_ORIGIN', 'MCP and OAuth requests require HTTPS.');
-      return fetch(input, {
-        ...init, redirect: 'error',
-        signal: AbortSignal.any([signal, ...(init?.signal ? [init.signal] : []), AbortSignal.timeout(30_000)]),
-      });
+      const send = (token?: string) => {
+        const sent = new Headers(init?.headers);
+        if (token) sent.set('Authorization', `Bearer ${token}`);
+        return fetch(input, {
+          ...init, headers: sent, redirect: 'error',
+          signal: AbortSignal.any([signal, ...(init?.signal ? [init.signal] : []), AbortSignal.timeout(30_000)]),
+        });
+      };
+      if (!oauth) return send();
+      // A signed-in connection renews itself: before the token lapses, and once more if the server rejects it.
+      const token = await mcpAccessToken(credentials.repository, config, { signal });
+      const response = await send(token);
+      if (response.status !== 401) return response;
+      const { resourceMetadataUrl } = extractWWWAuthenticateParams(response);
+      await response.body?.cancel();
+      return send(await mcpAccessToken(credentials.repository, config, { rejected: token, resourceMetadataUrl, signal }));
     },
   });
   let closing: Promise<void> | undefined;

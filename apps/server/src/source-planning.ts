@@ -14,7 +14,7 @@ const dependency=z.union([binding.extend({absent:z.literal(false)}),z.object({id
 const candidate=binding.extend({label:z.string(),kind:z.enum(['api','mcp','issues']),service:z.string(),dependencies:z.array(dependency).max(100),tools:z.array(z.object({name:z.string(),description:z.string(),descriptionExcerpt:z.boolean(),readOnly:z.boolean()})).max(1000)});
 const providerBinding=z.object({id:z.uuid(),generation:z.string(),configHash:z.string(),credentialHash:z.string()});
 const output=z.object({selected:z.array(z.object({id:z.uuid(),reason:z.string().trim().min(1).max(300)}).strict()).max(20),coverage:z.string().trim().min(1).max(1500)}).strict();
-export const sourcePlanningPolicy=`Choose relevant external integrations for this one field-engineering request.
+export const sourcePlanningPolicy=`Choose relevant external integrations for this one customer-work request.
 Return JSON only: {"selected":[{"id":"exact candidate UUID","reason":"short purpose-based reason"}],"coverage":"scope and important unknowns"}.
 This is semantic source planning, not keyword/label matching. Use the actual reviewed capability metadata and the request's meaning.
 Choose only necessary candidate IDs, at most twenty. Empty selection is correct for local/application help or saved-work questions that need no external source.

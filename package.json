@@ -2,7 +2,7 @@
   "name": "open-field-engineer",
   "productName": "Open Field Engineer",
   "version": "0.2.0",
-  "description": "A provider-neutral multi-user field engineering workbench.",
+  "description": "A provider-neutral harness and workbench for pre- and post-sales, customer engineering, forward deployed engineering and product work.",
   "private": true,
   "license": "MIT",
   "type": "module",

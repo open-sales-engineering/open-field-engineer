@@ -28,7 +28,7 @@ export async function mcpFixture(options:{includeCrm?:boolean}={}) {
           messages:z.array(z.object({role:z.string()}).passthrough()),
           tools:z.array(z.object({function:z.object({name:z.string()})})).optional(),
         }).parse(body);
-        const planning=parsed.messages.some(message=>message.role==='system'&&typeof message.content==='string'&&message.content.startsWith('Choose relevant external integrations for this one field-engineering request.'));
+        const planning=parsed.messages.some(message=>message.role==='system'&&typeof message.content==='string'&&message.content.startsWith('Choose relevant external integrations for this one customer-work request.'));
         if(planning){const send=()=>response.end(JSON.stringify({choices:[{finish_reason:'stop',message:{content:sourcePlanReply??JSON.stringify({selected:[],coverage:'Synthetic semantic fixture selected local evidence only; external facts were not acquired.'})}}]}));if(delay){const timer=setTimeout(send,delay);response.once('close',()=>clearTimeout(timer));}else send();return;}
         const effort=z.object({reasoning_effort:z.string().optional()}).parse(body).reasoning_effort;
         if(effort==='ofe_invalid_reasoning_probe_value'&&reasoningBehavior&&reasoningBehavior!=='ignored'){

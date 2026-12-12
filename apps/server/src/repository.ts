@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { PoolClient } from 'pg';
 import {
   accountSchema, artifactSchema, connectorConfigSchema, engagementSchema, mutationSchema,
-  opportunitySchema, providerConfigSchema, taskSchema, threadSchema, workspaceSchema,
+  opportunitySchema, providerConfigSchema, secretHeaderValuesSchema, taskSchema, threadSchema, workspaceSchema,
   type AppState, type ConnectorConfig, type DiscoveredTool, type Entity, type Mutation,
   type ProviderConfig, type Thread, type Workspace,
 } from '@ofe/contracts';
@@ -14,7 +14,8 @@ import { OperationError } from './errors.js';
 import type { ServerConfig } from './config.js';
 import {CatalogService,resolveCallTopic} from './catalog.js';
 import {CompanyService} from './company.js';
-import {catalogRecordSchema,uiPreferencesSchema,APP_VERSION} from '@ofe/contracts/domain';
+import {storedSignIn} from './mcp-oauth.js';
+import {catalogFields,catalogRecordSchema,uiPreferencesSchema,APP_VERSION} from '@ofe/contracts/domain';
 import {join} from 'node:path';
 
 const configRowSchema = z.object({
@@ -24,7 +25,7 @@ const configRowSchema = z.object({
 const secretSchema = z.object({ ciphertext: z.string() });
 const configurationTargetSchema=z.object({
   kind:z.string(),url:z.string().optional(),baseUrl:z.string().optional(),authMode:z.string().optional(),oauth:z.unknown().optional(),
-  api:z.unknown().optional(),
+  api:z.unknown().optional(),auth:z.unknown().optional(),
 });
 export function sameConfigurationTarget(left:ProviderConfig|ConnectorConfig,right:ProviderConfig|ConnectorConfig){
   return isDeepStrictEqual(configurationTargetSchema.parse(left),configurationTargetSchema.parse(right));
@@ -151,9 +152,22 @@ export class WorkspaceRepository {
           `, [this.principal.workspaceId, id, account, this.principal.user.id]);
           break;
         }
-        case 'save-opportunity': await this.entry(client, 'opportunity', opportunitySchema.parse(record)); break;
+        case 'save-opportunity': {
+          const opportunity=opportunitySchema.parse(record);
+          if(opportunity.customStageId){
+            const stage=await client.query("SELECT body FROM workspace_catalog WHERE workspace_id=$1 AND id=$2 AND kind='stage'",[this.principal.workspaceId,opportunity.customStageId]);
+            if(!stage.rowCount)throw new OperationError('OFE_OPPORTUNITY_STAGE','The custom stage is unavailable in this workspace.',409);
+            opportunity.stage=catalogFields.stage.parse(stage.rows[0]?.body).outcome;
+          }
+          await this.entry(client,'opportunity',opportunity);break;
+        }
         case 'save-engagement': {
           const call=engagementSchema.parse(record);
+          if(call.customKindId){
+            const type=await client.query("SELECT 1 FROM workspace_catalog WHERE workspace_id=$1 AND id=$2 AND kind='engagement-type'",[this.principal.workspaceId,call.customKindId]);
+            if(!type.rowCount)throw new OperationError('OFE_ENGAGEMENT_TYPE','The custom engagement type is unavailable in this workspace.',409);
+            call.kind='general';
+          }
           Object.assign(call,await resolveCallTopic(client,this.principal.workspaceId,call,previous.rowCount?engagementSchema.parse(previousBody):undefined));
           if(previous.rowCount&&typeof previousBody.accountId==='string'&&previousBody.accountId!==call.accountId){
             if(previousBody.calendarSource)throw new OperationError('OFE_CALL_SOURCE_BINDING','A calendar-imported call retains its original customer/source association. Create a separately reviewed call instead of reassigning its evidence.',409);
@@ -233,6 +247,10 @@ export class WorkspaceRepository {
   async connectors(): Promise<ConnectorConfig[]> { return (await this.configurations()).filter((row) => row.kind === 'connector').map((row) => connectorConfigSchema.parse(row.body)); }
   async getProvider(id: string) { return (await this.providers()).find((item) => item.id === id); }
   async getConnector(id: string) { return (await this.connectors()).find((item) => item.id === id); }
+  async getConnectorWith(client:PoolClient,id:string){
+    const row=(await client.query("SELECT body FROM configurations WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND kind='connector'",[this.principal.workspaceId,this.principal.user.id,id])).rows[0];
+    return row?connectorConfigSchema.parse(row.body):undefined;
+  }
 
   private secretContext(id: string, slot: string) { return `${this.principal.workspaceId}:${this.principal.user.id}:${id}:${slot}`; }
   async secret(id: string, slot: string): Promise<string | undefined> {
@@ -269,7 +287,7 @@ export class WorkspaceRepository {
         ON CONFLICT(workspace_id,user_id,id) DO UPDATE SET body=excluded.body,updated_at=now()
       `, [this.principal.workspaceId, this.principal.user.id, config.id, kind, config]);
       if (changedEndpoint) {
-        await client.query("DELETE FROM credentials WHERE workspace_id=$1 AND user_id=$2 AND owner_id=$3 AND slot IN ('oauth-tokens','oauth-client','oauth-discovery','oauth-verifier')", [this.principal.workspaceId, this.principal.user.id, config.id]);
+        await client.query("DELETE FROM credentials WHERE workspace_id=$1 AND user_id=$2 AND owner_id=$3 AND slot IN ('oauth-tokens','oauth-client','oauth-discovery','oauth-verifier','auth-headers')", [this.principal.workspaceId, this.principal.user.id, config.id]);
         await client.query("UPDATE configurations SET discovered_tools='[]',discovery_fingerprint=NULL WHERE workspace_id=$1 AND user_id=$2 AND id=$3", [this.principal.workspaceId, this.principal.user.id, config.id]);
       }
       await this.saveSecretWith(client, config.id, 'api-key', key);
@@ -300,6 +318,7 @@ export class WorkspaceRepository {
       const rows = await client.query('SELECT id,kind,body FROM configurations WHERE workspace_id=$1 AND user_id=$2 ORDER BY created_at,id', [this.principal.workspaceId, this.principal.user.id]);
       const keys = await client.query('SELECT owner_id,slot FROM credentials WHERE workspace_id=$1 AND user_id=$2', [this.principal.workspaceId, this.principal.user.id]);
       const present = new Set(keys.rows.map((row) => `${row.owner_id}:${row.slot}`));
+      const detail = await client.query("SELECT owner_id,slot,ciphertext FROM credentials WHERE workspace_id=$1 AND user_id=$2 AND slot IN ('oauth-tokens','auth-headers')", [this.principal.workspaceId, this.principal.user.id]);
       const catalogRows=await client.query('SELECT id,kind,body AS data,version FROM workspace_catalog WHERE workspace_id=$1 ORDER BY created_at,id',[this.principal.workspaceId]);
       const catalog=z.array(catalogRecordSchema).parse(catalogRows.rows);
       const experience=(await client.query('SELECT body,version FROM user_experiences WHERE workspace_id=$1 AND user_id=$2',[this.principal.workspaceId,this.principal.user.id])).rows[0];
@@ -316,7 +335,15 @@ export class WorkspaceRepository {
           const value = providerConfigSchema.parse(row.body); return { ...value, hasKey: hasKey(value) };
         }),
         connectors: rows.rows.filter((row) => row.kind === 'connector').map((row) => {
-          const value = connectorConfigSchema.parse(row.body); return { ...value, hasKey: hasKey(value) };
+          const value = connectorConfigSchema.parse(row.body);
+          if(value.kind!=='mcp'||this.principal.demo)return { ...value, hasKey: hasKey(value) };
+          // An unreadable credential counts as absent, so the workspace still loads and the connection asks for it again.
+          const stored=(slot:string)=>{
+            const found=detail.rows.find(item=>item.owner_id===value.id&&item.slot===slot);
+            try{return found?this.secrets.decrypt(String(found.ciphertext),this.secretContext(value.id,slot)):undefined;}catch{return undefined;}
+          };
+          const names=value.auth?.secretHeaders??[],held=names.length?Object.keys(secretHeaderValuesSchema.catch({}).parse(JSON.parse(stored('auth-headers')??'{}'))):[];
+          return { ...value, hasKey: hasKey(value)&&names.every(name=>held.includes(name)), ...(value.authMode==='oauth'?{signIn:storedSignIn(stored('oauth-tokens'))}:{}), ...(names.length?{storedSecretHeaders:held.filter(name=>names.includes(name))}:{}) };
         }),
         secureStorage: true, version: APP_VERSION,
         jobs: [], workspaceId: this.principal.workspaceId, workspaceName: this.principal.workspaceName,

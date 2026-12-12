@@ -22,10 +22,10 @@ async function fixture(action:(scope:{url:string;owner:pg.Pool})=>Promise<void>)
 describe('consolidated prototype PostgreSQL baseline',()=>{
   it('checksums the baseline and incremental auth migration and preserves records on reapply',async()=>fixture(async({url,owner})=>{
     const files=(await readdir(new URL('../../apps/server/migrations/',import.meta.url))).filter(file=>file.endsWith('.sql')).sort();
-    expect(files).toEqual(['001_initial.down.sql','001_initial.sql','002_initial_password_change.down.sql','002_initial_password_change.sql']);
+    expect(files).toEqual(['001_initial.down.sql','001_initial.sql','002_initial_password_change.down.sql','002_initial_password_change.sql','003_workspace_vocabulary.down.sql','003_workspace_vocabulary.sql']);
     await migrate(url,process.env.OFE_RUNTIME_DB_PASSWORD);
     const applied=(await owner.query('SELECT version,checksum,applied_at FROM schema_migrations')).rows;
-    expect(applied).toHaveLength(2);
+    expect(applied).toHaveLength(3);
     for(const migration of applied){
       const sql=await readFile(new URL(`../../apps/server/migrations/${migration.version}`,import.meta.url),'utf8');
       expect(migration.checksum).toBe(createHash('sha256').update(sql).digest('hex'));
@@ -53,18 +53,22 @@ describe('consolidated prototype PostgreSQL baseline',()=>{
     await owner.query("INSERT INTO jobs(workspace_id,id,user_id,kind,status,request) VALUES($1,$2,$3,'synthetic','completed','{}')",[id,jobId,userId]);
     await owner.query("INSERT INTO preparation_policies(workspace_id,user_id,id,incarnation,account_id,provider_id,label,body) VALUES($1,$2,$3,$4,$5,$6,'Synthetic rollback policy','{}')",[id,userId,policyId,randomUUID(),accountId,providerId]);
     await owner.query("INSERT INTO preparation_admissions(workspace_id,user_id,id,policy_id,policy_version,call_id,source_key,request,proof,job_id) VALUES($1,$2,$3,$4,1,$5,'synthetic-rollback-source','{}','{}',$6)",[id,userId,randomUUID(),policyId,callId,jobId]);
-    await migrate(url,process.env.OFE_RUNTIME_DB_PASSWORD,true);
-    await migrate(url,process.env.OFE_RUNTIME_DB_PASSWORD,true);
+    const catalogId=randomUUID();
+    await owner.query("INSERT INTO workspace_catalog(workspace_id,id,kind,body,created_by) VALUES($1,$2,'stage',$3,$4)",[id,catalogId,{name:'Synthetic stage',outcome:'open'},userId]);
+    await expect(migrate(url,process.env.OFE_RUNTIME_DB_PASSWORD,true)).rejects.toThrow(/Remove workspace-defined stages/);
+    await owner.query('DELETE FROM workspace_catalog WHERE workspace_id=$1 AND id=$2',[id,catalogId]);
+    for(let step=0;step<3;step++)await migrate(url,process.env.OFE_RUNTIME_DB_PASSWORD,true);
     expect((await owner.query('SELECT count(*)::integer AS count FROM schema_migrations')).rows[0]?.count).toBe(0);
     expect((await owner.query("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename")).rows).toEqual([{tablename:'schema_migrations'}]);
     expect((await owner.query("SELECT proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public'")).rows).toEqual([]);
     await migrate(url,process.env.OFE_RUNTIME_DB_PASSWORD);
-    expect((await owner.query('SELECT version FROM schema_migrations ORDER BY version')).rows).toEqual([{version:'001_initial.sql'},{version:'002_initial_password_change.sql'}]);
+    expect((await owner.query('SELECT version FROM schema_migrations ORDER BY version')).rows).toEqual([{version:'001_initial.sql'},{version:'002_initial_password_change.sql'},{version:'003_workspace_vocabulary.sql'}]);
     expect((await owner.query('SELECT count(*)::integer AS count FROM workspaces')).rows[0]?.count).toBe(0);
   }));
   it('does not remove an outstanding initial-password restriction during rollback',async()=>fixture(async({url,owner})=>{
     await migrate(url,process.env.OFE_RUNTIME_DB_PASSWORD);
     const id=randomUUID();await owner.query("INSERT INTO users(id,email,display_name,password_change_required) VALUES($1,'synthetic-pending@example.test','Synthetic pending owner',true)",[id]);
+    await migrate(url,process.env.OFE_RUNTIME_DB_PASSWORD,true);
     await expect(migrate(url,process.env.OFE_RUNTIME_DB_PASSWORD,true)).rejects.toThrow(/Complete initial password changes/);
     expect((await owner.query('SELECT password_change_required FROM users WHERE id=$1',[id])).rows[0]?.password_change_required).toBe(true);
     await owner.query('UPDATE users SET password_change_required=false WHERE id=$1',[id]);

@@ -76,7 +76,7 @@ export function demoDate(now:Date,offset=0){
 export async function seedDemoWorkspace(client:PoolClient,workspaceId:string,userId:string,now=new Date(),revision=1):Promise<DemoSeedContext>{
   const add=(table:DemoSeedTable,row:Record<string,unknown>)=>insertDemoRow(client,workspaceId,table,row);
   const year=now.getUTCFullYear(),stamp=now.toISOString(),today=demoDate(now);
-  const territory=randomUUID(),executive=randomUUID(),competitor=randomUUID(),partner=randomUUID(),period=randomUUID();
+  const territory=randomUUID(),executive=randomUUID(),competitor=randomUUID(),partner=randomUUID(),period=randomUUID(),customStage=randomUUID(),customKind=randomUUID();
   const topics=['Technical discovery','Portable data exports','Operational handoff','Retention controls'].map((name,position)=>({id:randomUUID(),data:catalogFields.topic.parse({name,description:`Fictional evaluation topic: ${name}.`,position,retired:false})}));
   const catalog=[
     {id:territory,kind:'territory',data:catalogFields.territory.parse({name:'Demo Central Europe'})},
@@ -84,6 +84,8 @@ export async function seedDemoWorkspace(client:PoolClient,workspaceId:string,use
     {id:competitor,kind:'competitor',data:catalogFields.competitor.parse({name:'Cardboard Cloud',category:'Data platforms',tier:2,aliases:['Cardboard']})},
     {id:partner,kind:'partner',data:catalogFields.partner.parse({name:'Paper Rocket Consulting',website:'https://paper-rocket.example.test'})},
     {id:randomUUID(),kind:'status',data:catalogFields.status.parse({name:'Technical validation',semanticStatus:'in-progress'})},
+    {id:customStage,kind:'stage',data:catalogFields.stage.parse({name:'Demo security review',outcome:'open'})},
+    {id:customKind,kind:'engagement-type',data:catalogFields['engagement-type'].parse({name:'Demo architecture workshop'})},
     {id:period,kind:'period',data:catalogFields.period.parse({label:`FY ${year}`,type:'year',start:`${year}-01-01`,end:`${year}-12-31`})},
     ...topics.map(topic=>({...topic,kind:'topic'})),
   ];
@@ -128,10 +130,10 @@ export async function seedDemoWorkspace(client:PoolClient,workspaceId:string,use
     annualRevenue:24000+index*12000,currency:index%2?'USD':'EUR',aliases:[],createdAt:stamp,updatedAt:stamp,
   }));
   for(const account of accounts)await add('accounts',{id:account.id,body:account,created_by:userId});
-  const kinds=['discovery','demo','evaluation','handoff','adoption','renewal'] as const;
+  const kinds=['discovery','demo','evaluation','handoff','adoption','renewal','general'] as const;
   const calls=accounts.flatMap((account,index)=>[true,false].map(completed=>engagementSchema.parse({
     id:randomUUID(),accountId:account.id,title:`${account.name}: ${completed?'recorded walkthrough':'next workshop'}`,
-    kind:kinds[index%kinds.length],status:completed?'completed':'scheduled',date:demoDate(now,completed?-7-index:index+1),
+    kind:kinds[index%kinds.length],customKindId:kinds[index%kinds.length]==='general'?customKind:undefined,status:completed?'completed':'scheduled',date:demoDate(now,completed?-7-index:index+1),
     notes:`Fictional meeting. Confirm portable exports, retention limits and who owns the next action for ${account.name}.`,
     durationMinutes:completed?45:60,topicId:topics[index%topics.length]!.id,topic:topics[index%topics.length]!.data.name,topicVersion:1,
     attendees:[{name:'Demo customer engineer',email:`engineer@${companies[index]![3]}.example.test`},{name:'Demo field engineer',email:'engineer@example.test'}],
@@ -139,9 +141,9 @@ export async function seedDemoWorkspace(client:PoolClient,workspaceId:string,use
   })));
   calls.push(engagementSchema.parse({id:randomUUID(),accountId:accounts[5]!.id,title:'Boring Widgets LLC: draft walkthrough plan',kind:'demo',status:'draft',date:'',notes:'Fictional unscheduled plan. This is not completed activity.',durationMinutes:0,createdAt:stamp,updatedAt:stamp}));
   for(const call of calls)await add('entries',{id:call.id,kind:'engagement',account_id:call.accountId,body:call,created_by:userId});
-  const stages=['evaluation','proposal','won','discovery','evaluation','discovery','lost'] as const;
+  const stages=['evaluation','proposal','won','discovery','open','discovery','lost'] as const;
   for(const [index,account]of accounts.entries()){
-    const opportunity=opportunitySchema.parse({id:randomUUID(),accountId:account.id,name:`${account.name}: Widget Workbench`,stage:stages[index],amount:12000+index*6000,currency:account.currency,closeDate:demoDate(now,30+index*7),nextStep:'Review the fictional evaluation checklist and confirm the next workshop.',createdAt:stamp,updatedAt:stamp});
+    const opportunity=opportunitySchema.parse({id:randomUUID(),accountId:account.id,name:`${account.name}: Widget Workbench`,stage:stages[index],customStageId:stages[index]==='open'?customStage:undefined,amount:12000+index*6000,currency:account.currency,closeDate:demoDate(now,30+index*7),nextStep:'Review the fictional evaluation checklist and confirm the next workshop.',createdAt:stamp,updatedAt:stamp});
     await add('entries',{id:opportunity.id,kind:'opportunity',account_id:account.id,body:opportunity,created_by:userId});
     for(const done of[false,true]){
       const task=taskSchema.parse({id:randomUUID(),accountId:account.id,title:`${done?'Capture':'Confirm'} ${account.name} evaluation criteria`,status:done?'done':'open',dueDate:demoDate(now,done?-2:index),createdAt:stamp,updatedAt:stamp});

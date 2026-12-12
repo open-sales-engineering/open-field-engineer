@@ -32,6 +32,16 @@ describe('role-based labels and default navigation',()=>{
     expect(view.visible('demos')).toBe(false);
     expect(uiPreferencesSchema.safeParse({persona:'account-executive'}).success).toBe(false);
   });
+  it('covers pre-sales, post-sales, customer engineering, forward deployment and product roles',()=>{
+    expect([...personaIds]).toEqual(['field-engineer','customer-engineer','forward-deployed-engineer','customer-success','support-engineer','software-engineer','product-manager']);
+    for(const id of personaIds)expect(uiPreferencesSchema.safeParse({persona:id}).success,id).toBe(true);
+    expect(new Set(personaIds.map(id=>personas[id].label)).size).toBe(personaIds.length);
+    for(const id of['customer-engineer','forward-deployed-engineer','product-manager']as const){
+      const view=personaView(uiPreferencesSchema.parse({persona:id}));
+      expect(view.definition.id).toBe(id);expect(view.definition.summary.length).toBeGreaterThan(20);
+      expect(view.visible('accounts')).toBe(true);expect(view.visible('engagements')).toBe(true);
+    }
+  });
   it('defines coherent playbooks and keeps core destinations reachable for every role',()=>{
     const ids=new Set<string>(playbooks.map(playbook=>playbook.id));
     for(const id of personaIds){

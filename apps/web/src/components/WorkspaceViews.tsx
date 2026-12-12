@@ -2,10 +2,10 @@ import { useEffect,useRef,useState,type ReactNode } from 'react';
 import { ArrowLeft,ArrowRight, Building2, Check, Circle, FileText, ListChecks,MoreHorizontal,NotebookPen,Pencil, Plus,Presentation,Search,Trash2 } from 'lucide-react';
 import { dateLabel, money, today } from '../lib';
 import { playbooks } from '@ofe/contracts/playbooks';
-import {isCompletedEngagement, stageSchema, type Account, type Artifact, type CatalogRecord, type Engagement, type Entity, type Opportunity, type Task, type Workspace } from '@ofe/contracts';
+import {defaultStages, isCompletedEngagement, type Account, type Artifact, type CatalogRecord, type Engagement, type Entity, type Opportunity, type Task, type Workspace } from '@ofe/contracts';
 import type { RecordDraft } from './RecordEditor';
 import { Markdown } from './Markdown';
-import {callTopicKey} from '@ofe/contracts/domain';
+import {callTopicKey,catalogLabel} from '@ofe/contracts/domain';
 import {topicFilterOptions} from './TopicPicker';
 import {ActionMenu} from './ActionMenu';
 import type {Page} from '../navigation';
@@ -39,7 +39,7 @@ function RecordButtons({ onEdit, onDelete, label }: { onEdit(): void; onDelete()
   </div>;
 }
 
-export function Dashboard({ workspace, accountId, actions }: { workspace: Workspace; accountId?: string; actions: ViewActions }) {
+export function Dashboard({ workspace, catalog, accountId, actions }: { workspace: Workspace; catalog:CatalogRecord[]; accountId?: string; actions: ViewActions }) {
   const scoped = <T extends { accountId?: string }>(records: T[]) => accountId ? records.filter((item) => item.accountId === accountId) : records;
   const opportunities = scoped(workspace.opportunities).filter((item) => item.stage !== 'won' && item.stage !== 'lost');
   const tasks = scoped(workspace.tasks).filter((item) => item.status === 'open').sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'));
@@ -67,7 +67,7 @@ export function Dashboard({ workspace, accountId, actions }: { workspace: Worksp
         {tasks.length ? <TaskRows tasks={tasks.slice(0, 5)} accounts={workspace.accounts} actions={actions} /> : <EmptyState title={`No open ${lower(terms.task.many)}`} description={`Record the next decision, owner, or action from your ${lower(terms.engagement.many)}.`} action={`Add ${lower(terms.task.one)}`} onAction={() => actions.edit({ kind: 'task' })} />}
       </section>
       <section className="panel"><div className="panel-heading"><h3>Latest {lower(terms.engagement.many)}</h3><span className="muted">Recorded activity</span></div>
-        {engagements.length ? engagements.map((engagement) => <div className="activity-row" key={engagement.id}><span className="activity-icon"><FileText size={18} aria-hidden="true" /></span><div><button className="text-button" type="button" onClick={() => {actions.selectAccount(engagement.accountId);actions.navigate('engagements');}}>{engagement.title}</button><p>{workspace.accounts.find((item) => item.id === engagement.accountId)?.name} / {dateLabel(engagement.date)}</p></div><span className="tag">{engagement.kind}</span></div>)
+        {engagements.length ? engagements.map((engagement) => <div className="activity-row" key={engagement.id}><span className="activity-icon"><FileText size={18} aria-hidden="true" /></span><div><button className="text-button" type="button" onClick={() => {actions.selectAccount(engagement.accountId);actions.navigate('engagements');}}>{engagement.title}</button><p>{workspace.accounts.find((item) => item.id === engagement.accountId)?.name} / {dateLabel(engagement.date)}</p></div><span className="tag">{catalogLabel(catalog,engagement.customKindId,engagement.kind)}</span></div>)
           : <EmptyState title={workspace.accounts.length?'Capture a customer conversation':`Start with ${withArticle(lower(terms.account.one))}`} description={workspace.accounts.length?`Turn your next conversation into useful notes and clear ${lower(terms.task.many)}.`:"Add a customer's goals and context, then capture conversations as you go."} action={workspace.accounts.length?captureEngagement:`Add ${lower(terms.account.one)}`} onAction={() => actions.edit({ kind: workspace.accounts.length?'engagement':'account' })} />}
       </section>
     </div>
@@ -153,13 +153,19 @@ export function AccountsView({ workspace,catalog, selectedId, actions,tools,demo
   </div>;
 }
 
-export function PipelineView({ opportunities, accounts, actions }: { opportunities: Opportunity[]; accounts: Account[]; actions: ViewActions }) {
+export function PipelineView({ opportunities, accounts, catalog, actions }: { opportunities: Opportunity[]; accounts: Account[]; catalog:CatalogRecord[]; actions: ViewActions }) {
   const {terms}=usePersona(),one=lower(terms.opportunity.one),many=lower(terms.opportunity.many);
+  const own=catalog.filter(row=>row.kind==='stage');
+  // Workspace-defined stages replace the built-in columns; a built-in column stays only while records still use it.
+  const columns=[
+    ...own.map(row=>({key:row.id,label:String(row.data.name),items:opportunities.filter(item=>item.customStageId===row.id)})),
+    ...[...defaultStages,'open' as const].map(stage=>({key:stage,label:catalogLabel([],undefined,stage),items:opportunities.filter(item=>item.stage===stage&&!own.some(row=>row.id===item.customStageId))})).filter(column=>column.items.length||!own.length&&column.key!=='open'),
+  ];
   return <>
-    <div className="section-tools"><p className="muted">Track the next decision, not just a stage. Amounts stay in their recorded currency.</p>{opportunities.length>0&&<button className="button" type="button" onClick={() => actions.edit({ kind: 'opportunity' })}><Plus size={16} aria-hidden="true" />Add {one}</button>}</div>
+    <div className="section-tools"><p className="muted">Stages follow your own process: define them under Settings, Customer catalogs. Amounts stay in their recorded currency.</p>{opportunities.length>0&&<button className="button" type="button" onClick={() => actions.edit({ kind: 'opportunity' })}><Plus size={16} aria-hidden="true" />Add {one}</button>}</div>
     {!opportunities.length ? <EmptyState title={`No ${many} recorded`} description={`Link ${withArticle(one)} to ${withArticle(lower(terms.account.one))}, define the next decision, and track its progress.`} action={`Add ${one}`} onAction={() => actions.edit({ kind: 'opportunity' })} /> :
-      <div className="pipeline-board">{stageSchema.options.map((stage) => <section className="pipeline-column" key={stage} aria-label={`${stage} ${many}`}><header><h3>{stage[0]?.toUpperCase()}{stage.slice(1)}</h3><span>{opportunities.filter((item) => item.stage === stage).length}</span></header>
-        {opportunities.filter((item) => item.stage === stage).map((item) => <article className="opportunity-card" key={item.id}>
+      <div className="pipeline-board">{columns.map((column) => <section className="pipeline-column" key={column.key} aria-label={`${column.label} ${many}`}><header><h3>{column.label}</h3><span>{column.items.length}</span></header>
+        {column.items.map((item) => <article className="opportunity-card" key={item.id}>
           <div className="opportunity-card-head"><span className="eyebrow">{accounts.find((account) => account.id === item.accountId)?.name}</span><RecordButtons label={item.name} onEdit={() => actions.edit({ kind: 'opportunity', record: item })} onDelete={() => actions.remove('opportunity', item.id, item.name)} /></div>
           <h4>{item.name}</h4><strong className="opportunity-value">{money(item.amount, item.currency)}</strong><p>{item.nextStep || 'Record the next decision or action.'}</p>{item.closeDate && <small>Target close: {dateLabel(item.closeDate)}</small>}
         </article>)}
@@ -175,7 +181,7 @@ export function EngagementsView({ engagements, accounts, catalog, actions }: { e
   return <>
     {engagements.length>0&&<div className="section-tools"><label>Call topic filter<select value={selected} onChange={event=>setTopic(event.target.value)}><option value="">All call topics</option>{options.map(option=><option key={option.key} value={option.key}>{option.label}</option>)}</select></label><button className="button" type="button" onClick={() => actions.edit({ kind: 'engagement' })}><Plus size={16} aria-hidden="true" />Add {one}</button></div>}
     {filtered.length ? <div className="engagement-list">{filtered.toSorted((a, b) => b.date.localeCompare(a.date)).map((item) => <article className="panel" key={item.id}>
-      <div className="panel-heading"><div><span className="eyebrow">{accounts.find((account) => account.id === item.accountId)?.name} / {dateLabel(item.date)}</span><h3>{item.title}</h3></div><div className="inline"><span className="tag">{item.kind}</span><span className="tag">{item.status??'completed'}</span><RecordButtons label={item.title} onEdit={() => actions.edit({ kind: 'engagement', record: item })} onDelete={() => actions.remove('engagement', item.id, item.title)} /></div></div>
+      <div className="panel-heading"><div><span className="eyebrow">{accounts.find((account) => account.id === item.accountId)?.name} / {dateLabel(item.date)}</span><h3>{item.title}</h3></div><div className="inline"><span className="tag">{catalogLabel(catalog,item.customKindId,item.kind)}</span><span className="tag">{item.status??'completed'}</span><RecordButtons label={item.title} onEdit={() => actions.edit({ kind: 'engagement', record: item })} onDelete={() => actions.remove('engagement', item.id, item.title)} /></div></div>
       <div className="panel-padding"><p className="note-text">{item.notes || 'No notes recorded.'}</p><div className="detail-meta"><span className="tag">{item.durationMinutes??0} min</span>{item.topic&&<span className="muted">{item.topic}</span>}</div><div className="detail-footer"><button className="button secondary" type="button" onClick={()=>actions.callWorkspace(item)}>Transcripts, prep and extraction</button>{persona.visible('demos')&&<button className="button secondary" type="button" onClick={()=>actions.demos(item.accountId,item.id)}>Manage demos</button>}<button className="text-button" type="button" onClick={() => { actions.selectAccount(item.accountId); actions.usePlaybook('follow-up'); }}>Draft a follow-up<ArrowRight size={16} aria-hidden="true" /></button></div></div>
     </article>)}</div> : engagements.length?<EmptyState title="No calls match this topic" description="Choose another topic or clear the topic filter."/>:<EmptyState title={`Capture your first ${one}`} description={persona.definition.overview.emptyEngagements} action={`Add ${one}`} onAction={() => actions.edit({ kind: 'engagement' })} />}
   </>;

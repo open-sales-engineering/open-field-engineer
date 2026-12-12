@@ -47,7 +47,7 @@ export class MeetingService{
         const unknownDomains=domains.filter(domain=>!publicMail.has(domain)&&!workspace.accounts.some(account=>account.emailDomains?.includes(domain)));
         const sourceKey=calendarMeetingKey(event,connection.provider);
         const imported=await this.repository.transaction(async client=>(await client.query('SELECT 1 FROM call_source_links WHERE workspace_id=$1 AND source_key=$2',[this.repository.principal.workspaceId,sourceKey])).rowCount!==0);
-        const kind=engagementKindSchema.options.find(kind=>new RegExp(`\\b${kind}\\b`,'i').test(event.title))??'discovery';
+        const kind=engagementKindSchema.options.find(kind=>new RegExp(`\\b${kind}\\b`,'i').test(event.title))??'general';
         const suggestions=topics.filter(topic=>event.title.toLowerCase().includes(topic.data.name.toLowerCase()));
         rows.push({event,sourceKey,selfEmail,matches,unknownDomains,topics:suggestions.map(topic=>topic.data.name),topicIds:suggestions.map(topic=>topic.id),imported,kind});
       }

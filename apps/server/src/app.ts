@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import { z } from 'zod';
 import {
-  connectorSaveSchema, idSchema, mutationSchema, providerSaveSchema, mcpPresets,
+  connectorSaveSchema, idSchema, mutationSchema, providerSaveSchema, connectorDirectory,
   type Result,
 } from '@ofe/contracts';
 import type { ServerConfig } from './config.js';
@@ -635,7 +635,7 @@ export async function createApplication(config: ServerConfig, database = new Dat
     return json(response, await listModels(provider, await new CredentialResolver(repo).providerKey(provider), AbortSignal.timeout(30_000)));
   });
   route('get','/api/v1/providers/:id/model-capabilities',async(request,response)=>json(response,await new ModelCapabilityService(await repository(request)).get(idSchema.parse(request.params.id))));
-  route('get', '/api/v1/mcp/presets', async (request, response) => { await authenticated(request); return json(response, mcpPresets); });
+  route('get', '/api/v1/mcp/presets', async (request, response) => { await authenticated(request); return json(response, connectorDirectory); });
   route('put', '/api/v1/connectors/:id', async (request, response) => {
     const repo = await repository(request, true);
     const input = connectorSaveSchema.parse(request.body);

@@ -46,7 +46,7 @@ export class AuthService {
         await lock.query('INSERT INTO users(id,email,display_name,password_hash,is_platform_admin,password_change_required) VALUES($1,$2,$3,$4,true,$5)', [
           id, this.config.OFE_BOOTSTRAP_EMAIL.toLowerCase(), 'Workspace administrator', await hashPassword(this.config.OFE_BOOTSTRAP_PASSWORD),this.config.developmentBootstrap,
         ]);
-        await lock.query('INSERT INTO workspaces(id,name) VALUES($1,$2)', [workspaceId, 'Field engineering']);
+        await lock.query('INSERT INTO workspaces(id,name) VALUES($1,$2)', [workspaceId, 'Workspace']);
         await lock.query("INSERT INTO memberships(workspace_id,user_id,role) VALUES($1,$2,'owner')", [workspaceId, id]);
       }
       await lock.query('DELETE FROM sessions WHERE expires_at < now() OR last_seen_at < now() - interval \'12 hours\'');

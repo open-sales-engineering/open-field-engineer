@@ -184,19 +184,28 @@ before approval; API failures never retry through MCP.
 See [integration setup, supported operations and routing](integrations.md).
 Google/Outlook APIs remain in their dedicated calendar flow below.
 
-The app ships public Slack and GitHub MCP presets, not organization/repository
-defaults:
+**Settings > Integrations > Connector directory** lists vendor-hosted MCP
+servers in tiers: GitHub, Google Workspace, Microsoft 365, Salesforce, HubSpot,
+Atlassian, Vanta and Expensify first, then design, work tracking,
+observability, finance, meeting and analytics services. Entries carry an
+endpoint and a sign-in route, never organization, repository or credential
+defaults. See the [connector directory](connector-directory.md) for the full
+list and per-service prerequisites.
 
-| Preset | Streamable HTTP endpoint |
-| --- | --- |
-| Slack | `https://mcp.slack.com/mcp` |
-| GitHub | `https://api.githubcopilot.com/mcp/` |
+Three sign-in routes exist. **Automatic** registers an OAuth client with the
+service while you connect. **Registered client** uses an OAuth app you created
+with the vendor (Google, Microsoft, Salesforce, HubSpot, Slack and others
+require one), with its client ID and issuer. **Token** uses an encrypted or
+allowlisted bearer token. OAuth uses server-owned PKCE/state and encrypted
+tokens. Register `${OFE_PUBLIC_URL}/api/v1/mcp/oauth/callback` on registered
+clients. Background runs never register a client or launch sign-in.
 
-Add your own registered OAuth client or bearer token as appropriate. Slack
-requires an approved, registered Slack app; its MCP does not support Dynamic
-Client Registration. The app supports registered-client OAuth with a configured
-issuer, server-owned PKCE/state and encrypted tokens. Register
-`${OFE_PUBLIC_URL}/api/v1/mcp/oauth/callback`. Background runs never launch sign-in.
+An OAuth sign-in renews itself on use, under a per-connection lock, and asks
+for offline access where the service offers it, so one sign-in lasts until the
+service or your organization ends it or the connection needs new permissions.
+Token connections can send the key in a custom header or scheme, and any MCP
+connection can add fixed headers and encrypted secret headers. See
+[stay signed in and authentication options](connector-directory.md#stay-signed-in).
 
 For each connection, discover live tools, select permitted names, then enable
 it. Research can use all enabled integrations or a selected subset. A searchable

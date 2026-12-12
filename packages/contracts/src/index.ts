@@ -4,6 +4,10 @@ import type {UiExperience} from './ui.js';
 import type {CompanyConfigurationState} from './company.js';
 import type {DemoWorkspaceInfo} from './demo.js';
 export * from './demo.js';
+export * from './connector-directory.js';
+export * from './connector-auth.js';
+import {connectorDirectoryIds} from './connector-directory.js';
+import {connectorAuthSchema,oauthClientAuthentications,oauthParametersSchema,secretHeaderValuesSchema} from './connector-auth.js';
 import {dailyRequestSchema} from './daily.js';
 import {nativeSourceRequestSchema,nativeActionRequestSchema} from './native.js';
 import {mailboxScanRequestSchema} from './mailbox.js';
@@ -27,8 +31,12 @@ const timestamp = z.iso.datetime();
 const optionalDate = date.optional();
 const metadata = { id: idSchema, createdAt: timestamp, updatedAt: timestamp };
 
-export const stageSchema = z.enum(['discovery', 'evaluation', 'proposal', 'won', 'lost']);
-export const engagementKindSchema = z.enum(['discovery', 'demo', 'evaluation', 'handoff', 'adoption', 'renewal']);
+// Built-in values are replaceable starting points. A workspace can define its own stages and
+// engagement types in Settings; records then keep only the neutral 'open'/'won'/'lost' or 'general' meaning.
+export const stageSchema = z.enum(['discovery', 'evaluation', 'proposal', 'won', 'lost', 'open']);
+export const defaultStages = ['discovery', 'evaluation', 'proposal', 'won', 'lost'] as const satisfies readonly z.infer<typeof stageSchema>[];
+export const stageOutcomeSchema = z.enum(['open', 'won', 'lost']);
+export const engagementKindSchema = z.enum(['general', 'discovery', 'demo', 'evaluation', 'handoff', 'adoption', 'renewal']);
 export const engagementStatusSchema=z.enum(['draft','scheduled','completed']);
 export const entitySchema = z.enum(['account', 'opportunity', 'engagement', 'task', 'artifact', 'thread']);
 export type Entity = z.infer<typeof entitySchema>;
@@ -66,6 +74,7 @@ export const opportunityFields = z.object({
   accountId: idSchema,
   name: shortText,
   stage: stageSchema,
+  customStageId: idSchema.nullable().optional(),
   amount: z.number().finite().min(0).max(1e12),
   currency: z.string().regex(/^[A-Z]{3}$/, 'Use a three-letter currency code.'),
   closeDate: optionalDate,
@@ -78,6 +87,7 @@ export const engagementFields = z.object({
   accountId: idSchema,
   title: shortText,
   kind: engagementKindSchema,
+  customKindId: idSchema.nullable().optional(),
   date:z.union([z.literal(''),date]),
   status:engagementStatusSchema.optional(),
   notes,
@@ -236,13 +246,18 @@ export const connectorConfigSchema = z.object({
   id: idSchema,
   label: shortText,
   kind: z.enum(['mcp', 'api', 'issues','calendar-google','calendar-outlook','mail-google','mail-outlook','chat-teams']),
-  preset: z.enum(['slack', 'github']).optional(),
+  preset: z.enum(connectorDirectoryIds).optional(),
   authMode: z.enum(['token', 'oauth', 'none']).optional(),
   oauth: z.object({
-    clientId: z.string().trim().min(1).max(500),
+    registration: z.enum(['registered','dynamic']).optional(),
+    clientId: z.string().trim().min(1).max(500).optional(),
     scopes: z.array(z.string().min(1).max(200)).max(50),
     issuer: endpointSchema.optional(),
+    clientAuthentication: z.enum(oauthClientAuthentications).optional(),
+    authorizationParameters: oauthParametersSchema.optional(),
+    resourceIndicator: z.boolean().optional(),
   }).optional(),
+  auth: connectorAuthSchema.optional(),
   url: endpointSchema,
   repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).optional(),
   enabled: z.boolean(),
@@ -254,6 +269,10 @@ export const connectorConfigSchema = z.object({
   if (value.keyMode === 'environment' && !value.keyEnv) {
     context.addIssue({ code: 'custom', path: ['keyEnv'], message: 'Choose an environment variable for this token.' });
   }
+  if(value.oauth&&value.oauth.registration!=='dynamic'&&!value.oauth.clientId)context.addIssue({code:'custom',path:['oauth','clientId'],message:'Enter the registered OAuth client ID, or choose automatic client registration.'});
+  if(value.oauth?.registration==='dynamic'&&(value.oauth.clientId||value.oauth.issuer))context.addIssue({code:'custom',path:['oauth','registration'],message:'Automatic registration discovers its own client and authorization server. Remove the client ID and issuer.'});
+  if(value.auth&&value.kind!=='mcp')context.addIssue({code:'custom',path:['auth'],message:'Header options belong to MCP connections.'});
+  if(value.auth&&value.authMode!=='token'&&(value.auth.tokenHeader!==undefined||value.auth.tokenScheme!==undefined))context.addIssue({code:'custom',path:['auth','tokenHeader'],message:'A token header applies only to token authentication.'});
   if (value.kind === 'issues' && !value.repository) {
     context.addIssue({ code: 'custom', path: ['repository'], message: 'Choose one repository in owner/name form.' });
   }
@@ -266,11 +285,13 @@ export const connectorConfigSchema = z.object({
   if(Object.values(value.apiAlternatives??{}).some(routes=>routes.some(alternative=>alternative.connectorId===value.id)))context.addIssue({code:'custom',path:['apiAlternatives'],message:'An API alternative must be a separate connection.'});
 });
 export type ConnectorConfig = z.infer<typeof connectorConfigSchema>;
-export type ConnectorSummary = ConnectorConfig & { hasKey: boolean };
+// signIn: 'renewing' when the stored OAuth sign-in can refresh itself, 'expiring' when the service issued no refresh token.
+export type ConnectorSummary = ConnectorConfig & { hasKey: boolean; signIn?: 'renewing' | 'expiring'; storedSecretHeaders?: string[] };
 export const connectorSaveSchema = z.object({
   config: connectorConfigSchema,
   apiKey: z.string().trim().min(1).max(4096).optional(),
   clientSecret: z.string().min(1).max(4096).optional(),
+  secretHeaders: secretHeaderValuesSchema.optional(),
 });
 export type ConnectorSave = z.infer<typeof connectorSaveSchema>;
 
@@ -349,7 +370,7 @@ export interface AppState {
 }
 export interface CatalogRecord {
   id:string;
-  kind:'period'|'executive'|'territory'|'topic'|'competitor'|'partner'|'status';
+  kind:'period'|'executive'|'territory'|'topic'|'competitor'|'partner'|'status'|'stage'|'engagement-type';
   data:Record<string,unknown>;
   version:number;
 }
@@ -457,19 +478,3 @@ export interface JobSummary {
 export interface ConnectionAuthorization {
   url: string;
 }
-export const mcpPresets = [
-  {
-    id: 'slack',
-    name: 'Slack',
-    url: 'https://mcp.slack.com/mcp',
-    description: 'Official Slack MCP. Requires an approved Slack app and user OAuth credentials.',
-    defaultScopes: ['search:read.public', 'channels:read', 'channels:history'],
-  },
-  {
-    id: 'github',
-    name: 'GitHub',
-    url: 'https://api.githubcopilot.com/mcp/',
-    description: 'Official GitHub MCP. Use a scoped personal access token or your registered OAuth client.',
-    defaultScopes: [],
-  },
-] as const;

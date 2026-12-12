@@ -1,5 +1,6 @@
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { connectorDirectory } from '@ofe/contracts';
 import { testServer, TestClient } from '../support/server';
 import { mcpFixture } from '../support/mcp';
 
@@ -25,13 +26,18 @@ describe('MCP discovery, tool permissions and durable server tasks', () => {
     expect(response.status).toBe(202);
     return request;
   }
-  it('ships optional service presets without seeded repository targets',async()=>{
+  it('ships the connector directory without seeded credentials or repository targets',async()=>{
     const response=await client.request('/api/v1/mcp/presets');
-    const value=(await response.json()).value;
-    expect(value.map((item:{id:string})=>item.id)).toEqual(['slack','github']);
-    expect(value[0].url).toBe('https://mcp.slack.com/mcp');
-    expect(value[1].url).toBe('https://api.githubcopilot.com/mcp/');
-    for(const preset of value)expect(Object.keys(preset).sort()).toEqual(['defaultScopes','description','id','name','url']);
+    const value=(await response.json()).value as Record<string,unknown>[];
+    const byId=new Map(value.map(item=>[item.id,item]));
+    expect(value).toHaveLength(connectorDirectory.length);
+    expect(byId.get('slack')?.url).toBe('https://mcp.slack.com/mcp');
+    expect(byId.get('github')?.url).toBe('https://api.githubcopilot.com/mcp/');
+    for(const id of['salesforce','hubspot','atlassian','vanta','expensify','notion','linear','ramp'])expect(byId.has(id),id).toBe(true);
+    const allowed=['authentication','category','description','docsUrl','id','issuer','name','oauth','scopes','setup','tier','url','variants'];
+    for(const preset of value)for(const key of Object.keys(preset))expect(allowed).toContain(key);
+    // Sign-in defaults describe how a vendor's authorization server behaves, never a client, secret or tenant.
+    for(const preset of value)for(const key of Object.keys(preset.oauth??{}))expect(['authorizationParameters','clientAuthentication','resourceIndicator']).toContain(key);
   });
   it('requires live discovery before accepting selected tool names',async()=>{
     const forged=await client.request(`/api/v1/connectors/${connectorId}`,'PUT',{

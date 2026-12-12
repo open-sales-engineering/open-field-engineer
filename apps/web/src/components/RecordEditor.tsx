@@ -1,10 +1,20 @@
 import { useState, type FormEvent } from 'react';
-import {engagementStatusSchema, engagementKindSchema, stageSchema, type Account, type AppState, type Artifact, type CatalogRecord, type Engagement, type Mutation, type Opportunity, type Result, type Task } from '@ofe/contracts';
+import {defaultStages, engagementStatusSchema, engagementKindSchema, stageSchema, type Account, type AppState, type Artifact, type CatalogRecord, type Engagement, type Mutation, type Opportunity, type Result, type Task } from '@ofe/contracts';
 import { formText, today } from '../lib';
 import { Modal } from './Modal';
 import {accountStatusSchema as AccountStatus,accountSchema} from '@ofe/contracts';
 import {TopicPicker,topicSelection} from './TopicPicker';
 import {lower,usePersona,withArticle} from '../personas';
+import {catalogFields,catalogLabel} from '@ofe/contracts/domain';
+
+interface Choice{value:string;label:string}
+// Workspace-defined values replace the built-in list; a record keeps a built-in value it already has.
+function vocabulary(catalog:CatalogRecord[],kind:'stage'|'engagement-type',builtIn:readonly string[]):Choice[]{
+  const own=catalog.filter(row=>row.kind===kind).map(row=>({value:`custom:${row.id}`,label:String(row.data.name)}));
+  return own.length?own:builtIn.map(value=>({value,label:catalogLabel([],undefined,value)}));
+}
+const choices=(options:Choice[],current?:string):Choice[]=>!current||options.some(option=>option.value===current)?options:[{value:current,label:catalogLabel([],undefined,current)},...options];
+const customId=(value:string)=>value.startsWith('custom:')?value.slice(7):null;
 
 export type RecordDraft =
   | { kind: 'account'; record?: Account }
@@ -22,6 +32,7 @@ export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onCl
   const {terms}=usePersona(),accountTerm=terms.account.one;
   const names = { account: lower(accountTerm), opportunity: lower(terms.opportunity.one), engagement: `${lower(terms.engagement.one)} notes`, task: lower(terms.task.one), artifact: 'draft' };
   const [callStatus,setCallStatus]=useState(draft.kind==='engagement'?draft.record?.status??'completed':'completed');
+  const stages=vocabulary(catalog,'stage',defaultStages),kinds=vocabulary(catalog,'engagement-type',engagementKindSchema.options);
   const competitors=catalog.filter(row=>row.kind==='competitor');
   const categories=[...new Set(competitors.map(row=>String(row.data.category||'General')))];
   const [responseModes,setResponseModes]=useState<Record<string,string>>(()=>Object.fromEntries(categories.map(category=>[category,draft.kind==='account'?draft.record?.competitorResponses?.[category]?.status??(competitors.some(row=>String(row.data.category||'General')===category&&draft.record?.competitorIds?.includes(row.id))?'selected':'unknown'):'unknown'])));
@@ -56,14 +67,15 @@ export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onCl
       case 'opportunity':
         mutation = {
           type: 'save-opportunity', id: draft.record?.id, accountId: value('accountId'), name: value('name'),
-          stage: stageSchema.parse(value('stage')), amount: Number(value('amount')), currency: value('currency').toUpperCase(),
+          stage: customId(value('stage'))?catalogFields.stage.parse(catalog.find(row=>row.id===customId(value('stage')))?.data).outcome:stageSchema.parse(value('stage')),
+          customStageId: customId(value('stage')), amount: Number(value('amount')), currency: value('currency').toUpperCase(),
           closeDate: value('closeDate') || undefined, nextStep: value('nextStep'),
         };
         break;
       case 'engagement':
         mutation = {
           type: 'save-engagement', id: draft.record?.id, accountId: value('accountId'), title: value('title'),
-          kind: engagementKindSchema.parse(value('kind')), date: value('date'), notes: value('notes'),
+          kind: customId(value('kind'))?'general':engagementKindSchema.parse(value('kind')), customKindId: customId(value('kind')), date: value('date'), notes: value('notes'),
           status:engagementStatusSchema.parse(callStatus),
           durationMinutes:Number(value('durationMinutes')||0),...topicSelection(form,catalog,draft.record),
           meetingUrl:value('meetingUrl')||undefined,
@@ -126,7 +138,7 @@ export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onCl
         {draft.kind === 'opportunity' && <>
           <label>{terms.opportunity.one} name<input name="name" required maxLength={200} defaultValue={draft.record?.name} disabled={busy} /></label>
           <div className="form-row">
-            <label>Stage<select name="stage" defaultValue={draft.record?.stage ?? 'discovery'} disabled={busy}>{stageSchema.options.map((stage) => <option key={stage} value={stage}>{stage[0]?.toUpperCase()}{stage.slice(1)}</option>)}</select></label>
+            <label>Stage<select name="stage" defaultValue={draft.record?.customStageId?`custom:${draft.record.customStageId}`:draft.record?.stage ?? stages[0]?.value ?? 'discovery'} disabled={busy}>{choices(stages,draft.record?.customStageId?undefined:draft.record?.stage).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
             <label>Target close date<input name="closeDate" type="date" defaultValue={draft.record?.closeDate} disabled={busy} /></label>
           </div>
           <div className="form-row">
@@ -138,7 +150,7 @@ export function RecordEditor({ draft, accounts, catalog, accountId, onSave, onCl
         {draft.kind === 'engagement' && <>
           <label>{terms.engagement.one} title<input name="title" required maxLength={200} defaultValue={draft.record?.title} disabled={busy} /></label>
           <div className="form-row">
-            <label>{terms.engagement.one} type<select name="kind" defaultValue={draft.record?.kind ?? 'discovery'} disabled={busy}>{engagementKindSchema.options.map((kind) => <option key={kind} value={kind}>{kind[0]?.toUpperCase()}{kind.slice(1)}</option>)}</select></label>
+            <label>{terms.engagement.one} type<select name="kind" defaultValue={draft.record?.customKindId?`custom:${draft.record.customKindId}`:draft.record?.kind ?? 'general'} disabled={busy}>{choices(kinds,draft.record?.kind).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
             <label>Date<input name="date" type="date" required={callStatus!=='draft'} defaultValue={draft.record?.date ?? today()} disabled={busy} /></label>
           </div>
           <label>Call state<select value={callStatus} onChange={event=>setCallStatus(engagementStatusSchema.parse(event.target.value))} disabled={busy}>{engagementStatusSchema.options.map(status=><option value={status} key={status}>{status}</option>)}</select><span className="help">Draft calls may be undated. Draft and scheduled calls are not counted as completed activity or captured as Career evidence.</span></label>

@@ -19,7 +19,7 @@ export class PortabilityService{
   constructor(readonly repository:WorkspaceRepository){}
   private scope(){return[this.repository.principal.workspaceId,this.repository.principal.user.id];}
   private row(row:Record<string,unknown>){return privateImportSchema.parse({...bodySchema.parse(row.body),id:row.id,version:row.version,createdAt:new Date(String(row.created_at)).toISOString(),expiresAt:new Date(String(row.expires_at)).toISOString()});}
-  catalog(){return portableWorkflowFileSchema.parse({format:'ofe-portable-workflows',schemaVersion:1,skills:playbooks.map(playbook=>({name:`ofe-${playbook.id}`,description:`${playbook.description} Use for ${playbook.title.toLowerCase()} requests in field engineering work.`,instructions:playbook.instruction}))});}
+  catalog(){return portableWorkflowFileSchema.parse({format:'ofe-portable-workflows',schemaVersion:1,skills:playbooks.map(playbook=>({name:`ofe-${playbook.id}`,description:`${playbook.description} Use for ${playbook.title.toLowerCase()} requests in customer-facing work.`,instructions:playbook.instruction}))});}
   async exportSkills(input:unknown){
     const data=z.object({names:z.array(z.string()).min(1).max(20),includePrivateInstructions:z.boolean().default(false),confirmedPrivateExport:z.boolean().default(false)}).strict().parse(input);
     const catalog=this.catalog(),skills=catalog.skills.filter(skill=>data.names.includes(skill.name));

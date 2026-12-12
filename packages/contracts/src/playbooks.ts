@@ -11,7 +11,7 @@ export const playbooks = [
     title: 'Discovery brief',
     phase: 'Pre-sales',
     description: 'Map the problem, stakeholders and open questions.',
-    instruction: 'Build a discovery brief: recorded business context, stakeholder map, technical constraints, qualification gaps, and prioritized questions. Clearly mark anything not evidenced.',
+    instruction: 'Build a discovery brief: recorded business context, stakeholder map, technical constraints, unknowns, and prioritized questions. Clearly mark anything not evidenced.',
   },
   {
     id: 'demo',
@@ -61,6 +61,41 @@ export const playbooks = [
     phase: 'Pre-sales',
     description: 'Answer requirements without inventing capabilities.',
     instruction: 'Answer the supplied RFI requirement using recorded evidence and explicitly approved sources only. Provide the draft answer, evidence references, limitations, and questions requiring product or legal verification.',
+  },
+  {
+    id: 'solution-outline',
+    title: 'Solution outline',
+    phase: 'Pre-sales',
+    description: 'Describe the proposed approach and what it depends on.',
+    instruction: 'Outline a technical solution from recorded requirements: current environment, integration points, proposed approach, dependencies, constraints, open technical risks and assumptions. Do not invent product functionality or customer systems.',
+  },
+  {
+    id: 'implementation-plan',
+    title: 'Implementation plan',
+    phase: 'Delivery',
+    description: 'Turn recorded scope into workstreams and validation steps.',
+    instruction: 'Draft an implementation plan from recorded scope: workstreams, environments, dependencies, milestones, owners, validation steps and rollback considerations. Label every unrecorded date, owner or estimate as a proposal.',
+  },
+  {
+    id: 'status-update',
+    title: 'Status update',
+    phase: 'Delivery',
+    description: 'Report progress, blockers and decisions needed.',
+    instruction: 'Write a status update from recorded work: progress since the last recorded update, current blockers, decisions needed and next actions with owners. Do not invent dates, percentages or commitments.',
+  },
+  {
+    id: 'feedback-synthesis',
+    title: 'Feedback synthesis',
+    phase: 'Product',
+    description: 'Group recorded customer evidence into themes.',
+    instruction: 'Synthesize recorded customer evidence into themes: the problem observed, who reported it, supporting quotations, affected workflows and open questions. Count only recorded occurrences. Do not rank, estimate demand or promise delivery.',
+  },
+  {
+    id: 'requirements-brief',
+    title: 'Requirements brief',
+    phase: 'Product',
+    description: 'State the problem and constraints before the solution.',
+    instruction: 'Draft a requirements brief from recorded customer evidence: problem statement, affected users, evidence, constraints, non-goals and open questions. Mark every proposed requirement as a proposal and never commit to scope or dates.',
   },
 ] as const;
 

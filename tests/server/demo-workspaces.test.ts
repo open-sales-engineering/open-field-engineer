@@ -18,10 +18,10 @@ describe('isolated synthetic demo workspaces',()=>{
     const response=await client.request('/api/v1/demo-workspaces','POST');
     expect(response.status).toBe(201);
     const created=(await response.json()).value;
-    expect(created.session.workspaces.find((workspace:{id:string})=>workspace.id===created.workspaceId).demo).toMatchObject({generation:1,datasetVersion:2});
+    expect(created.session.workspaces.find((workspace:{id:string})=>workspace.id===created.workspaceId).demo).toMatchObject({generation:1,datasetVersion:3});
     client.workspaceId=created.workspaceId;
     const state=(await(await client.request('/api/v1/state')).json()).value;
-    expect(state.demo).toMatchObject({generation:1,datasetVersion:2});
+    expect(state.demo).toMatchObject({generation:1,datasetVersion:3});
     expect(state.experience.settings.enableAllFeatures).toBe(true);
     expect(state.experience.settings.experimentalFeatures).toEqual([]);
     expect(state.workspace.accounts.map((account:{name:string})=>account.name)).toEqual(expect.arrayContaining(['ACME Inc','German Sandals GmbH','Fantastic Cola Inc']));
@@ -44,7 +44,7 @@ describe('isolated synthetic demo workspaces',()=>{
     const before=(await(await client.request('/api/v1/state')).json()).value;
     const response=await client.request(`/api/v1/demo-workspaces/${created.workspaceId}/resets`,'POST',{expectedGeneration:1,confirm:true});
     expect(response.status).toBe(200);
-    expect((await response.json()).value).toMatchObject({workspaceId:created.workspaceId,demo:{generation:2,datasetVersion:2}});
+    expect((await response.json()).value).toMatchObject({workspaceId:created.workspaceId,demo:{generation:2,datasetVersion:3}});
     const after=(await(await client.request('/api/v1/state')).json()).value;
     expect(after.workspace.revision).toBeGreaterThan(before.workspace.revision);
     expect(after.workspace.accounts).toHaveLength(7);
@@ -97,12 +97,17 @@ describe('isolated synthetic demo workspaces',()=>{
       return fetch(input,init);
     });
     const provider=state.providers[0]!,connector=state.connectors.find(connector=>connector.kind==='mcp')!;
+    const keyed=state.connectors.find(connector=>connector.auth?.tokenHeader)!;
+    expect(keyed).toMatchObject({authMode:'token',hasKey:false,enabled:false,auth:{tokenHeader:'X-Api-Key',tokenScheme:'',headers:{'X-Workspace-Id':'fictional-workspace'},secretHeaders:['X-Application-Key']}});
+    expect(keyed.storedSecretHeaders).toBeUndefined();
     const request={runId:randomUUID(),threadId:randomUUID(),providerId:provider.id,workflow:'chat',connectorIds:[],prompt:'Fictional demo request.'};
     for(const [path,method,body]of[
       [`/providers/${provider.id}/models`,'GET',undefined],
       [`/providers/${provider.id}`,'PUT',{config:{...provider,keyMode:'stored'},apiKey:'synthetic-forbidden-demo-key'}],
       [`/connectors/${connector.id}/discoveries`,'POST',{}],
       [`/connectors/${connector.id}/authorizations`,'POST',{}],
+      [`/connectors/${keyed.id}`,'PUT',{config:keyed,apiKey:'synthetic-forbidden-demo-key',secretHeaders:{'X-Application-Key':'synthetic-forbidden-demo-key'}}],
+      [`/connectors/${keyed.id}/discoveries`,'POST',{}],
       ['/jobs','POST',request],
       ['/schedules','POST',{name:'Fictional forbidden schedule',intervalMinutes:15,enabled:true,request}],
       ['/calendars/syncs','POST',{start:'2026-11-02',timezone:'UTC'}],
