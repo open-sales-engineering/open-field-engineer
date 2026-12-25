@@ -200,6 +200,10 @@ The manifest overrides vulnerable older glob/matcher ranges with patched
 imports are updated to the named matcher export by the versioned `patch-package`
 patch. It changes imports only and retains upstream licensing.
 
+`domutils` is overridden because `html-to-text` still resolves an `htmlparser2`
+that depends on the vulnerable 3.x line. Drop the override once `html-to-text`
+adopts `htmlparser2` 11 or later.
+
 `postinstall` fails if the patch is incompatible rather than silently removing
 accessibility checks. Focused tests execute the patched rule and pre-aborted
 glob traversal. Remove/regenerate the patch when upstream fixes compatibility;
