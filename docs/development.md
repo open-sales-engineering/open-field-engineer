@@ -193,21 +193,15 @@ permissions, malformed replies, paging, uncertainty and cleanup. Live tenant
 validation requires explicitly configured credentials; never imply fixture
 coverage proves an external tenant is ready.
 
-## Dependency patch
-
-The manifest overrides vulnerable older glob/matcher ranges with patched
-`glob` and `minimatch` releases. The accessibility plugin's three legacy callable
-imports are updated to the named matcher export by the versioned `patch-package`
-patch. It changes imports only and retains upstream licensing.
+## Dependency overrides
 
 `domutils` is overridden because `html-to-text` still resolves an `htmlparser2`
 that depends on the vulnerable 3.x line. Drop the override once `html-to-text`
 adopts `htmlparser2` 11 or later.
 
-`postinstall` fails if the patch is incompatible rather than silently removing
-accessibility checks. Focused tests execute the patched rule and pre-aborted
-glob traversal. Remove/regenerate the patch when upstream fixes compatibility;
-never force vulnerable downgrades or bypass installation errors.
+`glob` and `minimatch` arrive only through tools such as ESLint, Electron packaging
+and TUF, each on the major version it asks for. Fix an advisory by updating the
+tool; never override a matcher to another major version, because its export changed.
 
 ## CI and publication contract
 
