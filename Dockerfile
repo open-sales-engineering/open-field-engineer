@@ -5,7 +5,6 @@ COPY apps/server/package.json apps/server/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY apps/desktop/package.json apps/desktop/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
-COPY patches patches
 RUN ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-fund
 COPY . .
 RUN npm run build -- --server-only && rmdir .ofe-local
